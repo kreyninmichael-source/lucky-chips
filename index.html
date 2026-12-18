@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0612">
+  <meta name="description" content="Lucky Chips: a free casino-style game played with fake chips only.">
+  <title>Lucky Chips</title>
+  <meta name="claude:search" content="Lucky Chips is a casino-style browser game played with fake chips only: a 3-reel slot machine, blackjack against a dealer, and European roulette. Players earn XP to level up and unlock slot themes, collect achievements, claim a daily login bonus, and check stats and a top-10 leaderboard. Dark casino look with gold and neon accents, confetti and coin-shower big-win effects.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcc4d'/%3E%3Ccircle cx='32' cy='32' r='21' fill='%23d7263d' stroke='%23fff' stroke-width='4' stroke-dasharray='7 5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="lobby">
+  <div class="bg-lights" aria-hidden="true"></div>
+
+  <!-- ===== Top bar: always visible ===== -->
+  <header class="topbar">
+    <button class="brand" data-nav="lobby" aria-label="Lucky Chips lobby">
+      <span class="chip-icon brand-chip" aria-hidden="true"></span>
+      <span class="brand-text">Lucky<span>Chips</span></span>
+    </button>
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm back-btn hidden" id="backBtn" data-nav="lobby"><span aria-hidden="true">◀</span><span class="back-label">Lobby</span></button>
+      <div class="chip-pill" id="chipPill" title="Your chips (fake, no cash value)">
+        <span class="chip-icon" aria-hidden="true"></span>
+        <span id="chipCount">1,000</span>
+      </div>
+      <div class="level-pill" id="levelPill">
+        <span class="level-badge">LV <b id="levelNum">1</b></span>
+        <span class="xp-bar"><span class="xp-fill" id="xpFill"></span></span>
+      </div>
+      <button class="icon-btn" id="muteBtn" aria-label="Toggle sound" title="Sound on/off">🔊</button>
+    </div>
+  </header>
+
+  <main id="app">
+    <!-- ===== LOBBY ===== -->
+    <section class="screen" id="screen-lobby">
+      <div class="lobby-hero">
+        <h1 class="neon-title">Lucky Chips</h1>
+        <p class="tagline">Spin, deal and roll with <b>fake chips only</b>. No real money, ever.</p>
+      </div>
+
+      <div class="lobby-bonus">
+        <div class="panel bonus-card" id="dailyCard"></div>
+        <div class="panel level-card" id="levelCard"></div>
+      </div>
+
+      <div class="game-grid">
+        <button class="game-card card-slots" data-nav="slots">
+          <span class="game-art" aria-hidden="true"><span class="art-reels"><i>7</i><i>7</i><i>7</i></span></span>
+          <span class="game-info">
+            <span class="game-name">Slots</span>
+            <span class="game-desc">3 reels · 6 themes to unlock · Jackpot pays 200×</span>
+          </span>
+          <span class="play-tag">Play ▶</span>
+        </button>
+        <button class="game-card card-blackjack" data-nav="blackjack">
+          <span class="game-art" aria-hidden="true"><span class="art-cards"><i class="red">A<br>♥</i><i>K<br>♠</i></span></span>
+          <span class="game-info">
+            <span class="game-name">Blackjack</span>
+            <span class="game-desc">Beat the dealer · Blackjack pays 3:2 · Double down</span>
+          </span>
+          <span class="play-tag">Play ▶</span>
+        </button>
+        <button class="game-card card-roulette" data-nav="roulette">
+          <span class="game-art" aria-hidden="true"><span class="art-wheel"></span></span>
+          <span class="game-info">
+            <span class="game-name">Roulette</span>
+            <span class="game-desc">European wheel · Single numbers pay 35:1</span>
+          </span>
+          <span class="play-tag">Play ▶</span>
+        </button>
+      </div>
+
+      <div class="lobby-links">
+        <button class="panel link-card" data-nav="stats"><span class="lk-icon">📊</span><span class="lk-text"><b>Stats</b><small id="lkStats">Your records</small></span></button>
+        <button class="panel link-card" data-nav="achievements"><span class="lk-icon">🏆</span><span class="lk-text"><b>Achievements</b><small id="lkAch">0 unlocked</small></span></button>
+        <button class="panel link-card" data-nav="leaderboard"><span class="lk-icon">🥇</span><span class="lk-text"><b>Leaderboard</b><small id="lkLb">Top 10 runs</small></span></button>
+      </div>
+    </section>
+
+    <!-- ===== SLOTS ===== -->
+    <section class="screen" id="screen-slots">
+      <div class="game-head">
+        <h2 class="game-title">🎰 Slots</h2>
+        <span class="game-rules">Space bar spins</span>
+      </div>
+      <div class="theme-picker" id="themePicker"></div>
+
+      <div class="slot-machine" id="slotMachine" data-theme="classic">
+        <div class="slot-marquee"><span id="slotThemeName">Classic Fruits</span></div>
+        <div class="reels" id="reels">
+          <div class="reel"><div class="strip"></div></div>
+          <div class="reel"><div class="strip"></div></div>
+          <div class="reel"><div class="strip"></div></div>
+          <div class="payline" aria-hidden="true"></div>
+        </div>
+        <div class="slot-msg" id="slotMsg" aria-live="polite">Pick your bet and spin!</div>
+        <div class="slot-controls">
+          <div class="bet-stepper">
+            <button class="step-btn" id="slotBetDown" aria-label="Lower bet">−</button>
+            <div class="bet-display"><small>BET</small><b id="slotBet">10</b></div>
+            <button class="step-btn" id="slotBetUp" aria-label="Raise bet">+</button>
+          </div>
+          <button class="spin-btn" id="spinBtn">SPIN</button>
+          <button class="btn btn-ghost btn-sm" id="slotMax">Max bet</button>
+        </div>
+      </div>
+
+      <div class="panel paytable" id="paytable"></div>
+    </section>
+
+    <!-- ===== BLACKJACK ===== -->
+    <section class="screen" id="screen-blackjack">
+      <div class="game-head">
+        <h2 class="game-title">🃏 Blackjack</h2>
+        <span class="game-rules">6 decks · Dealer stands on 17 · Keys: H hit, S stand, D double, Enter deal</span>
+      </div>
+
+      <div class="felt bj-table" id="bjTable">
+        <div class="shoe" id="bjShoe" aria-hidden="true"></div>
+        <div class="bj-zone">
+          <div class="hand-label">Dealer <span class="hand-value" id="dealerValue"></span></div>
+          <div class="hand" id="dealerHand"></div>
+        </div>
+        <div class="bj-mid">
+          <div class="felt-text">Blackjack pays 3 to 2</div>
+          <div class="felt-sub">Dealer must stand on all 17s</div>
+          <div class="bj-msg" id="bjMsg" aria-live="polite"></div>
+        </div>
+        <div class="bj-zone">
+          <div class="hand" id="playerHand"></div>
+          <div class="player-foot">
+            <div class="hand-label">You <span class="hand-value" id="playerValue"></span></div>
+            <div class="bet-circle"><div class="bet-stack" id="bjStack"></div><b id="bjBetAmt">0</b></div>
+            <div class="streak-tag hidden" id="bjStreak"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bj-controls">
+        <div class="bet-phase" id="bjBetPhase">
+          <div class="chip-rack" id="bjChips"></div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="bjClear">Clear</button>
+            <button class="btn btn-gold btn-lg" id="bjDeal">DEAL</button>
+          </div>
+        </div>
+        <div class="play-phase hidden" id="bjPlayPhase">
+          <button class="btn btn-neon btn-lg" id="bjHit">HIT</button>
+          <button class="btn btn-gold btn-lg" id="bjStand">STAND</button>
+          <button class="btn btn-pink btn-lg" id="bjDouble">DOUBLE</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ROULETTE ===== -->
+    <section class="screen" id="screen-roulette">
+      <div class="game-head">
+        <h2 class="game-title">🎡 Roulette</h2>
+        <span class="game-rules">European single zero · Space bar spins</span>
+      </div>
+      <div class="roulette-layout">
+        <div class="wheel-col">
+          <div class="wheel-wrap" id="wheelWrap">
+            <canvas id="wheelCanvas" aria-label="Roulette wheel"></canvas>
+            <div class="wheel-result hidden" id="wheelResult"><b></b><small></small></div>
+          </div>
+          <div class="history panel">
+            <small>Last numbers</small>
+            <div class="history-list" id="rHistory"><span class="muted">None yet</span></div>
+          </div>
+        </div>
+        <div class="table-col">
+          <div class="felt board">
+            <div class="numgrid" id="rGrid"></div>
+            <div class="outside" id="rOutside"></div>
+          </div>
+          <div class="chip-rack" id="rChips"></div>
+          <div class="r-bar">
+            <div class="r-total">Total bet <b id="rTotal">0</b></div>
+            <div class="r-actions">
+              <button class="btn btn-ghost btn-sm" id="rUndo">Undo</button>
+              <button class="btn btn-ghost btn-sm" id="rClear">Clear</button>
+              <button class="btn btn-gold btn-lg" id="rSpin">SPIN</button>
+            </div>
+          </div>
+          <div class="r-msg" id="rMsg" aria-live="polite">Pick a chip, tap the table to bet, then spin!</div>
+          <p class="payout-info">Single number pays 35:1 · Red/Black and Odd/Even pay 1:1 · 0 loses all outside bets. Your bets stay on the table between spins.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== STATS ===== -->
+    <section class="screen" id="screen-stats">
+      <div class="game-head"><h2 class="game-title">📊 Stats</h2></div>
+      <div id="statsBody"></div>
+    </section>
+
+    <!-- ===== ACHIEVEMENTS ===== -->
+    <section class="screen" id="screen-achievements">
+      <div class="game-head"><h2 class="game-title">🏆 Achievements</h2></div>
+      <div id="achBody"></div>
+    </section>
+
+    <!-- ===== LEADERBOARD ===== -->
+    <section class="screen" id="screen-leaderboard">
+      <div class="game-head"><h2 class="game-title">🥇 Leaderboard</h2></div>
+      <div id="lbBody"></div>
+    </section>
+  </main>
+
+  <footer class="disclaimer">Lucky Chips uses fake chips only. There is no real money, nothing to buy, and no prizes. Just for fun.</footer>
+
+  <!-- ===== Overlays ===== -->
+  <div class="refill-banner hidden" id="refillBanner">
+    <span class="rb-icon" aria-hidden="true">⏳</span>
+    <div class="rb-text">
+      <b id="refillText">Out of chips</b> <span id="refillTimer"></span>
+      <div class="rb-bar"><span id="refillBar"></span></div>
+    </div>
+    <button class="btn btn-gold btn-sm" id="refillBtn">Claim</button>
+  </div>
+
+  <div class="bigwin" id="bigWin" role="status" aria-live="assertive">
+    <div class="bw-rays"></div>
+    <div class="bw-content">
+      <div class="bw-title" id="bwTitle">BIG WIN!</div>
+      <div class="bw-amount" id="bwAmount">+0</div>
+      <div class="bw-sub">tap to continue</div>
+    </div>
+  </div>
+
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <div class="modal-backdrop hidden" id="modal">
+    <div class="modal panel" role="dialog" aria-modal="true"><div id="modalBody"></div></div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/slots.js"></script>
+  <script src="js/blackjack.js"></script>
+  <script src="js/roulette.js"></script>
+  <script src="js/pages.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
