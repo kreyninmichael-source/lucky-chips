@@ -25,18 +25,26 @@ function newState(wallet = 1000) {
   };
 }
 
-// Run `rounds` rounds of `play(rng)` -> [bet, payout] and return the payback (returned / bet).
+// Run `rounds` rounds of `play(rng)` -> [bet, payout]. Returns the payback (returned / bet)
+// and its normal luck margin (standard error), so results can be compared with the exact math.
 async function payback(rounds, seed, play) {
   const rng = createRng(seed);
   let bet = 0n;
   let back = 0n;
+  let sumSq = 0;
+  let sum = 0;
   for (let i = 0; i < rounds; i++) {
     const [b, p] = play(rng);
     bet += b;
     back += p;
+    const x = Number((p * 10000n) / b) / 10000;
+    sum += x;
+    sumSq += x * x;
     if (i % 50000 === 49999) await yieldNow();
   }
-  return Number((back * 1000000n) / bet) / 1000000;
+  const mean = sum / rounds;
+  const se = Math.sqrt(Math.max(0, sumSq / rounds - mean * mean) / rounds);
+  return { r: Number((back * 1000000n) / bet) / 1000000, se };
 }
 
 function rouletteBets(entries) {
@@ -81,32 +89,41 @@ const PLAY = {
   },
 };
 
-function paybackTests(game, exact, seedBase) {
+// `exact` = the exact long-run payback for the choices this test makes (null for blackjack,
+// which has no simple formula). `mix` describes those choices when they vary.
+function paybackTests(game, exact, seedBase, mix = '') {
   const label = { roulette: 'Roulette', slots: 'Slots', blackjack: 'Blackjack', plinko: 'Plinko', mines: 'Mines', crash: 'Crash' }[game];
   const tests = [];
   if (exact !== null) {
     tests.push({
-      group: label, name: 'Exact payback from the math is between 95% and 98%',
+      group: label, name: `Exact payback from the math is between 95% and 98%${mix ? ' (' + mix + ')' : ''}`,
       run: () => ({ pass: inRange(exact, 0.95, 0.98), detail: `Exact: ${pct(exact)}` }),
     });
   }
   tests.push({
     group: label, name: `10,000 rounds: real payout percentage`,
     run: async () => {
-      const r = await payback(SHORT, seedBase, PLAY[game]);
+      const { r } = await payback(SHORT, seedBase, PLAY[game]);
       return { pass: 'info', detail: `${pct(r)} paid back. (10,000 rounds can swing a few percent by luck. The 1,000,000-round test is the real check.)` };
     },
   });
   tests.push({
-    group: label, name: `1,000,000 rounds: payout is between 95% and 98%`,
+    group: label,
+    name: exact !== null ? '1,000,000 rounds: the real payout matches the exact math (within normal luck)' : '1,000,000 rounds: payout is between 95% and 98%',
     long: true,
     run: async () => {
-      const r = await payback(LONG, seedBase + 1, PLAY[game]);
-      return { pass: inRange(r, 0.95, 0.98), detail: `${pct(r)} paid back over 1,000,000 rounds.` };
+      const { r, se } = await payback(LONG, seedBase + 1, PLAY[game]);
+      if (exact === null) return { pass: inRange(r, 0.95, 0.98), detail: `${pct(r)} paid back over 1,000,000 rounds (luck margin ±${pct(se * 2)}).` };
+      const ok = Math.abs(r - exact) <= Math.max(3 * se, 0.001);
+      return { pass: ok, detail: `${pct(r)} paid back over 1,000,000 rounds. Exact math: ${pct(exact)}. Normal luck margin: ±${pct(3 * se)}.` };
     },
   });
   return tests;
 }
+
+// Exact payback for the mix of choices the Mines and Crash tests make.
+const minesMix = () => { let t = 0; for (let m = 1; m <= 10; m++) t += 1 - Mines.edgeFor(m); return t / 10; };
+const crashMix = () => { let t = 0; for (let x = 101; x <= 1000; x++) t += Crash.exactReturn(x); return t / 900; };
 
 // ------------------------------------------------------------- the tests
 export const TESTS = [
@@ -418,7 +435,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Mines', name: 'Exact check: any number of mines and picks pays back 97%',
+    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 95% to 97.5%',
     run: () => {
       let worst = 1;
       let best = 0;
@@ -436,7 +453,16 @@ export const TESTS = [
       return { pass: inRange(worst, 0.95, 0.98) && inRange(best, 0.95, 0.98), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
     },
   },
-  ...paybackTests('mines', 1 - CONFIG.MINES.HOUSE_EDGE, 500),
+  {
+    group: 'Mines', name: 'More mines = bigger rewards: 24 mines and 1 gem pays about 24x; 22 mines and all 3 gems pays over 2,000x',
+    run: () => {
+      const one = Mines.multiplier(24, 1);
+      const three = Mines.multiplier(22, 3);
+      const riskier = Mines.edgeFor(24) < Mines.edgeFor(1);
+      return { pass: riskier && one > 24 && three > 2000, detail: `24 mines, 1 gem: ${one.toFixed(2)}x · 22 mines, 3 gems: ${three.toFixed(0)}x · house edge ${pct(Mines.edgeFor(1))} (1 mine) to ${pct(Mines.edgeFor(24))} (24 mines)` };
+    },
+  },
+  ...paybackTests('mines', minesMix(), 500, '1 to 10 mines, 1 to 5 picks'),
 
   // ---------------- crash
   {
@@ -450,14 +476,28 @@ export const TESTS = [
     },
   },
   {
-    group: 'Crash', name: 'The chance of reaching 2x is about 48.5% (97% / 2)',
+    group: 'Crash', name: 'The real chance of reaching 1.00x, 2x and 10x matches the math',
     run: () => {
       const rng = createRng(11);
-      let hit = 0;
       const n = 200000;
-      for (let i = 0; i < n; i++) if (Crash.crashPoint(rng) >= 200) hit++;
-      return { pass: inRange(hit / n, 0.48, 0.49), detail: `Reached 2x in ${pct(hit / n)} of ${n.toLocaleString()} rounds` };
+      const hits = { 101: 0, 200: 0, 1000: 0 };
+      for (let i = 0; i < n; i++) {
+        const p = Crash.crashPoint(rng);
+        for (const k of Object.keys(hits)) if (p >= Number(k)) hits[k]++;
+      }
+      const rows = Object.keys(hits).map(k => [k, hits[k] / n, Crash.survival(Number(k) / 100)]);
+      const ok = rows.every(([, got, want]) => Math.abs(got - want) < 0.005);
+      return { pass: ok, detail: rows.map(([k, got, want]) => `${(k / 100).toFixed(2)}x: ${pct(got)} (math ${pct(want)})`).join(' · ') };
     },
   },
-  ...paybackTests('crash', Crash.exactReturn(200), 600),
+  {
+    group: 'Crash', name: 'Exact payback: every cash-out target is 95% to 97.5%, and waiting longer pays back more',
+    run: () => {
+      const targets = [101, 150, 200, 500, 1000, 10000];
+      const r = targets.map(t => Crash.exactReturn(t));
+      const ok = r.every(x => inRange(x, 0.95, 0.98)) && r.every((x, i) => i === 0 || x >= r[i - 1] - 1e-9);
+      return { pass: ok, detail: targets.map((t, i) => `${(t / 100).toFixed(2)}x: ${pct(r[i])}`).join(' · ') };
+    },
+  },
+  ...paybackTests('crash', crashMix(), 600, 'cash out anywhere from 1.01x to 10x'),
 ];

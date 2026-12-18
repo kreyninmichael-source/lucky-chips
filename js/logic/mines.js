@@ -1,6 +1,7 @@
 /* Lucky Chips: Mines logic. No screen code.
    All mine positions are placed BEFORE the first tile is tapped.
-   After N safe tiles the cash-out pays (1 - house edge) x the fair odds of surviving N picks. */
+   After N safe tiles the cash-out pays (1 - house edge) x the fair odds of surviving N picks.
+   The house edge is smaller when there are more mines, so risk is rewarded. */
 import { CONFIG } from '../../config.js';
 import { rng as sharedRng } from './rng.js';
 
@@ -20,6 +21,13 @@ export function startRound(bet, mineCount, rng = sharedRng) {
   };
 }
 
+// House edge for this many mines: from HOUSE_EDGE_FEWEST_MINES (1 mine) to HOUSE_EDGE_MOST_MINES (24 mines).
+export function edgeFor(mines) {
+  const c = C();
+  const f = (mines - c.MIN_MINES) / Math.max(1, c.MAX_MINES - c.MIN_MINES);
+  return c.HOUSE_EDGE_FEWEST_MINES + (c.HOUSE_EDGE_MOST_MINES - c.HOUSE_EDGE_FEWEST_MINES) * Math.max(0, Math.min(1, f));
+}
+
 // Multiplier as an exact fraction [numerator, denominator] (BigInt) after `safe` safe picks.
 export function multiplierFraction(mines, safe) {
   const tiles = BigInt(C().TILES);
@@ -30,7 +38,7 @@ export function multiplierFraction(mines, safe) {
     num *= tiles - i;
     den *= tiles - m - i;
   }
-  const keepBp = BigInt(Math.round((1 - C().HOUSE_EDGE) * 10000));
+  const keepBp = BigInt(Math.round((1 - edgeFor(mines)) * 10000));
   return [num * keepBp, den * 10000n];
 }
 

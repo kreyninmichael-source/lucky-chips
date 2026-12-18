@@ -22,11 +22,13 @@ import { betBar } from './betbar.js';
   // ------------------------------------------------------------ geometry
   function geo() {
     const rows = ROWS();
-    const sx = W / (rows + 3);
-    const top = H * 0.07;
-    const slotH = Math.max(26 * dpr, H * 0.09);
-    const sy = (H - top - slotH - H * 0.06) / rows;
-    return { rows, sx, sy, top, slotH, cx: W / 2, pegR: Math.max(2.5 * dpr, sx * 0.07), ballR: Math.max(5 * dpr, sx * 0.2) };
+    const sxMax = W / (rows + 1.6);
+    const vertical = sxMax / dpr < 34; // narrow screens: write the slot labels sideways
+    const slotH = vertical ? sxMax * 2.3 : Math.max(28 * dpr, H * 0.07);
+    const top = H * 0.06;
+    const sy = (H - top - slotH - H * 0.04) / rows;
+    const sx = Math.min(sxMax, sy * 1.2);
+    return { rows, sx, sy, top, slotH, vertical, cx: W / 2, pegR: Math.max(2 * dpr, sx * 0.08), ballR: Math.max(4.5 * dpr, sx * 0.22) };
   }
   // Peg i of row r sits at offset (i - (r + 2) / 2) peg-widths from the center.
   const pegX = (g, r, i) => g.cx + (i - (r + 2) / 2) * g.sx;
@@ -47,7 +49,8 @@ import { betBar } from './betbar.js';
     if (css <= 0) return;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = Math.round(css * dpr);
-    H = Math.round(Math.min(css * 0.82, 560) * dpr);
+    // Tall enough for 16 rows, but short enough that the DROP button stays on screen.
+    H = Math.round(Math.min(css * 1.15, 620, Math.max(360, window.innerHeight - 330)) * dpr);
     canvas.width = W;
     canvas.height = H;
     canvas.style.height = H / dpr + 'px';
@@ -85,10 +88,19 @@ import { betBar } from './betbar.js';
       ctx.fill();
       ctx.globalAlpha = 1;
       ctx.fillStyle = m >= 1 && m < 3 ? '#3a2a00' : '#fff';
-      ctx.font = `800 ${Math.round(Math.min(g.sx * 0.3, 15 * dpr))}px Nunito, system-ui, sans-serif`;
+      const label = (m >= 1000 ? `${m / 1000}K` : String(m)) + '×';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${m}×`, x, y + g.slotH / 2 + (lit ? 4 * dpr : 0));
+      ctx.save();
+      ctx.translate(x, y + g.slotH / 2 + (lit ? 4 * dpr : 0));
+      if (g.vertical) {
+        ctx.rotate(-Math.PI / 2);
+        ctx.font = `800 ${Math.round(g.sx * 0.52)}px Nunito, system-ui, sans-serif`;
+      } else {
+        ctx.font = `800 ${Math.round(Math.min(g.sx * 0.3, 15 * dpr))}px Nunito, system-ui, sans-serif`;
+      }
+      ctx.fillText(label, 0, 0);
+      ctx.restore();
     });
     // ball
     if (ball) {
@@ -126,7 +138,7 @@ import { betBar } from './betbar.js';
         rights += path[r];
       }
       pts.push({ x: slotX(g, rights), y: slotY(g) + g.slotH * 0.35, row: g.rows });
-      const SEG = 155;
+      const SEG = 140;
       const t0 = performance.now();
       let lastSeg = -1;
       const frame = now => {

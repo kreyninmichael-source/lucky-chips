@@ -1,16 +1,39 @@
 /* Lucky Chips: Crash logic. No screen code.
    The crash point is picked BEFORE the rocket launches. The chance the rocket
-   reaches multiplier X is (1 - house edge) / X, so every cash-out target pays back 97%. */
+   reaches multiplier X is (1 - house edge at X) / X, so cashing out at X pays back (1 - house edge at X).
+   The house edge shrinks for bigger targets, so waiting longer is rewarded. */
 import { CONFIG } from '../../config.js';
 import { rng as sharedRng } from './rng.js';
 
 const C = () => CONFIG.CRASH;
 
+// House edge for a cash-out at multiplier x (a plain number like 2.5).
+export function edgeAt(x) {
+  const c = C();
+  if (x <= c.LOW_EDGE_UNTIL) return c.HOUSE_EDGE_LOW;
+  if (x >= c.HIGH_EDGE_FROM) return c.HOUSE_EDGE_HIGH;
+  const f = Math.log(x / c.LOW_EDGE_UNTIL) / Math.log(c.HIGH_EDGE_FROM / c.LOW_EDGE_UNTIL);
+  return c.HOUSE_EDGE_LOW + (c.HOUSE_EDGE_HIGH - c.HOUSE_EDGE_LOW) * f;
+}
+
+// Chance the rocket reaches multiplier x.
+export const survival = x => Math.min(1, (1 - edgeAt(x)) / x);
+
 // Crash point in hundredths (e.g. 245 = 2.45x). 100 means it crashes right away.
 export function crashPoint(rng = sharedRng) {
   const u = rng.float(); // [0, 1)
-  const raw = Math.floor((100 * (1 - C().HOUSE_EDGE)) / (1 - u));
-  return Math.max(100, Math.min(raw, C().MAX_MULTIPLIER * 100));
+  const max = C().MAX_MULTIPLIER;
+  if (u >= survival(1)) return 100;
+  if (u < survival(max)) return max * 100;
+  // Find the multiplier where the chance of getting that far equals u.
+  let lo = 1;
+  let hi = max;
+  for (let i = 0; i < 64; i++) {
+    const mid = Math.sqrt(lo * hi);
+    if (survival(mid) > u) lo = mid;
+    else hi = mid;
+  }
+  return Math.max(100, Math.floor(lo * 100 + 1e-9));
 }
 
 // Start a round. The bet must already have been taken from the wallet.
@@ -40,4 +63,4 @@ export function crash(round) {
 }
 
 // Exact payback for a player who always cashes out at `target` hundredths.
-export const exactReturn = (target = 200) => (target / 100) * Math.min(1, (1 - C().HOUSE_EDGE) / (target / 100));
+export const exactReturn = (target = 200) => (target / 100) * survival(target / 100);
