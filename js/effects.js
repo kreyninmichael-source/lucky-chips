@@ -1,6 +1,5 @@
 /* Lucky Chips: confetti, coin shower, big-win overlay and floating numbers. */
-(function () {
-  'use strict';
+{
   const LC = (window.LC = window.LC || {});
 
   const COLORS = ['#ffcc4d', '#ff3cac', '#2de2e6', '#9d4edd', '#39ff88', '#ffffff', '#ff7a45'];
@@ -165,7 +164,7 @@
     const step = now => {
       const t = Math.min(1, (now - start) / dur);
       const e = 1 - Math.pow(1 - t, 3);
-      amtEl.textContent = '+' + LC.fmt(Math.round(amount * e));
+      amtEl.textContent = '+' + LC.money(t >= 1 ? amount : (amount * BigInt(Math.round(e * 1000))) / 1000n);
       if (t < 1) bwRaf = requestAnimationFrame(step);
     };
     bwRaf = requestAnimationFrame(step);
@@ -220,4 +219,4 @@
     },
     confetti, coins, bigWin, hideBigWin, floatChips, shake, nudge,
   };
-})();
+}

@@ -12,4 +12,10 @@ You start with 1,000 chips. There's a free 500-chip refill every 10 minutes when
 
 ## Run it locally
 
-It's plain HTML, CSS and JavaScript with no build step: open `index.html` in a browser.
+It's plain HTML, CSS and JavaScript with no build step, but it uses JavaScript modules, so it needs a small local web server:
+
+```
+python3 -m http.server 8765
+```
+
+Then open http://localhost:8765 for the game and http://localhost:8765/tests.html for the tests. Every game number is in `config.js`.

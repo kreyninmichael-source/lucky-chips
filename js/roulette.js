@@ -1,21 +1,25 @@
-/* Lucky Chips: European roulette (single zero). Canvas wheel with animated ball. */
-(function () {
-  'use strict';
+/* Lucky Chips: European roulette screen (single zero). Canvas wheel with animated ball.
+   The winning number and every payout come from js/logic/roulette.js. The ball is
+   guided to the pocket the logic already picked. */
+import * as R from './logic/roulette.js';
+
+{
   const LC = window.LC;
 
-  const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
-  const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
-  const N = 37;
+  const ORDER = R.WHEEL_ORDER;
+  const REDS = R.REDS;
+  const N = R.POCKETS;
   const TAU = Math.PI * 2;
   const SEG = TAU / N;
-  const CHIPS = [5, 10, 25, 100, 500];
-  const colorOf = n => (n === 0 ? 'green' : REDS.has(n) ? 'red' : 'black');
-  const OUTSIDE = {
-    red: { label: 'Red', test: n => colorOf(n) === 'red' },
-    black: { label: 'Black', test: n => colorOf(n) === 'black' },
-    odd: { label: 'Odd', test: n => n !== 0 && n % 2 === 1 },
-    even: { label: 'Even', test: n => n !== 0 && n % 2 === 0 },
-  };
+  const CHIPS = [1, 5, 10, 25, 100, 500];
+  const colorOf = R.colorOf;
+  // Outside bets shown under the number grid.
+  const OUTSIDE = [
+    { key: 'dozen:1', wide: true, pays: '2:1' }, { key: 'dozen:2', wide: true, pays: '2:1' }, { key: 'dozen:3', wide: true, pays: '2:1' },
+    { key: 'column:1', wide: true, pays: '2:1', label: 'Column 1' }, { key: 'column:2', wide: true, pays: '2:1', label: 'Column 2' }, { key: 'column:3', wide: true, pays: '2:1', label: 'Column 3' },
+    { key: 'low', pays: '1:1' }, { key: 'even', pays: '1:1' }, { key: 'red', pays: '1:1' },
+    { key: 'black', pays: '1:1' }, { key: 'odd', pays: '1:1' }, { key: 'high', pays: '1:1' },
+  ];
   // Ball radii as a fraction of the wheel radius.
   const TRACK_R = 0.815;
   const POCKET_R = 0.56;
@@ -32,7 +36,7 @@
 
   let canvas, ctx, bowl, rotor;
   let wheelAngle = 0;
-  let ballRel = SEG * LC.randInt(N); // ball angle relative to the wheel (0 = pocket of number 0)
+  let ballRel = SEG * LC.rng.int(N); // ball angle relative to the wheel (0 = pocket of number 0)
   let ballR = POCKET_R;
   let highlight = -1; // pocket index to glow after a spin
   let spinning = false;
@@ -41,7 +45,7 @@
   let lastIdle = 0;
   let forced = null;
 
-  const bets = new Map(); // key -> amount  (keys: "n:17", "red", "black", "odd", "even")
+  const bets = new Map(); // spot key -> BigInt amount (keys from js/logic/roulette.js, e.g. "straight:17", "red", "dozen:2")
   let history = []; // for undo
   let results = [];
   const els = {};
@@ -244,7 +248,7 @@
       const T = 6200;
       const tLand = T * 0.74;
       const w0 = wheelAngle;
-      const dW = TAU * (1.6 + LC.rand() * 0.6);
+      const dW = TAU * (1.6 + Math.random() * 0.6); // looks only, never affects the result
       const r0 = ballRel;
       const startR = ballR;
       const dPhi = -(mod(r0 - idx * SEG, TAU) + TAU * 4); // ball runs against the wheel
@@ -295,36 +299,34 @@
 
   // ---------------------------------------------------------------- board
   function buildBoard() {
-    let html = '<button class="bcell green zero" data-bet="n:0" aria-label="Bet on 0"><span>0</span></button>';
+    let html = '<button class="bcell green zero" data-bet="straight:0" aria-label="Bet on 0"><span>0</span></button>';
     for (let n = 1; n <= 36; n++) {
       const hc = Math.ceil(n / 3) + 1; // horizontal layout column (zero takes column 1)
       const hr = 3 - ((n - 1) % 3); // 3,6,9… on top
       const vc = ((n - 1) % 3) + 1; // vertical (phone) layout
       const vr = Math.ceil(n / 3) + 1;
-      html += `<button class="bcell num ${colorOf(n)}" data-bet="n:${n}" aria-label="Bet on ${n}"
+      html += `<button class="bcell num ${colorOf(n)}" data-bet="straight:${n}" aria-label="Bet on ${n}"
         style="--hc:${hc};--hr:${hr};--vc:${vc};--vr:${vr}"><span>${n}</span></button>`;
     }
     els.grid.innerHTML = html;
-    els.outside.innerHTML = Object.keys(OUTSIDE).map(k => {
-      const icon = k === 'red' ? '<i class="dia r"></i>' : k === 'black' ? '<i class="dia b"></i>' : '';
-      return `<button class="bcell out" data-bet="${k}" aria-label="Bet on ${OUTSIDE[k].label}">${icon}<span>${OUTSIDE[k].label}</span><small>pays 1:1</small></button>`;
+    els.outside.innerHTML = OUTSIDE.map(o => {
+      const spot = R.getSpot(o.key);
+      const label = o.label || spot.label;
+      const icon = o.key === 'red' ? '<i class="dia r"></i>' : o.key === 'black' ? '<i class="dia b"></i>' : '';
+      return `<button class="bcell out${o.wide ? ' wide' : ''}" data-bet="${o.key}" aria-label="Bet on ${label}">${icon}<span>${label}</span><small>pays ${o.pays}</small></button>`;
     }).join('');
   }
 
-  const totalBet = () => {
-    let t = 0;
-    bets.forEach(v => { t += v; });
-    return t;
-  };
+  const totalBet = () => R.totalBet(bets);
 
   function chipColorFor(amount) {
-    for (const v of [500, 100, 25, 10, 5]) if (amount >= v) return v;
-    return 5;
+    for (const v of [500n, 100n, 25n, 10n, 5n]) if (amount >= v) return v;
+    return 1n;
   }
 
   function renderBets() {
     LC.$$('.bcell', els.board).forEach(cell => {
-      const amt = bets.get(cell.dataset.bet) || 0;
+      const amt = bets.get(cell.dataset.bet) || 0n;
       let marker = cell.querySelector('.bet-chip');
       if (amt) {
         if (!marker) {
@@ -332,21 +334,21 @@
           marker.className = 'bet-chip';
           cell.appendChild(marker);
         }
-        marker.textContent = LC.fmtShort(amt);
+        marker.textContent = LC.chipLabel(amt);
         marker.dataset.chip = chipColorFor(amt);
       } else if (marker) {
         marker.remove();
       }
     });
-    els.total.textContent = LC.fmt(totalBet());
+    els.total.textContent = LC.money(totalBet());
     renderButtons();
   }
 
   function renderButtons() {
     const total = totalBet();
-    els.spin.disabled = spinning || total === 0;
+    els.spin.disabled = spinning || total === 0n;
     els.undo.disabled = spinning || history.length === 0;
-    els.clear.disabled = spinning || total === 0;
+    els.clear.disabled = spinning || total === 0n;
     els.chipBtns.forEach(b => b.classList.toggle('selected', Number(b.dataset.chip) === LC.state.roulette.chip));
   }
 
@@ -357,24 +359,25 @@
 
   function place(key) {
     if (spinning) return;
-    const chip = LC.state.roulette.chip;
-    if (totalBet() + chip > LC.state.chips) {
+    if (!R.getSpot(key)) return;
+    const chip = BigInt(LC.state.roulette.chip);
+    if (totalBet() + chip > LC.state.wallet) {
       LC.audio.play('error');
-      msg(LC.state.chips < LC.config.minBet ? 'You are out of chips.' : 'Not enough chips for another chip of that size.', 'bad');
+      msg(LC.state.wallet < 1n ? 'You are out of chips.' : 'Not enough chips for another chip of that size.', 'bad');
       return;
     }
-    bets.set(key, (bets.get(key) || 0) + chip);
+    bets.set(key, (bets.get(key) || 0n) + chip);
     history.push({ key, amt: chip });
     LC.audio.play('chip');
-    msg(`Total bet: ${LC.fmt(totalBet())}. Add more or spin!`);
+    msg(`Total bet: ${LC.money(totalBet())}. Add more or spin!`);
     renderBets();
   }
 
   function undo() {
     if (spinning || !history.length) return;
     const { key, amt } = history.pop();
-    const left = (bets.get(key) || 0) - amt;
-    if (left > 0) bets.set(key, left);
+    const left = (bets.get(key) || 0n) - amt;
+    if (left > 0n) bets.set(key, left);
     else bets.delete(key);
     LC.audio.play('click');
     renderBets();
@@ -403,16 +406,13 @@
   async function spin() {
     if (spinning) return;
     const total = totalBet();
-    if (!total) {
-      msg('Place a bet on the table first.', 'bad');
+    const problem = R.validateBets(bets, LC.state.wallet);
+    if (problem) {
+      msg(problem.includes('more than') ? 'Not enough chips for these bets. Remove some or press Clear.' : problem, 'bad');
       LC.audio.play('error');
       return;
     }
-    if (total > LC.state.chips) {
-      msg('Not enough chips for these bets. Remove some or press Clear.', 'bad');
-      LC.audio.play('error');
-      return;
-    }
+    // Every bet on the table is paid for the moment the spin starts.
     if (!LC.placeBet('roulette', total)) return;
 
     spinning = true;
@@ -423,23 +423,15 @@
     if (window.innerWidth <= 860) els.wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
     LC.audio.play('rouletteSpin');
 
-    const result = forced !== null ? forced : LC.randInt(N);
+    // The result is decided first. The animation then lands on it.
+    const result = forced !== null ? forced : R.spin();
     forced = null;
+    const spinBets = new Map(bets); // the bets that were paid for
+    const payout = R.payout(spinBets, result);
+    const winners = R.winningKeys(spinBets, result);
     await animateSpin(result);
 
-    let payout = 0;
-    let straight = false;
-    bets.forEach((amt, key) => {
-      if (key.startsWith('n:')) {
-        if (Number(key.slice(2)) === result) {
-          payout += amt * 36; // 35:1 plus the stake back
-          straight = true;
-        }
-      } else if (OUTSIDE[key].test(result)) {
-        payout += amt * 2; // 1:1 plus the stake back
-      }
-    });
-    if (straight) LC.state.stats.straightWins++;
+    if (winners.some(k => k.startsWith('straight:'))) LC.state.stats.straightWins++;
 
     results.unshift(result);
     results = results.slice(0, 15);
@@ -447,14 +439,14 @@
     els.result.className = 'wheel-result ' + colorOf(result);
     els.result.querySelector('b').textContent = result;
     els.result.querySelector('small').textContent = colorOf(result);
-    LC.$$(`[data-bet="n:${result}"]`, els.board).forEach(c => c.classList.add('win-hl'));
-    Object.keys(OUTSIDE).forEach(k => {
-      if (OUTSIDE[k].test(result)) els.board.querySelector(`[data-bet="${k}"]`).classList.add('win-hl');
+    LC.$$(`[data-bet="straight:${result}"]`, els.board).forEach(c => c.classList.add('win-hl'));
+    OUTSIDE.forEach(o => {
+      if (R.getSpot(o.key).numbers.includes(result)) els.board.querySelector(`[data-bet="${o.key}"]`).classList.add('win-hl');
     });
 
     const net = LC.settle('roulette', total, payout);
-    if (net > 0) msg(`${describe(result)}! You win ${LC.fmt(payout)} (+${LC.fmt(net)})`, 'good');
-    else if (payout > 0) msg(`${describe(result)}. You got ${LC.fmt(payout)} back (${net === 0 ? 'even' : '−' + LC.fmt(-net)}).`);
+    if (net > 0n) msg(`${describe(result)}! You win ${LC.money(payout)} (+${LC.money(net)})`, 'good');
+    else if (payout > 0n) msg(`${describe(result)}. You got ${LC.money(payout)} back (${net === 0n ? 'even' : '−' + LC.money(-net)}).`);
     else msg(`${describe(result)}. No win this time.`, 'bad');
 
     spinning = false;
@@ -481,7 +473,7 @@
 
       buildBoard();
       const rack = LC.$('#rChips');
-      rack.innerHTML = CHIPS.map(v => `<button class="chip-btn" data-chip="${v}" aria-label="Use ${v} chips">${v}</button>`).join('');
+      rack.innerHTML = CHIPS.map(v => `<button class="chip-btn" data-chip="${v}" aria-label="Use $${v} chips">${v}</button>`).join('');
       els.chipBtns = LC.$$('.chip-btn', rack);
       if (!CHIPS.includes(LC.state.roulette.chip)) LC.state.roulette.chip = 10;
       rack.addEventListener('click', e => {
@@ -529,4 +521,4 @@
       };
     },
   };
-})();
+}

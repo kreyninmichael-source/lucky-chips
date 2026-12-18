@@ -1,0 +1,463 @@
+/* Lucky Chips: tests that use the REAL game logic and config.js.
+   Run them by opening tests.html (or `node js/tests/run-node.mjs` in a terminal).
+   Each test returns { pass, detail }. pass: true / false, or 'info' for numbers that are only shown. */
+import { CONFIG } from '../../config.js';
+import { createRng } from '../logic/rng.js';
+import { big, fmtShort, fmtFull, toJSON, fromJSON, log10 } from '../logic/chips.js';
+import * as Roulette from '../logic/roulette.js';
+import * as Slots from '../logic/slots.js';
+import * as BJ from '../logic/blackjack.js';
+import * as Plinko from '../logic/plinko.js';
+import * as Mines from '../logic/mines.js';
+import * as Crash from '../logic/crash.js';
+import * as Player from '../logic/player.js';
+
+const pct = x => (x * 100).toFixed(2) + '%';
+const yieldNow = () => new Promise(r => setTimeout(r, 0));
+const inRange = (x, lo, hi) => x >= lo && x <= hi;
+const LONG = 1000000;
+const SHORT = 10000;
+
+function newState(wallet = 1000) {
+  return {
+    wallet: big(wallet), bank: 0n, xp: 0, level: 1, recentBets: [], pending: {},
+    achievements: {}, stats: Player.newStats(),
+  };
+}
+
+// Run `rounds` rounds of `play(rng)` -> [bet, payout] and return the payback (returned / bet).
+async function payback(rounds, seed, play) {
+  const rng = createRng(seed);
+  let bet = 0n;
+  let back = 0n;
+  for (let i = 0; i < rounds; i++) {
+    const [b, p] = play(rng);
+    bet += b;
+    back += p;
+    if (i % 50000 === 49999) await yieldNow();
+  }
+  return Number((back * 1000000n) / bet) / 1000000;
+}
+
+function rouletteBets(entries) {
+  return new Map(entries.map(([k, v]) => [k, big(v)]));
+}
+
+// A blackjack shoe that deals these cards in this order (player, dealer, player, dealer hole, then the rest).
+const card = r => ({ r, s: '♠', red: false });
+const riggedShoe = ranks => ({ cards: ranks.map(card).reverse(), size: 312 });
+
+// ------------------------------------------------------------- games used by the payout tests
+const PLAY = {
+  roulette: rng => {
+    const bets = rouletteBets([['red', 10]]);
+    return [10n, Roulette.payout(bets, Roulette.spin(rng))];
+  },
+  slots: rng => [10n, Slots.evaluate(Slots.spin(rng), 10n).payout],
+  blackjack: (() => {
+    let shoe = null;
+    return rng => {
+      if (!shoe) shoe = BJ.newShoe(rng);
+      const r = BJ.autoPlayRound(shoe, 100n, rng);
+      return [r.totalBet, r.totalPayout];
+    };
+  })(),
+  plinko: rng => [100n, Plinko.payout(100n, Plinko.drop(rng).slot)],
+  mines: rng => {
+    const mines = 1 + rng.int(10); // 1 to 10 mines, 1 to 5 picks (every choice pays back 97%; this keeps luck swings small)
+    const round = Mines.startRound(1000n, mines, rng);
+    const target = 1 + rng.int(Math.min(5, Mines.safeTilesTotal(round)));
+    for (let t = 0; t < 25; t++) { // mines are already random, so tapping in order is fine
+      if (Mines.reveal(round, t) === 'boom') return [1000n, 0n];
+      if (round.revealed.length >= target) break;
+    }
+    return [1000n, Mines.cashOut(round)];
+  },
+  crash: rng => {
+    const round = Crash.startRound(1000n, rng);
+    const target = 101 + rng.int(900); // cash out somewhere from 1.01x to 10.00x
+    const p = target <= round.point ? Crash.cashOut(round, target) : Crash.crash(round);
+    return [1000n, p];
+  },
+};
+
+function paybackTests(game, exact, seedBase) {
+  const label = { roulette: 'Roulette', slots: 'Slots', blackjack: 'Blackjack', plinko: 'Plinko', mines: 'Mines', crash: 'Crash' }[game];
+  const tests = [];
+  if (exact !== null) {
+    tests.push({
+      group: label, name: 'Exact payback from the math is between 95% and 98%',
+      run: () => ({ pass: inRange(exact, 0.95, 0.98), detail: `Exact: ${pct(exact)}` }),
+    });
+  }
+  tests.push({
+    group: label, name: `10,000 rounds: real payout percentage`,
+    run: async () => {
+      const r = await payback(SHORT, seedBase, PLAY[game]);
+      return { pass: 'info', detail: `${pct(r)} paid back. (10,000 rounds can swing a few percent by luck. The 1,000,000-round test is the real check.)` };
+    },
+  });
+  tests.push({
+    group: label, name: `1,000,000 rounds: payout is between 95% and 98%`,
+    long: true,
+    run: async () => {
+      const r = await payback(LONG, seedBase + 1, PLAY[game]);
+      return { pass: inRange(r, 0.95, 0.98), detail: `${pct(r)} paid back over 1,000,000 rounds.` };
+    },
+  });
+  return tests;
+}
+
+// ------------------------------------------------------------- the tests
+export const TESTS = [
+  // ---------------- roulette exploit
+  {
+    group: 'Roulette', name: '$100 on even, odd, red and black, ball lands on 2 (black, even): $400 back, profit $0',
+    run: () => {
+      const bets = rouletteBets([['even', 100], ['odd', 100], ['red', 100], ['black', 100]]);
+      const total = Roulette.totalBet(bets);
+      const back = Roulette.payout(bets, 2);
+      return { pass: total === 400n && back === 400n && back - total === 0n, detail: `Bet ${fmtFull(total)}, got back ${fmtFull(back)}, profit ${fmtFull(back - total)}` };
+    },
+  },
+  {
+    group: 'Roulette', name: 'Same bets, ball lands on 0: the player loses all $400',
+    run: () => {
+      const bets = rouletteBets([['even', 100], ['odd', 100], ['red', 100], ['black', 100]]);
+      const back = Roulette.payout(bets, 0);
+      return { pass: back === 0n, detail: `Got back ${fmtFull(back)}` };
+    },
+  },
+  {
+    group: 'Roulette', name: 'The wallet pays for all bets the moment the spin starts',
+    run: () => {
+      const s = newState(1000);
+      const bets = rouletteBets([['even', 100], ['odd', 100], ['red', 100], ['black', 100]]);
+      const err = Player.placeBet(s, 'roulette', Roulette.totalBet(bets));
+      return { pass: !err && s.wallet === 600n, detail: `Wallet after the spin starts: ${fmtFull(s.wallet)} (expected $600)` };
+    },
+  },
+  {
+    group: 'Roulette', name: 'Bets adding up to more than the wallet are refused',
+    run: () => {
+      const bets = rouletteBets([['red', 600], ['black', 600]]);
+      const err = Roulette.validateBets(bets, 1000n);
+      return { pass: !!err, detail: err || 'Not refused!' };
+    },
+  },
+  {
+    group: 'Roulette', name: 'Every bet type pays the right amount ($100 bets)',
+    run: () => {
+      const cases = [
+        ['straight:17', 17, 3600n], ['split:17-20', 20, 1800n], ['street:16-17-18', 18, 1200n],
+        ['corner:16-17-19-20', 16, 900n], ['line:13-14-15-16-17-18', 13, 600n],
+        ['dozen:2', 24, 300n], ['column:2', 17, 300n],
+        ['red', 1, 200n], ['black', 2, 200n], ['odd', 3, 200n], ['even', 4, 200n], ['low', 18, 200n], ['high', 19, 200n],
+        ['red', 0, 0n], ['low', 0, 0n], ['dozen:1', 0, 0n], ['column:1', 0, 0n], ['straight:0', 0, 3600n],
+      ];
+      const bad = cases.filter(([k, n, want]) => Roulette.payout(rouletteBets([[k, 100]]), n) !== want);
+      return { pass: bad.length === 0, detail: bad.length ? 'Wrong: ' + bad.map(b => `${b[0]} on ${b[1]}`).join(', ') : `${cases.length} cases correct (0 makes every outside bet lose)` };
+    },
+  },
+  {
+    group: 'Roulette', name: 'Exact check: covering every spot on the table loses exactly 1/37 (2.70%)',
+    run: () => {
+      const bets = new Map([...Roulette.SPOTS.keys()].map(k => [k, 100n]));
+      const total = Roulette.totalBet(bets);
+      let back = 0n;
+      for (let n = 0; n <= 36; n++) back += Roulette.payout(bets, n);
+      const ok = back === total * 36n; // over all 37 pockets, exactly 36/37 of the money comes back
+      return { pass: ok, detail: `${Roulette.SPOTS.size} spots. Average return over all 37 pockets: ${pct(Number(back) / Number(total * 37n))}` };
+    },
+  },
+  {
+    group: 'Roulette', name: '10,000 spins betting on every spot: the player loses about 2.7%',
+    run: async () => {
+      const rng = createRng(37);
+      const bets = new Map([...Roulette.SPOTS.keys()].map(k => [k, 1n]));
+      const total = Roulette.totalBet(bets);
+      let bet = 0n;
+      let back = 0n;
+      for (let i = 0; i < SHORT; i++) {
+        bet += total;
+        back += Roulette.payout(bets, Roulette.spin(rng));
+      }
+      const loss = 1 - Number(back) / Number(bet);
+      return { pass: inRange(loss, 0.015, 0.04), detail: `Lost ${pct(loss)} of ${fmtShort(bet)} bet over 10,000 spins` };
+    },
+  },
+  {
+    group: 'Roulette', name: 'Hedging is no longer a trick: covering both sides earns far less XP than a normal bet of the same size',
+    run: () => {
+      // $400 spread over even/odd/red/black only ever gets its money back (profit 0), so it earns bet XP only.
+      const hedged = Player.xpForRound(400n, 0n);
+      // $400 on red alone: wins half the time (profit $400), loses the rest.
+      const plain = 18 / 37 * Player.xpForRound(400n, 400n) + 19 / 37 * Player.xpForRound(400n, -400n);
+      return { pass: hedged * 3 < plain, detail: `Hedged: ${hedged.toFixed(1)} XP per spin. $400 on red: ${plain.toFixed(1)} XP per spin on average.` };
+    },
+  },
+  {
+    group: 'Economy', name: 'Warning for STEP 5 and STEP 12: playing $400 a spin for 10,000 spins with a $1M wallet (level-up bonuses included)',
+    run: async () => {
+      const rng = createRng(4242);
+      const s = newState(1000000);
+      const start = s.wallet;
+      const bets = rouletteBets([['red', 400]]);
+      let levels = 0;
+      for (let i = 0; i < SHORT; i++) {
+        Player.placeBet(s, 'roulette', 400n);
+        const r = Player.settleRound(s, 'roulette', 400n, Roulette.payout(bets, Roulette.spin(rng)));
+        levels += r.level.levels;
+      }
+      const change = s.wallet - start;
+      return {
+        pass: change < 0n ? true : 'warn',
+        detail: `Wallet change: ${fmtFull(change)} after ${levels} level ups. Each level up pays up to 20x the average bet, which is more than a level costs in losses while levels are cheap. STEP 5 and STEP 12 must fix this (level curve, XP rate or the 20x cap).`,
+      };
+    },
+  },
+  {
+    group: 'Roulette', name: 'Hedging $1 on red and $1 on black for 20,000 spins also loses money',
+    run: async () => {
+      const rng = createRng(99);
+      const s = newState(1000);
+      const bets = rouletteBets([['red', 1], ['black', 1]]);
+      for (let i = 0; i < 20000; i++) {
+        if (s.wallet < 2n) break;
+        Player.placeBet(s, 'roulette', 2n);
+        Player.settleRound(s, 'roulette', 2n, Roulette.payout(bets, Roulette.spin(rng)));
+      }
+      return { pass: s.wallet < 1000n, detail: `Started with $1,000, ended with ${fmtFull(s.wallet)} at level ${s.level}` };
+    },
+  },
+  ...paybackTests('roulette', 36 / 37, 100),
+
+  // ---------------- wallet, XP, levels, big numbers
+  {
+    group: 'Wallet', name: 'Bets must be whole numbers above $0 and not more than the wallet',
+    run: () => {
+      const s = newState(100);
+      const errors = [Player.placeBet(s, 'slots', 0n), Player.placeBet(s, 'slots', -5n), Player.placeBet(s, 'slots', 101n), Player.placeBet(s, 'slots', 10.5)];
+      const ok = Player.placeBet(s, 'slots', 100n);
+      return { pass: errors.every(Boolean) && ok === null && s.wallet === 0n, detail: `Refused 0, -5, 101 and 10.5. Accepted $100 (wallet now ${fmtFull(s.wallet)}).` };
+    },
+  },
+  {
+    group: 'Wallet', name: 'Getting your bet back (a push) gives no winning XP',
+    run: () => {
+      const s = newState(1000);
+      Player.placeBet(s, 'roulette', 200n);
+      const r = Player.settleRound(s, 'roulette', 200n, 200n);
+      const betOnly = CONFIG.XP.RATE * CONFIG.XP.BET_SHARE * Player.size(200n);
+      return { pass: Math.abs(r.xp - betOnly) < 1e-9, detail: `XP ${r.xp.toFixed(2)} (bet part only = ${betOnly.toFixed(2)})` };
+    },
+  },
+  {
+    group: 'Wallet', name: 'XP formula: 10% from the bet, 90% from the profit, both log-sized',
+    run: () => {
+      const x = CONFIG.XP;
+      const want = x.RATE * (x.BET_SHARE * Math.log10(101) * x.SIZE_SCALE + x.WIN_SHARE * Math.log10(901) * x.SIZE_SCALE);
+      const got = Player.xpForRound(100n, 900n);
+      return { pass: Math.abs(got - want) < 1e-9, detail: `Bet $100, profit $900: ${got.toFixed(2)} XP` };
+    },
+  },
+  {
+    group: 'Wallet', name: 'Level-up bonus is capped at 20x the average bet',
+    run: () => {
+      const s = newState(1000);
+      s.bank = 10000000n; // $10M parked in the bank
+      s.recentBets = Array(50).fill(1n); // betting $1 every round
+      const b = Player.levelBonus(s);
+      return { pass: b === 20n, detail: `Bonus ${fmtFull(b)} (1% would have been ${fmtFull((s.wallet + s.bank) / 100n)})` };
+    },
+  },
+  {
+    group: 'Wallet', name: 'BigInt chips stay exact far above 9 quadrillion',
+    run: () => {
+      const s = newState(0);
+      s.wallet = 10n ** 30n + 1n;
+      Player.placeBet(s, 'slots', 10n ** 29n);
+      const r = Player.settleRound(s, 'slots', 10n ** 29n, 10n ** 29n * 200n);
+      const want = 10n ** 30n + 1n - 10n ** 29n + 10n ** 29n * 200n + r.level.bonus; // plus any level-up bonus
+      return { pass: s.wallet === want, detail: `Wallet ${fmtFull(s.wallet)}` };
+    },
+  },
+  {
+    group: 'Wallet', name: 'Short money format: $999, $1.2K, $3.4M, $5.6B, $7.8T, $1.2Qa, $1.2Qi',
+    run: () => {
+      const cases = [[999n, '$999'], [1200n, '$1.2K'], [3400000n, '$3.4M'], [5600000000n, '$5.6B'], [7800000000000n, '$7.8T'],
+        [1200000000000000n, '$1.2Qa'], [1200000000000000000n, '$1.2Qi'], [1000n, '$1K'], [999999n, '$999.9K']];
+      const bad = cases.filter(([v, want]) => fmtShort(v) !== want);
+      return { pass: !bad.length, detail: bad.length ? 'Wrong: ' + bad.map(([v]) => `${v} -> ${fmtShort(v)}`).join(', ') : cases.map(c => c[1]).join(', ') };
+    },
+  },
+  {
+    group: 'Wallet', name: 'Saving and loading keeps BigInt amounts exact',
+    run: () => {
+      const s = newState(0);
+      s.wallet = 123456789012345678901234567890n;
+      const back = fromJSON(toJSON(s));
+      return { pass: back.wallet === s.wallet && typeof back.wallet === 'bigint', detail: fmtFull(back.wallet) };
+    },
+  },
+  {
+    group: 'Wallet', name: 'log10 works for huge numbers (used by XP)',
+    run: () => ({ pass: Math.abs(log10(10n ** 40n) - 40) < 1e-9 && Math.abs(log10(12345n) - Math.log10(12345)) < 1e-9, detail: `log10(10^40) = ${log10(10n ** 40n)}` }),
+  },
+
+  // ---------------- slots
+  {
+    group: 'Slots', name: 'Three jackpot symbols pay 200x, a pair on reels 1 and 2 pays its multiplier, other spins pay 0',
+    run: () => {
+      const j = Slots.evaluate([5, 5, 5], 10n);
+      const p = Slots.evaluate([0, 0, 3], 10n);
+      const n = Slots.evaluate([0, 3, 0], 10n);
+      return { pass: j.payout === 2000n && j.kind === 'jackpot' && p.payout === 20n && n.payout === 0n, detail: `Jackpot ${fmtFull(j.payout)}, pair ${fmtFull(p.payout)}, no win ${fmtFull(n.payout)}` };
+    },
+  },
+  ...paybackTests('slots', Slots.exactReturn(), 200),
+
+  // ---------------- blackjack
+  {
+    group: 'Blackjack', name: 'A natural blackjack pays 6 to 5 ($100 bet returns $220)',
+    run: () => {
+      const shoe = riggedShoe(['A', '9', 'K', '7']);
+      const r = BJ.startRound(shoe, 100n);
+      const s = BJ.settle(r);
+      return { pass: r.phase === 'done' && s.totalPayout === 220n, detail: `Returned ${fmtFull(s.totalPayout)}` };
+    },
+  },
+  {
+    group: 'Blackjack', name: 'Dealer hits soft 17',
+    run: () => {
+      // Player 10+8 = 18 stands. Dealer A + 6 = soft 17, must hit: draws 2 -> 19.
+      const shoe = riggedShoe(['10', 'A', '8', '6', '2']);
+      const r = BJ.startRound(shoe, 100n);
+      BJ.stand(r);
+      BJ.dealerPlay(r, shoe);
+      const s = BJ.settle(r);
+      return { pass: s.dealerTotal === 19 && s.totalPayout === 0n, detail: `Dealer finished on ${s.dealerTotal}` };
+    },
+  },
+  {
+    group: 'Blackjack', name: 'Dealer blackjack ends the round right away (player loses the bet)',
+    run: () => {
+      const shoe = riggedShoe(['10', 'A', '9', 'K']);
+      const r = BJ.startRound(shoe, 100n);
+      const s = BJ.settle(r);
+      return { pass: r.phase === 'done' && s.totalPayout === 0n, detail: `Phase: ${r.phase}, returned ${fmtFull(s.totalPayout)}` };
+    },
+  },
+  {
+    group: 'Blackjack', name: 'Doubling doubles the bet and deals exactly one card',
+    run: () => {
+      const shoe = riggedShoe(['6', '9', '5', '7', 'K', '10']);
+      const r = BJ.startRound(shoe, 100n);
+      BJ.double(r, shoe);
+      const h = r.hands[0];
+      BJ.dealerPlay(r, shoe);
+      const s = BJ.settle(r);
+      return { pass: h.bet === 200n && h.cards.length === 3 && s.totalPayout === 400n, detail: `Hand ${BJ.handValue(h.cards).total}, bet ${fmtFull(h.bet)}, returned ${fmtFull(s.totalPayout)}` };
+    },
+  },
+  {
+    group: 'Blackjack', name: 'Splitting makes two hands with their own bets. Split aces get one card each.',
+    run: () => {
+      const shoe = riggedShoe(['A', '9', 'A', '7', 'K', '5', '10']);
+      const r = BJ.startRound(shoe, 50n);
+      const can = BJ.canSplit(r, 1000n);
+      BJ.split(r, shoe);
+      const ok = can && r.hands.length === 2 && r.hands.every(h => h.bet === 50n && h.cards.length === 2 && h.done) && r.phase === 'dealer';
+      BJ.dealerPlay(r, shoe);
+      const s = BJ.settle(r);
+      return { pass: ok && s.totalBet === 100n, detail: `Hands: ${s.hands.map(h => `${h.total} (${h.outcome})`).join(', ')}. A split 21 pays 1:1, not 6:5.` };
+    },
+  },
+  {
+    group: 'Blackjack', name: 'Going bust loses without the dealer drawing',
+    run: () => {
+      const shoe = riggedShoe(['10', '9', '6', '7', 'K']);
+      const r = BJ.startRound(shoe, 100n);
+      BJ.hit(r, shoe);
+      const s = BJ.settle(r);
+      return { pass: r.phase === 'done' && s.totalPayout === 0n && r.dealer.length === 2, detail: `Player ${BJ.handValue(r.hands[0].cards).total}, phase ${r.phase}` };
+    },
+  },
+  ...paybackTests('blackjack', null, 300),
+
+  // ---------------- plinko
+  {
+    group: 'Plinko', name: 'The landing slot is decided before the drop and matches the path',
+    run: () => {
+      const rng = createRng(5);
+      let ok = true;
+      for (let i = 0; i < 1000; i++) {
+        const d = Plinko.drop(rng);
+        if (d.path.length !== CONFIG.PLINKO.ROWS || d.slot !== d.path.reduce((a, b) => a + b, 0)) ok = false;
+      }
+      return { pass: ok && CONFIG.PLINKO.MULTIPLIERS.length === CONFIG.PLINKO.ROWS + 1, detail: `${CONFIG.PLINKO.ROWS} rows, ${CONFIG.PLINKO.MULTIPLIERS.length} slots` };
+    },
+  },
+  ...paybackTests('plinko', Plinko.exactReturn(), 400),
+
+  // ---------------- mines
+  {
+    group: 'Mines', name: 'Cash-out pays once only, and nothing after a mine',
+    run: () => {
+      const rng = createRng(8);
+      const round = Mines.startRound(100n, 3, rng);
+      const safe = [...Array(25).keys()].find(t => !round.minePositions.has(t));
+      Mines.reveal(round, safe);
+      const first = Mines.cashOut(round);
+      const second = Mines.cashOut(round);
+      const r2 = Mines.startRound(100n, 3, rng);
+      const mine = [...r2.minePositions][0];
+      Mines.reveal(r2, mine);
+      const afterBoom = Mines.cashOut(r2);
+      return { pass: first > 0n && second === null && afterBoom === null && Mines.reveal(r2, 0) === null, detail: `First cash-out ${fmtFull(first)}, second ${second}, after a mine ${afterBoom}` };
+    },
+  },
+  {
+    group: 'Mines', name: 'Exact check: any number of mines and picks pays back 97%',
+    run: () => {
+      let worst = 1;
+      let best = 0;
+      for (let m = 1; m <= 24; m++) {
+        for (let k = 1; k <= 25 - m; k++) {
+          // chance of surviving k picks x multiplier
+          let pNum = 1n, pDen = 1n;
+          for (let i = 0; i < k; i++) { pNum *= BigInt(25 - m - i); pDen *= BigInt(25 - i); }
+          const [mn, md] = Mines.multiplierFraction(m, k);
+          const rtp = Number((pNum * mn * 1000000n) / (pDen * md)) / 1000000;
+          worst = Math.min(worst, rtp);
+          best = Math.max(best, rtp);
+        }
+      }
+      return { pass: inRange(worst, 0.95, 0.98) && inRange(best, 0.95, 0.98), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
+    },
+  },
+  ...paybackTests('mines', 1 - CONFIG.MINES.HOUSE_EDGE, 500),
+
+  // ---------------- crash
+  {
+    group: 'Crash', name: 'Cashing out after the crash point is refused. At or below 1.00x is refused.',
+    run: () => {
+      const round = { bet: 100n, point: 250, phase: 'flying' };
+      const late = Crash.cashOut({ ...round }, 251);
+      const low = Crash.cashOut({ ...round }, 100);
+      const ok = Crash.cashOut({ ...round }, 250);
+      return { pass: late === null && low === null && ok === 250n, detail: `At 2.51x: ${late}, at 1.00x: ${low}, at 2.50x: ${fmtFull(ok)}` };
+    },
+  },
+  {
+    group: 'Crash', name: 'The chance of reaching 2x is about 48.5% (97% / 2)',
+    run: () => {
+      const rng = createRng(11);
+      let hit = 0;
+      const n = 200000;
+      for (let i = 0; i < n; i++) if (Crash.crashPoint(rng) >= 200) hit++;
+      return { pass: inRange(hit / n, 0.48, 0.49), detail: `Reached 2x in ${pct(hit / n)} of ${n.toLocaleString()} rounds` };
+    },
+  },
+  ...paybackTests('crash', Crash.exactReturn(200), 600),
+];

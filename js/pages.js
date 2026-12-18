@@ -1,11 +1,11 @@
 /* Lucky Chips: stats, achievements and leaderboard pages. */
-(function () {
-  'use strict';
+{
   const LC = window.LC;
-  const { fmt, esc } = LC;
+  const { esc, num } = LC;
+  const money = LC.money;
   const ICONS = { slots: '🎰', blackjack: '🃏', roulette: '🎡' };
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
-  const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + fmt(Math.abs(n));
+  const signed = n => (n > 0n ? '+' : n < 0n ? '−' : '') + money(n < 0n ? -n : n);
 
   function card(label, value, cls = '', sub = '') {
     return `<div class="stat-card ${cls}"><small>${label}</small><b>${value}</b>${sub ? `<span>${sub}</span>` : ''}</div>`;
@@ -25,25 +25,25 @@
       const gnet = g.won - g.lost;
       return `<tr>
         <td>${ICONS[k]} ${LC.GAMES[k]}</td>
-        <td>${fmt(g.rounds)}</td>
-        <td>${fmt(g.wins)} / ${fmt(g.losses)} / ${fmt(g.pushes)}</td>
+        <td>${num(g.rounds)}</td>
+        <td>${num(g.wins)} / ${num(g.losses)} / ${num(g.pushes)}</td>
         <td><div class="wr"><span class="wr-bar"><i style="width:${wr}%"></i></span>${g.rounds ? wr + '%' : '—'}</div></td>
-        <td>${fmt(g.wagered)}</td>
-        <td class="${gnet > 0 ? 'pos' : gnet < 0 ? 'neg' : ''}">${signed(gnet)}</td>
-        <td>${g.best ? fmt(g.best) : '—'}</td>
+        <td>${money(g.wagered)}</td>
+        <td class="${gnet > 0n ? 'pos' : gnet < 0n ? 'neg' : ''}">${signed(gnet)}</td>
+        <td>${g.best > 0n ? money(g.best) : '—'}</td>
       </tr>`;
     }).join('');
 
     LC.$('#statsBody').innerHTML = `
       <div class="stat-grid">
-        ${card('Biggest win', fmt(st.biggestWin), 'gold', st.biggestWinGame ? 'in ' + LC.GAMES[st.biggestWinGame] : 'No wins yet')}
-        ${card('Total won', '+' + fmt(st.totalWon), 'pos', 'profit from winning rounds')}
-        ${card('Total lost', '−' + fmt(st.totalLost), 'neg', 'chips lost in losing rounds')}
-        ${card('Net result', signed(net), net >= 0 ? 'pos' : 'neg', 'won minus lost')}
-        ${card('Overall win rate', pct(wins, rounds) + '%', '', `${fmt(wins)} wins in ${fmt(rounds)} rounds`)}
-        ${card('Total bet', fmt(st.totalBet), '', 'every chip you have wagered')}
-        ${card('Peak chips', fmt(st.peakChips), '', 'most chips held at once')}
-        ${card('Bonus chips', fmt(st.bonusChips), '', 'daily, refills, levels, achievements')}
+        ${card('Biggest win', money(st.biggestWin), 'gold', st.biggestWinGame ? 'in ' + (LC.GAMES[st.biggestWinGame] || st.biggestWinGame) : 'No wins yet')}
+        ${card('Total won', '+' + money(st.totalWon), 'pos', 'profit from winning rounds')}
+        ${card('Total lost', '−' + money(st.totalLost), 'neg', 'chips lost in losing rounds')}
+        ${card('Net result', signed(net), net >= 0n ? 'pos' : 'neg', 'won minus lost')}
+        ${card('Overall win rate', pct(wins, rounds) + '%', '', `${num(wins)} wins in ${num(rounds)} rounds`)}
+        ${card('Total bet', money(st.totalBet), '', 'every chip you have wagered')}
+        ${card('Peak chips', money(st.peakChips), '', 'most chips held at once')}
+        ${card('Bonus chips', money(st.bonusChips), '', 'daily, refills and level ups')}
       </div>
 
       <h3 class="section-h">Win rate per game</h3>
@@ -56,14 +56,14 @@
 
       <h3 class="section-h">Fun facts</h3>
       <div class="stat-grid small">
-        ${card('Slot spins', fmt(st.spins))}
-        ${card('Jackpots hit', fmt(st.jackpots), st.jackpots ? 'gold' : '')}
-        ${card('Blackjacks dealt', fmt(st.blackjacks))}
-        ${card('Best blackjack streak', fmt(st.bjBestStreak))}
-        ${card('Roulette numbers hit', fmt(st.straightWins))}
-        ${card('Big wins', fmt(st.bigWins))}
+        ${card('Slot spins', num(st.spins))}
+        ${card('Jackpots hit', num(st.jackpots), st.jackpots ? 'gold' : '')}
+        ${card('Blackjacks dealt', num(st.blackjacks))}
+        ${card('Best blackjack streak', num(st.bjBestStreak))}
+        ${card('Roulette numbers hit', num(st.straightWins))}
+        ${card('Big wins', num(st.bigWins))}
         ${card('Login streak', `${s.daily.streak} / 7`)}
-        ${card('Refills claimed', fmt(st.refills))}
+        ${card('Refills claimed', num(st.refills || 0))}
       </div>
 
       <div class="danger-zone"><button class="btn btn-danger btn-sm" id="resetBtn">Reset all progress</button></div>`;
@@ -71,7 +71,7 @@
     LC.$('#resetBtn').addEventListener('click', () => {
       LC.modal({
         title: 'Reset all progress?',
-        html: '<p>This erases your chips, level, stats, achievements and leaderboard in this browser. You will start over with 1,000 chips. This cannot be undone.</p>',
+        html: `<p>This erases your chips, level, stats, achievements and leaderboard in this browser. You will start over with ${money(LC.big(LC.config.START_WALLET))}. This cannot be undone.</p>`,
         buttons: [{ label: 'Cancel' }, { label: 'Reset everything', cls: 'btn-danger', onClick: () => LC.resetAll() }],
       });
     });
@@ -89,19 +89,19 @@
       } else if (a.prog) {
         const [cur, target] = a.prog(s);
         const p = Math.min(100, (cur / target) * 100);
-        extra = `<div class="ach-prog"><span style="width:${p}%"></span></div><small class="muted">${fmt(Math.min(cur, target))} / ${fmt(target)}</small>`;
+        extra = `<div class="ach-prog"><span style="width:${p}%"></span></div><small class="muted">${num(Math.min(cur, target))} / ${num(target)}</small>`;
       }
       return `<div class="ach${when ? ' got' : ''}">
         <div class="ach-icon">${a.icon}</div>
         <div class="ach-text"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span>${extra}</div>
-        ${a.reward ? `<div class="ach-reward">+${fmt(a.reward)}</div>` : ''}
+        ${a.xp ? `<div class="ach-reward">+${num(a.xp)} XP</div>` : ''}
       </div>`;
     }).join('');
     LC.$('#achBody').innerHTML = `
       <div class="panel ach-summary">
         <b>${got} / ${list.length}</b>
         <span class="xp-bar"><span class="xp-fill" style="width:${pct(got, list.length)}%"></span></span>
-        <span class="muted">Each one pays bonus chips</span>
+        <span class="muted">Each one gives XP</span>
       </div>
       <div class="ach-grid">${items}</div>`;
   }
@@ -119,7 +119,7 @@
       body.push(`<tr class="${r.current ? 'current' : ''}">
         <td>${medals[i] || i + 1}</td>
         <td>${esc(r.name)}${r.current ? '<span class="tag">current run</span>' : ''}</td>
-        <td class="peak">${fmt(r.peak)}</td>
+        <td class="peak">${money(r.peak)}</td>
         <td>${r.current ? 'In progress' : new Date(r.date).toLocaleDateString()}</td>
       </tr>`);
     }
@@ -162,4 +162,4 @@
       });
     },
   };
-})();
+}

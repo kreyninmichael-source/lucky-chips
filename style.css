@@ -638,7 +638,8 @@ main {
 .bcell.green { background: linear-gradient(180deg, #13a65c, #077a40); }
 .bcell.zero { grid-column: 1; grid-row: 1 / span 3; font-size: 1.3rem; }
 .bcell.num { grid-column: var(--hc); grid-row: var(--hr); }
-.outside { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; }
+.outside { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 4px; }
+.bcell.out.wide { grid-column: span 2; }
 .bcell.out { height: 52px; background: rgba(0, 0, 0, 0.22); font-size: 0.9rem; letter-spacing: 0.06em; text-transform: uppercase; gap: 3px; }
 .bcell.out small { font-size: 0.65rem; opacity: 0.7; letter-spacing: 0; }
 .bcell.out .dia { width: 18px; height: 18px; transform: rotate(45deg); border: 1px solid rgba(255, 255, 255, 0.6); }
@@ -890,6 +891,8 @@ tbody tr + tr td { border-top: 1px solid rgba(255, 255, 255, 0.06); }
   .bcell.zero { grid-column: 1 / span 3; grid-row: 1; }
   .bcell.num { grid-column: var(--vc); grid-row: var(--vr); }
   .bcell.out { height: 46px; font-size: 0.78rem; }
+  .outside { grid-template-columns: repeat(3, 1fr); }
+  .bcell.out.wide { grid-column: auto; }
   .r-bar { justify-content: center; }
   .r-actions { width: 100%; }
   .r-actions #rSpin { flex: 1; }

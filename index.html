@@ -23,7 +23,7 @@
       <button class="btn btn-ghost btn-sm back-btn hidden" id="backBtn" data-nav="lobby"><span aria-hidden="true">◀</span><span class="back-label">Lobby</span></button>
       <div class="chip-pill" id="chipPill" title="Your chips (fake, no cash value)">
         <span class="chip-icon" aria-hidden="true"></span>
-        <span id="chipCount">1,000</span>
+        <span id="chipCount">$1K</span>
       </div>
       <div class="level-pill" id="levelPill">
         <span class="level-badge">LV <b id="levelNum">1</b></span>
@@ -59,7 +59,7 @@
           <span class="game-art" aria-hidden="true"><span class="art-cards"><i class="red">A<br>♥</i><i>K<br>♠</i></span></span>
           <span class="game-info">
             <span class="game-name">Blackjack</span>
-            <span class="game-desc">Beat the dealer · Blackjack pays 3:2 · Double down</span>
+            <span class="game-desc">Beat the dealer · Blackjack pays 6:5 · Double on 10 or 11</span>
           </span>
           <span class="play-tag">Play ▶</span>
         </button>
@@ -67,7 +67,7 @@
           <span class="game-art" aria-hidden="true"><span class="art-wheel"></span></span>
           <span class="game-info">
             <span class="game-name">Roulette</span>
-            <span class="game-desc">European wheel · Single numbers pay 35:1</span>
+            <span class="game-desc">European wheel · Single numbers pay 35:1 · Dozens, columns and more</span>
           </span>
           <span class="play-tag">Play ▶</span>
         </button>
@@ -115,7 +115,7 @@
     <section class="screen" id="screen-blackjack">
       <div class="game-head">
         <h2 class="game-title">🃏 Blackjack</h2>
-        <span class="game-rules">6 decks · Dealer stands on 17 · Keys: H hit, S stand, D double, Enter deal</span>
+        <span class="game-rules">6 decks · Dealer hits soft 17 · Keys: H hit, S stand, D double, Enter deal</span>
       </div>
 
       <div class="felt bj-table" id="bjTable">
@@ -125,8 +125,8 @@
           <div class="hand" id="dealerHand"></div>
         </div>
         <div class="bj-mid">
-          <div class="felt-text">Blackjack pays 3 to 2</div>
-          <div class="felt-sub">Dealer must stand on all 17s</div>
+          <div class="felt-text">Blackjack pays 6 to 5</div>
+          <div class="felt-sub">Dealer hits soft 17 · Double on 10 or 11</div>
           <div class="bj-msg" id="bjMsg" aria-live="polite"></div>
         </div>
         <div class="bj-zone">
@@ -187,7 +187,7 @@
             </div>
           </div>
           <div class="r-msg" id="rMsg" aria-live="polite">Pick a chip, tap the table to bet, then spin!</div>
-          <p class="payout-info">Single number pays 35:1 · Red/Black and Odd/Even pay 1:1 · 0 loses all outside bets. Your bets stay on the table between spins.</p>
+          <p class="payout-info">Single number pays 35:1 · Dozens and columns pay 2:1 · Red/Black, Odd/Even, 1–18 and 19–36 pay 1:1 · 0 makes every outside bet lose. Your bets stay on the table between spins.</p>
         </div>
       </div>
     </section>
@@ -239,13 +239,7 @@
     <div class="modal panel" role="dialog" aria-modal="true"><div id="modalBody"></div></div>
   </div>
 
-  <script src="js/audio.js"></script>
-  <script src="js/effects.js"></script>
-  <script src="js/core.js"></script>
-  <script src="js/slots.js"></script>
-  <script src="js/blackjack.js"></script>
-  <script src="js/roulette.js"></script>
-  <script src="js/pages.js"></script>
-  <script src="js/main.js"></script>
+  <noscript><p class="disclaimer">Lucky Chips needs JavaScript turned on.</p></noscript>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

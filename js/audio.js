@@ -1,6 +1,6 @@
-/* Lucky Chips: sound effects made with the Web Audio API (no audio files needed). */
-(function () {
-  'use strict';
+/* Lucky Chips: sound effects made with the Web Audio API (no audio files needed).
+   (STEP 3 replaces this with the ZzFX sound manager.) */
+{
   const LC = (window.LC = window.LC || {});
 
   let ctx = null;
@@ -153,4 +153,4 @@
   // Browsers only allow audio after a user gesture.
   window.addEventListener('pointerdown', () => LC.audio.unlock(), { passive: true });
   window.addEventListener('keydown', () => LC.audio.unlock());
-})();
+}

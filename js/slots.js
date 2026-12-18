@@ -1,6 +1,9 @@
-/* Lucky Chips: slot machine. 3 reels, 6 symbols, center payline. */
-(function () {
-  'use strict';
+/* Lucky Chips: slot machine screen. 3 reels, 6 symbols, center payline.
+   Results and payouts come from js/logic/slots.js. */
+import { CONFIG } from '../config.js';
+import * as Slots from './logic/slots.js';
+
+{
   const LC = window.LC;
 
   // Symbol index 0 is the most common and lowest paying; index 5 is the jackpot.
@@ -14,12 +17,10 @@
   ];
   LC.slotThemes = THEMES;
 
-  // Reel weights and payouts (× bet). Long-run return is about 96%.
-  const WEIGHTS = [26, 22, 17, 14, 11, 10];
-  const PAY3 = [4, 8, 15, 25, 50, 200]; // three of a kind
-  const PAY2 = [2, 2, 3, 3, 4, 6]; // first two reels match
-  const JACKPOT = 5;
-  const BETS = [5, 10, 25, 50, 100, 250, 500, 1000];
+  const PAY3 = CONFIG.SLOTS.PAY_3_OF_A_KIND;
+  const PAY2 = CONFIG.SLOTS.PAY_FIRST_2;
+  const JACKPOT = CONFIG.SLOTS.JACKPOT_SYMBOL;
+  const BETS = CONFIG.SLOTS.BET_STEPS.map(b => BigInt(b));
   const REEL_MS = [1100, 1500, 1900];
 
   let theme = THEMES[0];
@@ -28,7 +29,7 @@
   let forced = null;
   const els = {};
 
-  const pick = () => LC.weighted(WEIGHTS);
+  const pick = () => Slots.randomSymbol();
 
   function symHTML(i) {
     const g = theme.symbols[i];
@@ -55,7 +56,7 @@
 
   function renderBet() {
     const bet = LC.state.slots.bet;
-    els.bet.textContent = LC.fmt(bet);
+    els.bet.textContent = LC.money(bet);
     els.down.disabled = spinning || bet <= BETS[0];
     els.up.disabled = spinning || bet >= BETS[BETS.length - 1];
     els.max.disabled = spinning;
@@ -77,7 +78,7 @@
   }
   function maxBet() {
     if (spinning) return;
-    const affordable = BETS.filter(b => b <= LC.state.chips);
+    const affordable = BETS.filter(b => b <= LC.state.wallet);
     LC.audio.play('chip');
     setBet(affordable.length ? affordable[affordable.length - 1] : BETS[0]);
   }
@@ -155,8 +156,8 @@
   async function spin() {
     if (spinning) return;
     const bet = LC.state.slots.bet;
-    if (bet > LC.state.chips) {
-      setMsg(LC.state.chips >= BETS[0] ? 'Not enough chips for that bet. Lower it.' : 'You are out of chips.', 'bad');
+    if (bet > LC.state.wallet) {
+      setMsg(LC.state.wallet >= BETS[0] ? 'Not enough chips for that bet. Lower it.' : 'You are out of chips.', 'bad');
       LC.audio.play('error');
       LC.fx.nudge(els.machine);
       return;
@@ -170,7 +171,7 @@
     LC.audio.play('spinStart');
     LC.state.stats.spins++;
 
-    const result = forced || [pick(), pick(), pick()];
+    const result = forced || Slots.spin();
     forced = null;
 
     // Two high symbols on the first reels? Slow down reel 3 for suspense.
@@ -192,35 +193,23 @@
 
     // Score the center line.
     const [a, b, c] = result;
-    let mult = 0;
-    let kind = 'none';
-    let winners = [];
-    if (a === b && b === c) {
-      mult = PAY3[a];
-      kind = a === JACKPOT ? 'jackpot' : 'three';
-      winners = [0, 1, 2];
-    } else if (a === b) {
-      mult = PAY2[a];
-      kind = 'pair';
-      winners = [0, 1];
-    }
-    const payout = bet * mult;
+    const { mult, kind, winners, payout } = Slots.evaluate(result, bet);
     if (kind === 'jackpot') LC.state.stats.jackpots++;
     winners.forEach(r => els.strips[r].children[1].classList.add('win'));
     if (mult) els.machine.classList.add('won');
 
     const g = theme.symbols[a];
     const net = LC.settle('slots', bet, payout, { jackpot: kind === 'jackpot' });
-    if (kind === 'jackpot') setMsg(`💥 JACKPOT! Three ${g} pay ${PAY3[a]}×: +${LC.fmt(net)} chips!`, 'jackpot');
-    else if (kind === 'three') setMsg(`Three ${g}! ${PAY3[a]}× pays ${LC.fmt(payout)} (+${LC.fmt(net)})`, 'good');
-    else if (kind === 'pair') setMsg(`Pair of ${g}: ${PAY2[a]}× pays ${LC.fmt(payout)} (+${LC.fmt(net)})`, 'good');
+    if (kind === 'jackpot') setMsg(`💥 JACKPOT! Three ${g} pay ${PAY3[a]}×: +${LC.money(net)}!`, 'jackpot');
+    else if (kind === 'three') setMsg(`Three ${g}! ${PAY3[a]}× pays ${LC.money(payout)} (+${LC.money(net)})`, 'good');
+    else if (kind === 'pair') setMsg(`Pair of ${g}: ${PAY2[a]}× pays ${LC.money(payout)} (+${LC.money(net)})`, 'good');
     else if (b === c || a === c) setMsg('So close! Pairs must start on the left reel.');
-    else setMsg(['No win this time.', 'Spin again!', 'The next one could be it…'][LC.randInt(3)]);
+    else setMsg(['No win this time.', 'Spin again!', 'The next one could be it…'][LC.rng.int(3)]);
 
     spinning = false;
     // Lower the bet automatically if the player can no longer cover it.
-    if (LC.state.slots.bet > LC.state.chips) {
-      const affordable = BETS.filter(x => x <= LC.state.chips);
+    if (LC.state.slots.bet > LC.state.wallet) {
+      const affordable = BETS.filter(x => x <= LC.state.wallet);
       if (affordable.length) setBet(affordable[affordable.length - 1]);
     }
     renderBet();
@@ -241,7 +230,7 @@
       els.name = LC.$('#slotThemeName');
       els.pay = LC.$('#paytable');
 
-      if (!BETS.includes(LC.state.slots.bet)) LC.state.slots.bet = 10;
+      if (!BETS.includes(LC.state.slots.bet)) LC.state.slots.bet = 10n;
       const saved = THEMES.find(t => t.id === LC.state.slots.theme && LC.state.level >= t.level);
       applyTheme(saved ? saved.id : 'classic', true);
       renderBet();
@@ -271,4 +260,4 @@
       };
     },
   };
-})();
+}
