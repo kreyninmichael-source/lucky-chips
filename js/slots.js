@@ -162,17 +162,22 @@ import * as Slots from './logic/slots.js';
       LC.fx.nudge(els.machine);
       return;
     }
-    if (!LC.placeBet('slots', bet)) return;
+    // The result is decided first and saved with the bet, then the reels land on it.
+    const result = forced || Slots.spin();
+    const outcome = Slots.evaluate(result, bet);
+    LC.state.stats.spins++;
+    const roundId = LC.startRound('slots', bet, { result, payout: outcome.payout, jackpot: outcome.kind === 'jackpot' });
+    if (!roundId) {
+      LC.state.stats.spins--;
+      return;
+    }
+    forced = null;
 
     spinning = true;
     renderBet();
     els.machine.classList.remove('won');
     setMsg('Spinning…');
     LC.audio.play('spinStart');
-    LC.state.stats.spins++;
-
-    const result = forced || Slots.spin();
-    forced = null;
 
     // Two high symbols on the first reels? Slow down reel 3 for suspense.
     const times = REEL_MS.slice();
@@ -193,13 +198,14 @@ import * as Slots from './logic/slots.js';
 
     // Score the center line.
     const [a, b, c] = result;
-    const { mult, kind, winners, payout } = Slots.evaluate(result, bet);
+    const { mult, kind, winners, payout } = outcome;
     if (kind === 'jackpot') LC.state.stats.jackpots++;
     winners.forEach(r => els.strips[r].children[1].classList.add('win'));
     if (mult) els.machine.classList.add('won');
 
     const g = theme.symbols[a];
-    const net = LC.settle('slots', bet, payout, { jackpot: kind === 'jackpot' });
+    const net = LC.finishRound('slots', payout, { jackpot: kind === 'jackpot' }, roundId);
+    if (net === null) { spinning = false; renderBet(); return; }
     if (kind === 'jackpot') setMsg(`💥 JACKPOT! Three ${g} pay ${PAY3[a]}×: +${LC.money(net)}!`, 'jackpot');
     else if (kind === 'three') setMsg(`Three ${g}! ${PAY3[a]}× pays ${LC.money(payout)} (+${LC.money(net)})`, 'good');
     else if (kind === 'pair') setMsg(`Pair of ${g}: ${PAY2[a]}× pays ${LC.money(payout)} (+${LC.money(net)})`, 'good');
@@ -253,8 +259,14 @@ import * as Slots from './logic/slots.js';
       LC.on('level', renderThemes);
       LC.registerScreen('slots', { onShow: renderThemes });
 
-      // Console helper: LC.debug.forceSlots(5,5,5) makes the next spin a jackpot.
-      LC.debug.forceSlots = (a = JACKPOT, b = a, c = a) => {
+      // A spin left unfinished by a closed page pays its saved result.
+      LC.registerRecovery('slots', data => {
+        if (data.jackpot) LC.state.stats.jackpots++;
+        return { payout: LC.big(data.payout), text: data.result.map(i => theme.symbols[i]).join(' ') };
+      });
+
+      // Console helper (this computer only): LC.debug.forceSlots(5,5,5) makes the next spin a jackpot.
+      if (LC.debug) LC.debug.forceSlots = (a = JACKPOT, b = a, c = a) => {
         forced = [a, b, c].map(n => Math.max(0, Math.min(5, n | 0)));
         return 'The next spin is rigged for testing: ' + forced.join(', ');
       };

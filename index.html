@@ -3,11 +3,16 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0a0612">
+  <meta name="theme-color" content="#14122E">
   <meta name="description" content="Lucky Chips: a free casino-style game played with fake chips only.">
   <title>Lucky Chips</title>
   <meta name="claude:search" content="Lucky Chips is a casino-style browser game played with fake chips only: a 3-reel slot machine, blackjack against a dealer, and European roulette. Players earn XP to level up and unlock slot themes, collect achievements, claim a daily login bonus, and check stats and a top-10 leaderboard. Dark casino look with gold and neon accents, confetti and coin-shower big-win effects.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23ffcc4d'/%3E%3Ccircle cx='32' cy='32' r='21' fill='%23d7263d' stroke='%23fff' stroke-width='4' stroke-dasharray='7 5'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lucky Chips">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-screen="lobby">
@@ -71,6 +76,30 @@
           </span>
           <span class="play-tag">Play ▶</span>
         </button>
+        <button class="game-card card-plinko" data-nav="plinko">
+          <span class="game-art" aria-hidden="true"><span class="art-plinko"><i></i><i></i><i></i><i></i><i></i><i></i><b></b></span></span>
+          <span class="game-info">
+            <span class="game-name">Plinko</span>
+            <span class="game-desc">Drop the ball · Up to 33×</span>
+          </span>
+          <span class="play-tag">Play ▶</span>
+        </button>
+        <button class="game-card card-mines" data-nav="mines">
+          <span class="game-art" aria-hidden="true"><span class="art-mines"><i>💎</i><i></i><i>💎</i><i></i><i>💣</i><i></i><i>💎</i><i></i><i></i></span></span>
+          <span class="game-info">
+            <span class="game-name">Mines</span>
+            <span class="game-desc">Find gems, dodge mines</span>
+          </span>
+          <span class="play-tag">Play ▶</span>
+        </button>
+        <button class="game-card card-crash" data-nav="crash">
+          <span class="game-art" aria-hidden="true"><span class="art-crash"><b>2.47×</b><i>🚀</i></span></span>
+          <span class="game-info">
+            <span class="game-name">Crash</span>
+            <span class="game-desc">Cash out before it crashes</span>
+          </span>
+          <span class="play-tag">Play ▶</span>
+        </button>
       </div>
 
       <div class="lobby-links">
@@ -115,7 +144,7 @@
     <section class="screen" id="screen-blackjack">
       <div class="game-head">
         <h2 class="game-title">🃏 Blackjack</h2>
-        <span class="game-rules">6 decks · Dealer hits soft 17 · Keys: H hit, S stand, D double, Enter deal</span>
+        <span class="game-rules">6 decks · Dealer hits soft 17 · Keys: H hit, S stand, D double, P split, Enter deal</span>
       </div>
 
       <div class="felt bj-table" id="bjTable">
@@ -130,7 +159,7 @@
           <div class="bj-msg" id="bjMsg" aria-live="polite"></div>
         </div>
         <div class="bj-zone">
-          <div class="hand" id="playerHand"></div>
+          <div class="player-hands" id="playerHands"></div>
           <div class="player-foot">
             <div class="hand-label">You <span class="hand-value" id="playerValue"></span></div>
             <div class="bet-circle"><div class="bet-stack" id="bjStack"></div><b id="bjBetAmt">0</b></div>
@@ -151,6 +180,7 @@
           <button class="btn btn-neon btn-lg" id="bjHit">HIT</button>
           <button class="btn btn-gold btn-lg" id="bjStand">STAND</button>
           <button class="btn btn-pink btn-lg" id="bjDouble">DOUBLE</button>
+          <button class="btn btn-ghost btn-lg" id="bjSplit">SPLIT</button>
         </div>
       </div>
     </section>
@@ -189,6 +219,63 @@
           <div class="r-msg" id="rMsg" aria-live="polite">Pick a chip, tap the table to bet, then spin!</div>
           <p class="payout-info">Single number pays 35:1 · Dozens and columns pay 2:1 · Red/Black, Odd/Even, 1–18 and 19–36 pay 1:1 · 0 makes every outside bet lose. Your bets stay on the table between spins.</p>
         </div>
+      </div>
+    </section>
+
+    <!-- ===== PLINKO ===== -->
+    <section class="screen" id="screen-plinko">
+      <div class="game-head">
+        <h2 class="game-title">🔻 Plinko</h2>
+        <span class="game-rules">12 rows · Space bar drops</span>
+      </div>
+      <div class="panel plinko-wrap"><canvas id="plinkoCanvas" aria-label="Plinko board"></canvas></div>
+      <div class="r-msg" id="plMsg" aria-live="polite">Pick a bet and drop the ball!</div>
+      <div class="game-controls">
+        <div class="betbar" id="plBet"></div>
+        <button class="btn btn-gold btn-lg main-action" id="plDrop">DROP</button>
+      </div>
+    </section>
+
+    <!-- ===== MINES ===== -->
+    <section class="screen" id="screen-mines">
+      <div class="game-head">
+        <h2 class="game-title">💣 Mines</h2>
+        <span class="game-rules">Find gems, avoid mines, cash out any time</span>
+      </div>
+      <div class="panel mines-info">
+        <div class="mines-count">
+          <span>Mines</span>
+          <button class="step-btn" id="mnLess" aria-label="Fewer mines">−</button>
+          <b id="mnCount">3</b>
+          <button class="step-btn" id="mnMore" aria-label="More mines">+</button>
+        </div>
+        <div class="mines-stats"><span>Next gem <b id="mnNext">1.13×</b></span><span>Cash out <b id="mnValue">$0</b></span></div>
+      </div>
+      <div class="mines-grid" id="mnGrid"></div>
+      <div class="r-msg" id="mnMsg" aria-live="polite">Pick a bet and how many mines, then press Start.</div>
+      <div class="game-controls">
+        <div class="betbar" id="mnBet"></div>
+        <button class="btn btn-gold btn-lg main-action" id="mnStart">START</button>
+        <button class="btn btn-neon btn-lg main-action hidden" id="mnCash">CASH OUT</button>
+      </div>
+    </section>
+
+    <!-- ===== CRASH ===== -->
+    <section class="screen" id="screen-crash">
+      <div class="game-head">
+        <h2 class="game-title">🚀 Crash</h2>
+        <span class="game-rules">Cash out before the crash · Space bar launches and cashes out</span>
+      </div>
+      <div class="panel crash-wrap">
+        <canvas id="crashCanvas" aria-label="Crash graph"></canvas>
+        <div class="crash-mult" id="crMult">1.00×</div>
+      </div>
+      <div class="history panel"><small>Last crashes</small><div class="history-list" id="crHistory"><span class="muted">None yet</span></div></div>
+      <div class="r-msg" id="crMsg" aria-live="polite">Pick a bet and launch!</div>
+      <div class="game-controls">
+        <div class="betbar" id="crBet"></div>
+        <button class="btn btn-gold btn-lg main-action" id="crStart">LAUNCH</button>
+        <button class="btn btn-neon btn-lg main-action hidden" id="crCash">CASH OUT</button>
       </div>
     </section>
 

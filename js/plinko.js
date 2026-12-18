@@ -1,0 +1,225 @@
+/* Lucky Chips: Plinko screen (simple 2D version; 3D comes in STEP 7).
+   The ball's whole path is decided by js/logic/plinko.js BEFORE it drops,
+   and the animation just follows it. */
+import { CONFIG } from '../config.js';
+import * as Plinko from './logic/plinko.js';
+import { betBar } from './betbar.js';
+
+{
+  const LC = window.LC;
+  const els = {};
+  let bar;
+  let busy = false;
+  let canvas, ctx, W = 0, H = 0, dpr = 1;
+  let ball = null; // { x, y } in canvas pixels while a ball is falling
+  let litPegs = new Map(); // "row:index" -> time it was hit
+  let litSlot = -1;
+  let raf = null;
+
+  const ROWS = () => CONFIG.PLINKO.ROWS;
+  const MULTS = () => CONFIG.PLINKO.MULTIPLIERS;
+
+  // ------------------------------------------------------------ geometry
+  function geo() {
+    const rows = ROWS();
+    const sx = W / (rows + 3);
+    const top = H * 0.07;
+    const slotH = Math.max(26 * dpr, H * 0.09);
+    const sy = (H - top - slotH - H * 0.06) / rows;
+    return { rows, sx, sy, top, slotH, cx: W / 2, pegR: Math.max(2.5 * dpr, sx * 0.07), ballR: Math.max(5 * dpr, sx * 0.2) };
+  }
+  // Peg i of row r sits at offset (i - (r + 2) / 2) peg-widths from the center.
+  const pegX = (g, r, i) => g.cx + (i - (r + 2) / 2) * g.sx;
+  const rowY = (g, r) => g.top + r * g.sy;
+  const slotX = (g, k) => g.cx + (k - g.rows / 2) * g.sx;
+  const slotY = g => rowY(g, g.rows - 1) + g.sy * 0.75;
+
+  function multColor(m) {
+    if (m >= 10) return '#FF4D6D';
+    if (m >= 3) return '#FF8A3D';
+    if (m >= 1) return '#FFC83D';
+    return '#4FA8FF';
+  }
+
+  function resize() {
+    if (!canvas) return;
+    const css = canvas.parentElement.clientWidth - 20;
+    if (css <= 0) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.round(css * dpr);
+    H = Math.round(Math.min(css * 0.82, 560) * dpr);
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.height = H / dpr + 'px';
+    draw();
+  }
+
+  function draw() {
+    if (!ctx || !W) return;
+    const g = geo();
+    const now = performance.now();
+    ctx.clearRect(0, 0, W, H);
+    // pegs
+    for (let r = 0; r < g.rows; r++) {
+      for (let i = 0; i < r + 3; i++) {
+        const hit = litPegs.get(`${r}:${i}`);
+        const glow = hit ? Math.max(0, 1 - (now - hit) / 400) : 0;
+        ctx.beginPath();
+        ctx.arc(pegX(g, r, i), rowY(g, r), g.pegR * (1 + glow * 0.6), 0, Math.PI * 2);
+        ctx.fillStyle = glow ? `rgba(255, 230, 150, ${0.6 + glow * 0.4})` : '#cfd8ff';
+        ctx.shadowColor = '#4FA8FF';
+        ctx.shadowBlur = glow ? 14 * dpr : 4 * dpr;
+        ctx.fill();
+      }
+    }
+    ctx.shadowBlur = 0;
+    // slots
+    const y = slotY(g);
+    MULTS().forEach((m, k) => {
+      const x = slotX(g, k);
+      const w = g.sx * 0.9;
+      const lit = k === litSlot;
+      ctx.fillStyle = multColor(m);
+      ctx.globalAlpha = lit ? 1 : 0.85;
+      roundRect(x - w / 2, y + (lit ? 4 * dpr : 0), w, g.slotH, 6 * dpr);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = m >= 1 && m < 3 ? '#3a2a00' : '#fff';
+      ctx.font = `800 ${Math.round(Math.min(g.sx * 0.3, 15 * dpr))}px Nunito, system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${m}×`, x, y + g.slotH / 2 + (lit ? 4 * dpr : 0));
+    });
+    // ball
+    if (ball) {
+      const grad = ctx.createRadialGradient(ball.x - g.ballR * 0.3, ball.y - g.ballR * 0.3, 1, ball.x, ball.y, g.ballR);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(1, '#FFC83D');
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, g.ballR, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.shadowColor = '#FFC83D';
+      ctx.shadowBlur = 16 * dpr;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Follow the decided path: one hop per row, then into the slot.
+  function animateDrop(path) {
+    return new Promise(resolve => {
+      const g = geo();
+      const pts = [{ x: g.cx, y: g.top - g.sy * 0.9, row: -1 }];
+      let rights = 0;
+      for (let r = 0; r < g.rows; r++) {
+        const i = rights + 1; // the peg the ball lands on in this row
+        pts.push({ x: pegX(g, r, i), y: rowY(g, r) - g.pegR - g.ballR, row: r, peg: i });
+        rights += path[r];
+      }
+      pts.push({ x: slotX(g, rights), y: slotY(g) + g.slotH * 0.35, row: g.rows });
+      const SEG = 155;
+      const t0 = performance.now();
+      let lastSeg = -1;
+      const frame = now => {
+        const e = (now - t0) / SEG;
+        const seg = Math.min(pts.length - 2, Math.floor(e));
+        const t = Math.min(1, e - seg);
+        const a = pts[seg];
+        const b = pts[seg + 1];
+        if (seg !== lastSeg) {
+          lastSeg = seg;
+          if (a.row >= 0 && a.row < g.rows) {
+            litPegs.set(`${a.row}:${a.peg}`, now);
+            LC.audio.play('ballTick');
+          }
+        }
+        // small hop up, then fall to the next peg
+        const hop = seg === 0 ? 0 : g.sy * 0.35 * 4 * t * (1 - t);
+        ball = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t * t - hop };
+        draw();
+        if (e < pts.length - 1) raf = requestAnimationFrame(frame);
+        else {
+          ball = { x: b.x, y: b.y };
+          draw();
+          resolve();
+        }
+      };
+      raf = requestAnimationFrame(frame);
+    });
+  }
+
+  function msg(text, kind = '') {
+    els.msg.textContent = text;
+    els.msg.className = 'r-msg' + (kind ? ' ' + kind : '');
+  }
+  function renderButtons() {
+    els.drop.disabled = busy || bar.get() < 1n || bar.get() > LC.state.wallet;
+    bar.setDisabled(busy);
+  }
+
+  async function drop() {
+    if (busy) return;
+    const bet = bar.get();
+    if (bet < 1n || bet > LC.state.wallet) {
+      msg(bet < 1n ? 'Tap the chips to pick a bet first.' : 'That bet is more than your wallet.', 'bad');
+      LC.audio.play('error');
+      return;
+    }
+    // Decide the path and payout first, save them with the bet, then animate.
+    const d = Plinko.drop();
+    const payout = Plinko.payout(bet, d.slot);
+    const id = LC.startRound('plinko', bet, { path: d.path, slot: d.slot, payout });
+    if (!id) return;
+    busy = true;
+    litSlot = -1;
+    renderButtons();
+    msg('');
+    await animateDrop(d.path);
+    litSlot = d.slot;
+    LC.audio.play('chip');
+    draw();
+    const m = Plinko.multiplierFor(d.slot);
+    const net = LC.finishRound('plinko', payout, {}, id);
+    if (net !== null) {
+      if (net > 0n) msg(`${m}×! You win ${LC.money(payout)} (+${LC.money(net)})`, 'good');
+      else if (net === 0n) msg(`${m}×: your bet is back.`);
+      else msg(`${m}×: ${LC.money(payout)} back (−${LC.money(-net)}).`, 'bad');
+    }
+    busy = false;
+    renderButtons();
+    setTimeout(() => { if (!busy) { ball = null; draw(); } }, 900);
+  }
+
+  LC.plinko = {
+    init() {
+      canvas = LC.$('#plinkoCanvas');
+      ctx = canvas.getContext('2d');
+      els.msg = LC.$('#plMsg');
+      els.drop = LC.$('#plDrop');
+      bar = betBar(LC.$('#plBet'), { game: 'plinko', onChange: () => renderButtons() });
+      els.drop.addEventListener('click', drop);
+      document.addEventListener('keydown', e => {
+        if (!LC.keyAllowed('plinko', e)) return;
+        if (e.code === 'Space' || (e.key === 'Enter' && e.target.tagName !== 'BUTTON')) {
+          e.preventDefault();
+          drop();
+        }
+      });
+      LC.on('chips', () => renderButtons());
+      window.addEventListener('resize', resize);
+      LC.registerScreen('plinko', { onShow() { resize(); renderButtons(); } });
+      // A drop left unfinished by a closed page pays its saved result.
+      LC.registerRecovery('plinko', data => ({ payout: LC.big(data.payout), text: `Landed on ${Plinko.multiplierFor(data.slot)}×` }));
+      renderButtons();
+    },
+  };
+}

@@ -1,0 +1,237 @@
+/* Lucky Chips: Crash screen (simple 2D version; 3D comes in STEP 7).
+   The crash point is picked by js/logic/crash.js BEFORE launch and saved with the bet.
+   Closing the page without cashing out counts as not cashing out. */
+import * as Crash from './logic/crash.js';
+import { betBar } from './betbar.js';
+
+{
+  const LC = window.LC;
+  const els = {};
+  let bar;
+  let round = null;
+  let roundId = null;
+  let raf = null;
+  let flight = null; // { startedAt, speedFrom, speedAt } for the animation clock
+  let canvas, ctx, W = 0, H = 0, dpr = 1;
+  const history = [];
+
+  const fmtX = h => (h / 100).toFixed(2) + '×';
+  const flying = () => !!round && round.phase === 'flying' && LC.roundActive('crash');
+  const animating = () => !!flight;
+
+  // Seconds of flight shown on screen. After a cash-out the rest of the flight plays 8x faster.
+  function flightTime(now = Date.now()) {
+    if (!flight) return 0;
+    const real = (now - flight.startedAt) / 1000;
+    if (flight.fastFrom == null) return real;
+    return flight.fastFrom + (real - flight.fastFrom) * 8;
+  }
+
+  function msg(text, kind = '') {
+    els.msg.textContent = text;
+    els.msg.className = 'r-msg' + (kind ? ' ' + kind : '');
+  }
+
+  function render() {
+    const fly = flying();
+    els.start.classList.toggle('hidden', fly);
+    els.cash.classList.toggle('hidden', !fly);
+    els.start.disabled = animating() || bar.get() < 1n || bar.get() > LC.state.wallet;
+    bar.setDisabled(fly || animating());
+  }
+
+  function resize() {
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.round(rect.width * dpr);
+    H = Math.round(rect.height * dpr);
+    canvas.width = W;
+    canvas.height = H;
+    draw(flight ? flightTime() : 0, flight && round ? round.phase : 'idle');
+  }
+
+  function draw(t, state) {
+    if (!ctx || !W) return;
+    const m = Math.min(Crash.multiplierAt(t), round && state === 'crashed' ? round.point : Infinity);
+    ctx.clearRect(0, 0, W, H);
+    const pad = 34 * dpr;
+    const maxT = Math.max(6, t * 1.15);
+    const maxM = Math.max(2, (m / 100) * 1.2);
+    const X = s => pad + (s / maxT) * (W - pad * 1.6);
+    const Y = x => H - pad - ((x - 1) / (maxM - 1)) * (H - pad * 1.8);
+    // grid lines
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = 1 * dpr;
+    ctx.font = `700 ${11 * dpr}px Nunito, system-ui, sans-serif`;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    // About 5 grid lines at "nice" steps (0.5, 1, 2, 5, 10, 20, 50 ...).
+    const raw = (maxM - 1) / 5;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const n = raw / mag;
+    const step = (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10) * mag;
+    for (let v = 1; v <= maxM; v += step) {
+      ctx.beginPath();
+      ctx.moveTo(pad, Y(v));
+      ctx.lineTo(W - pad * 0.6, Y(v));
+      ctx.stroke();
+      ctx.fillText(v.toFixed(v % 1 ? 1 : 0) + '×', pad - 6 * dpr, Y(v));
+    }
+    if (!flight) return;
+    // the curve
+    const color = state === 'crashed' ? '#FF4D6D' : '#FF8A3D';
+    ctx.beginPath();
+    const N = 80;
+    let lx = X(0), ly = Y(1);
+    for (let i = 0; i <= N; i++) {
+      const s = (t * i) / N;
+      lx = X(s);
+      ly = Y(Math.min(Crash.multiplierAt(s), m) / 100);
+      if (i === 0) ctx.moveTo(lx, ly);
+      else ctx.lineTo(lx, ly);
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4 * dpr;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12 * dpr;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.lineTo(lx, H - pad);
+    ctx.lineTo(X(0), H - pad);
+    ctx.closePath();
+    ctx.fillStyle = state === 'crashed' ? 'rgba(255,77,109,0.12)' : 'rgba(255,138,61,0.14)';
+    ctx.fill();
+    // rocket or explosion at the tip
+    ctx.font = `${26 * dpr}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(state === 'crashed' ? '💥' : '🚀', lx, ly - 6 * dpr);
+  }
+
+  function setMult(h, cls = '') {
+    els.mult.textContent = fmtX(h);
+    els.mult.className = 'crash-mult' + (cls ? ' ' + cls : '');
+  }
+
+  function renderHistory() {
+    els.history.innerHTML = history.length
+      ? history.map(h => `<span class="hist wide ${h >= 200 ? 'crash-hi' : 'crash-lo'}">${fmtX(h)}</span>`).join('')
+      : '<span class="muted">None yet</span>';
+  }
+
+  function loop() {
+    const t = flightTime();
+    const m = Crash.multiplierAt(t);
+    if (m >= round.point) {
+      // The rocket reached its (already decided) crash point.
+      const lost = round.phase !== 'cashed';
+      if (round.phase === 'flying') {
+        Crash.crash(round);
+        LC.finishRound('crash', 0n, {}, roundId);
+      }
+      if (lost) msg(`Crashed at ${fmtX(round.point)}. You didn't cash out in time.`, 'bad');
+      else msg(`${els.msg.textContent} The rocket crashed at ${fmtX(round.point)}.`, 'good');
+      setMult(round.point, 'crashed');
+      draw(Crash.secondsUntil(round.point), 'crashed');
+      LC.audio.play(lost ? 'lose' : 'error');
+      history.unshift(round.point);
+      history.splice(15);
+      renderHistory();
+      flight = null;
+      raf = null;
+      render();
+      return;
+    }
+    if (round.phase === 'flying') {
+      setMult(m);
+      els.cash.textContent = `CASH OUT ${LC.money((round.bet * BigInt(m)) / 100n)}`;
+    }
+    draw(t, round.phase);
+    raf = requestAnimationFrame(loop);
+  }
+
+  function launch() {
+    if (flying() || animating()) return;
+    const bet = bar.get();
+    if (bet < 1n || bet > LC.state.wallet) {
+      msg(bet < 1n ? 'Tap the chips to pick a bet first.' : 'That bet is more than your wallet.', 'bad');
+      LC.audio.play('error');
+      return;
+    }
+    // The crash point is decided now and saved with the bet.
+    const next = Crash.startRound(bet);
+    const startedAt = Date.now();
+    const id = LC.startRound('crash', bet, { bet, point: next.point, startedAt });
+    if (!id) return;
+    round = next;
+    roundId = id;
+    flight = { startedAt, fastFrom: null };
+    LC.audio.play('spinStart');
+    msg('Cash out before it crashes!');
+    setMult(100);
+    render();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function cashOut() {
+    if (!flying()) return;
+    const t = flightTime();
+    const m = Crash.multiplierAt(t);
+    const payout = Crash.cashOut(round, m);
+    if (payout === null) return; // too early (1.00x) or too late: the loop shows the crash
+    const net = LC.finishRound('crash', payout, {}, roundId);
+    setMult(m, 'cashed');
+    if (net !== null) msg(`Cashed out at ${fmtX(m)}: ${LC.money(payout)} (+${LC.money(net)}).`, 'good');
+    flight.fastFrom = t; // show the rest of the flight quickly
+    flight.startedAt = Date.now() - t * 1000;
+    render();
+  }
+
+  // Leaving mid-flight: cash out right now if the rocket is still flying.
+  function finishNow() {
+    if (!flying()) return;
+    const m = Crash.multiplierAt(flightTime());
+    if (m > 100 && m <= round.point) cashOut();
+    else {
+      Crash.crash(round);
+      LC.finishRound('crash', 0n, {}, roundId);
+    }
+  }
+
+  LC.crash = {
+    init() {
+      canvas = LC.$('#crashCanvas');
+      ctx = canvas.getContext('2d');
+      els.msg = LC.$('#crMsg');
+      els.start = LC.$('#crStart');
+      els.cash = LC.$('#crCash');
+      els.mult = LC.$('#crMult');
+      els.history = LC.$('#crHistory');
+      bar = betBar(LC.$('#crBet'), { game: 'crash', onChange: () => render() });
+      els.start.addEventListener('click', launch);
+      els.cash.addEventListener('click', cashOut);
+      document.addEventListener('keydown', e => {
+        if (!LC.keyAllowed('crash', e)) return;
+        if (e.code === 'Space' || (e.key === 'Enter' && e.target.tagName !== 'BUTTON')) {
+          e.preventDefault();
+          if (flying()) cashOut();
+          else launch();
+        }
+      });
+      LC.on('chips', () => render());
+      window.addEventListener('resize', resize);
+      LC.registerScreen('crash', {
+        onShow() { resize(); render(); },
+        leaveWarning: () => (flying() ? `If you leave now, you cash out at ${fmtX(Crash.multiplierAt(flightTime()))}.` : null),
+        finishNow,
+      });
+      // A flight left by a closed page never cashed out, so the bet is lost.
+      LC.registerRecovery('crash', data => ({ payout: 0n, text: `No cash-out. It crashed at ${fmtX(data.point)}` }));
+      renderHistory();
+      render();
+      setMult(100);
+    },
+  };
+}

@@ -3,7 +3,7 @@
   const LC = window.LC;
   const { esc, num } = LC;
   const money = LC.money;
-  const ICONS = { slots: '🎰', blackjack: '🃏', roulette: '🎡' };
+  const ICONS = { slots: '🎰', blackjack: '🃏', roulette: '🎡', plinko: '🔻', mines: '💣', crash: '🚀' };
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const signed = n => (n > 0n ? '+' : n < 0n ? '−' : '') + money(n < 0n ? -n : n);
 

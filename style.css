@@ -23,7 +23,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -250,6 +250,58 @@ main {
 .card-slots { --c1: #5f1274; --c2: #1d0630; --glow: rgba(255, 60, 172, 0.5); }
 .card-blackjack { --c1: #11744a; --c2: #04241a; --glow: rgba(57, 255, 136, 0.35); }
 .card-roulette { --c1: #84122a; --c2: #24040c; --glow: rgba(255, 204, 77, 0.5); }
+.card-plinko { --c1: #0f4c8a; --c2: #06172e; --glow: rgba(79, 168, 255, 0.5); }
+.card-mines { --c1: #3c2a80; --c2: #120a2e; --glow: rgba(155, 92, 255, 0.5); }
+.card-crash { --c1: #8a3a0f; --c2: #2b0f04; --glow: rgba(255, 138, 61, 0.5); }
+.art-plinko { position: relative; width: 150px; height: 110px; }
+.art-plinko i { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #cfe6ff; box-shadow: 0 0 8px #4fa8ff; }
+.art-plinko i:nth-child(1) { left: 70px; top: 10px; }
+.art-plinko i:nth-child(2) { left: 50px; top: 40px; } .art-plinko i:nth-child(3) { left: 90px; top: 40px; }
+.art-plinko i:nth-child(4) { left: 30px; top: 70px; } .art-plinko i:nth-child(5) { left: 70px; top: 70px; } .art-plinko i:nth-child(6) { left: 110px; top: 70px; }
+.art-plinko b { position: absolute; left: 80px; top: 22px; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffc83d); box-shadow: 0 0 14px #ffc83d; }
+.game-card:hover .art-plinko b { animation: artDrop 0.9s ease-in; }
+@keyframes artDrop { 50% { transform: translate(-20px, 30px); } 100% { transform: translate(-30px, 70px); } }
+.art-mines { display: grid; grid-template-columns: repeat(3, 34px); gap: 6px; }
+.art-mines i { width: 34px; height: 34px; border-radius: 8px; background: rgba(255, 255, 255, 0.14); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 18px; }
+.art-crash { position: relative; width: 160px; height: 110px; border-left: 2px solid rgba(255,255,255,.3); border-bottom: 2px solid rgba(255,255,255,.3); }
+.art-crash::before { content: ""; position: absolute; left: 0; bottom: 0; width: 130px; height: 80px; border-top: 4px solid #ff8a3d; border-radius: 0 100% 0 0; transform: scaleX(-1) rotate(180deg); }
+.art-crash i { position: absolute; right: 4px; top: 6px; font-style: normal; font-size: 28px; }
+.art-crash b { position: absolute; left: 10px; top: 6px; font-size: 1.3rem; color: #ffc83d; }
+
+/* ---------- Plinko, Mines, Crash (simple versions; 3D comes in STEP 7) ---------- */
+.game-controls { display: flex; gap: 14px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.main-action { min-width: 170px; }
+.betbar { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.betbar-row { display: flex; align-items: center; gap: 10px; }
+.betbar-amt { font-weight: 800; color: var(--muted); }
+.betbar-amt b { color: var(--gold); font-size: 1.25rem; margin-left: 6px; }
+.plinko-wrap { padding: 10px; }
+#plinkoCanvas { display: block; width: 100%; height: auto; }
+.mines-info { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; margin-bottom: 12px; flex-wrap: wrap; }
+.mines-count { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+.mines-count b { min-width: 2ch; text-align: center; font-size: 1.3rem; color: var(--gold); }
+.mines-stats { display: flex; gap: 16px; color: var(--muted); font-weight: 700; }
+.mines-stats b { color: #fff; }
+.mines-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 460px; margin: 0 auto; }
+.mtile {
+  aspect-ratio: 1; border-radius: 14px; font-size: clamp(1.3rem, 6vw, 2rem);
+  background: linear-gradient(180deg, #3b3478, #2a2458); border: 2px solid #4a4290;
+  box-shadow: 0 5px 0 #17132f; transition: transform 0.12s, filter 0.12s;
+}
+.mtile:hover:not(:disabled) { filter: brightness(1.2); transform: translateY(-2px); }
+.mtile:disabled { cursor: default; }
+.mtile.gem { background: linear-gradient(180deg, #1e8f66, #0f5a40); border-color: #2ee59d; animation: tilePop 0.3s ease; }
+.mtile.boom { background: linear-gradient(180deg, #ff4d6d, #a3122e); border-color: #ff8fa3; animation: tilePop 0.3s ease; }
+.mtile.ghost { opacity: 0.45; }
+@keyframes tilePop { from { transform: scale(0.6); } 60% { transform: scale(1.12); } }
+.crash-wrap { position: relative; padding: 10px; }
+#crashCanvas { display: block; width: 100%; height: clamp(220px, 45vw, 360px); }
+.crash-mult { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: clamp(2.4rem, 10vw, 4.4rem); font-weight: 900; pointer-events: none; text-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.crash-mult.crashed { color: #ff4d6d; }
+.crash-mult.cashed { color: #2ee59d; }
+.hist.crash-lo { background: #5a1a2a; }
+.hist.crash-hi { background: #155f45; }
+[data-chip="1"]    { --c: #8f8f9a; }
 .game-art { width: 100%; height: 136px; display: flex; align-items: center; justify-content: center; }
 .game-info { display: flex; flex-direction: column; gap: 4px; padding-right: 70px; }
 .game-name { font-size: 1.6rem; font-weight: 900; }
@@ -472,6 +524,16 @@ main {
 }
 .bj-zone { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .hand { display: flex; justify-content: center; align-items: center; min-height: calc(var(--cw) * 1.4); padding: 0 10px; }
+.player-hands { display: flex; justify-content: center; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.player-hands.multi { --cw: clamp(42px, 10vw, 74px); }
+.player-hands.many { --cw: clamp(36px, 8vw, 62px); }
+.p-hand { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border-radius: 16px; transition: opacity 0.2s, box-shadow 0.2s; }
+.player-hands.multi .p-hand { opacity: 0.6; }
+.player-hands.multi .p-hand.active { opacity: 1; box-shadow: 0 0 0 2px var(--gold), 0 0 18px rgba(255, 204, 77, 0.35); }
+.p-hand .hand-value { font-size: 0.75rem; }
+.p-hand .hand-out { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.p-hand .hand-out.good { color: #8dffc4; }
+.p-hand .hand-out.bad { color: #ffb3bf; }
 .hand-label { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.85rem; color: rgba(255, 255, 255, 0.85); display: flex; align-items: center; gap: 8px; }
 .hand-value {
   display: inline-block; min-width: 34px; padding: 3px 10px; border-radius: 999px;
@@ -622,6 +684,7 @@ main {
 .hist:first-child { box-shadow: 0 0 0 2px var(--gold); animation: resultPopSmall 0.4s ease; }
 @keyframes resultPopSmall { from { transform: scale(0.3); } }
 .hist.red { background: #c8102e; } .hist.black { background: #15121b; } .hist.green { background: #0b8a4c; }
+.hist.wide { width: auto; min-width: 28px; padding: 0 8px; border-radius: 999px; }
 
 .board { padding: 14px; border-width: 8px; border-radius: 20px; }
 .numgrid { display: grid; grid-template-columns: 1.15fr repeat(12, 1fr); grid-template-rows: repeat(3, 48px); gap: 4px; }
@@ -862,6 +925,13 @@ tbody tr + tr td { border-top: 1px solid rgba(255, 255, 255, 0.06); }
   .art-reels i { width: 34px; height: 50px; font-size: 32px; }
   .art-cards { transform: scale(0.75); }
   .art-wheel { width: 90px; height: 90px; }
+  .art-crash { width: 112px; height: 86px; }
+  .art-crash::before { width: 92px; height: 62px; }
+  .art-crash b { font-size: 1rem; }
+  .art-crash i { font-size: 22px; }
+  .art-mines { grid-template-columns: repeat(3, 28px); gap: 5px; }
+  .art-mines i { width: 28px; height: 28px; font-size: 15px; }
+  .art-plinko { transform: scale(0.8); }
   .game-info { padding-right: 0; padding-bottom: 30px; }
   .play-tag { bottom: 14px; }
 }

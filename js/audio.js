@@ -10,6 +10,8 @@
 
   function ac() {
     if (!ctx) {
+      // Browsers block sound until the player has tapped or clicked something.
+      if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return null;
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       try { ctx = new AC(); } catch (e) { return null; }

@@ -412,8 +412,15 @@ import * as R from './logic/roulette.js';
       LC.audio.play('error');
       return;
     }
-    // Every bet on the table is paid for the moment the spin starts.
-    if (!LC.placeBet('roulette', total)) return;
+    // The result is decided first. It is saved together with the bets (all paid for right now),
+    // then the ball is guided to that pocket.
+    const result = forced !== null ? forced : R.spin();
+    const spinBets = new Map(bets); // the bets that were paid for
+    const payout = R.payout(spinBets, result);
+    const winners = R.winningKeys(spinBets, result);
+    const roundId = LC.startRound('roulette', total, { result, payout, straight: winners.some(k => k.startsWith('straight:')) });
+    if (!roundId) return;
+    forced = null;
 
     spinning = true;
     renderButtons();
@@ -423,12 +430,6 @@ import * as R from './logic/roulette.js';
     if (window.innerWidth <= 860) els.wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
     LC.audio.play('rouletteSpin');
 
-    // The result is decided first. The animation then lands on it.
-    const result = forced !== null ? forced : R.spin();
-    forced = null;
-    const spinBets = new Map(bets); // the bets that were paid for
-    const payout = R.payout(spinBets, result);
-    const winners = R.winningKeys(spinBets, result);
     await animateSpin(result);
 
     if (winners.some(k => k.startsWith('straight:'))) LC.state.stats.straightWins++;
@@ -444,7 +445,8 @@ import * as R from './logic/roulette.js';
       if (R.getSpot(o.key).numbers.includes(result)) els.board.querySelector(`[data-bet="${o.key}"]`).classList.add('win-hl');
     });
 
-    const net = LC.settle('roulette', total, payout);
+    const net = LC.finishRound('roulette', payout, {}, roundId);
+    if (net === null) { spinning = false; renderButtons(); return; }
     if (net > 0n) msg(`${describe(result)}! You win ${LC.money(payout)} (+${LC.money(net)})`, 'good');
     else if (payout > 0n) msg(`${describe(result)}. You got ${LC.money(payout)} back (${net === 0n ? 'even' : '−' + LC.money(-net)}).`);
     else msg(`${describe(result)}. No win this time.`, 'bad');
@@ -514,8 +516,16 @@ import * as R from './logic/roulette.js';
         },
       });
 
-      // Console helper: LC.debug.forceRoulette(17) makes the next spin land on 17.
-      LC.debug.forceRoulette = n => {
+      // A spin left unfinished by a closed page pays its saved result.
+      LC.registerRecovery('roulette', data => {
+        if (data.straight) LC.state.stats.straightWins++;
+        results.unshift(data.result);
+        renderHistory();
+        return { payout: LC.big(data.payout), text: describe(data.result) };
+      });
+
+      // Console helper (this computer only): LC.debug.forceRoulette(17) makes the next spin land on 17.
+      if (LC.debug) LC.debug.forceRoulette = n => {
         forced = Math.max(0, Math.min(36, n | 0));
         return `The next roulette spin will land on ${forced}.`;
       };

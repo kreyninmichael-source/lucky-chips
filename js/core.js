@@ -14,7 +14,9 @@ const OLD_SAVE_KEY = 'luckyChips.save.v1'; // left untouched so STEP 0 can move 
 // Old free-chip features. STEP 4 removes them.
 const OLD = { refillAmount: 500n, refillCooldown: 10 * 60 * 1000, dailyBase: 100n, dailyDays: 7 };
 LC.config = CONFIG;
-LC.GAMES = { slots: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette' };
+LC.GAMES = { slots: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette', plinko: 'Plinko', mines: 'Mines', crash: 'Crash' };
+// Testing helpers only work on this computer (localhost), never on the live site.
+const IS_LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname);
 
 // --------------------------------------------------------------- helpers
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -59,7 +61,11 @@ function defaults() {
     slots: { theme: 'classic', bet: 10n },
     blackjack: { bet: 25n },
     roulette: { chip: 10 },
-    pending: {},
+    plinko: { bet: 10n },
+    mines: { bet: 10n, count: CONFIG.MINES.DEFAULT_MINES },
+    crash: { bet: 10n },
+    pending: {}, // chips on the table per game (BigInt)
+    rounds: {}, // the round in progress per game, saved with its already decided result
     achievements: {},
     stats: { ...Player.newStats(), refills: 0 },
     run: { peak: big(CONFIG.START_WALLET), started: now },
@@ -229,26 +235,81 @@ function afterChange() {
   LC.emit('chips', state.wallet);
 }
 
-// Take a bet from the wallet the moment the round starts. Returns true if it worked.
-LC.placeBet = function (game, amount) {
+// ------------------------------------------------------------------ rounds
+// Every round is saved BEFORE its result is shown, together with the already decided result.
+// If the page is refreshed or closed, the round finishes on the next load with that same result,
+// so a refresh can never undo a loss or repeat a win.
+let roundSeq = 0;
+const recoveries = {};
+LC.registerRecovery = (game, fn) => { recoveries[game] = fn; };
+LC.roundActive = game => !!(state.rounds && state.rounds[game]);
+LC.roundData = game => (state.rounds[game] ? state.rounds[game].data : null);
+
+// Start a round: take the bet and save the round in one step. Returns the round id, or null.
+LC.startRound = function (game, amount, data) {
+  if (LC.roundActive(game)) return null; // one round at a time per game (stops double taps)
   const err = Player.placeBet(state, game, big(amount));
-  if (err) return false;
+  if (err) return null;
+  const id = `${Date.now()}-${++roundSeq}`;
+  state.rounds[game] = { id, data };
   afterChange();
+  return id;
+};
+
+// Save new round details, optionally taking an extra bet (blackjack double/split). Returns true if it worked.
+LC.updateRound = function (game, data, extraBet = 0n) {
+  if (!LC.roundActive(game)) return false;
+  if (extraBet > 0n && Player.placeBet(state, game, big(extraBet))) return false;
+  state.rounds[game].data = data;
+  if (extraBet > 0n) afterChange();
+  else save();
   return true;
 };
 
+// Finish the round and pay out. Returns the profit, or null if this round was already finished.
+LC.finishRound = function (game, payout, opts = {}, id = null) {
+  const r = state.rounds[game];
+  if (!r || (id && r.id !== id)) return null;
+  delete state.rounds[game];
+  return settle(game, state.pending[game] || 0n, payout, opts);
+};
+
+// Finish rounds left over from a closed or refreshed page.
+function recoverRounds() {
+  for (const game of Object.keys(state.rounds || {})) {
+    const fn = recoveries[game];
+    let res = null;
+    try { res = fn ? fn(state.rounds[game].data) : null; } catch (e) { console.error(e); }
+    if (!res) continue;
+    const net = LC.finishRound(game, res.payout, { quiet: true });
+    const name = LC.GAMES[game] || game;
+    setTimeout(() => LC.toast({
+      icon: '⏱️', title: `Your unfinished ${name} round finished`,
+      text: `${res.text ? res.text + ' · ' : ''}${net > 0n ? 'Won +' + fmtShort(net) : net < 0n ? 'Lost ' + fmtShort(-net) : 'Bet returned'}`,
+      ms: 6000,
+    }), 900);
+  }
+  // Chips on the table without a saved round (only possible from an older version): give them back.
+  for (const game of Object.keys(state.pending || {})) {
+    if (state.rounds[game]) continue;
+    const amt = state.pending[game] || 0n;
+    delete state.pending[game];
+    if (amt > 0n) state.wallet += amt;
+  }
+}
+
 // Finish a round: payout is the total returned to the player (bet included).
-LC.settle = function (game, bet, payout, opts = {}) {
+function settle(game, bet, payout, opts = {}) {
   bet = big(bet);
   payout = maxBig(0n, big(payout));
   const result = Player.settleRound(state, game, bet, payout);
   const ratio = Player.returnRatio(bet, payout);
   if (result.net > 0n && ratio >= CONFIG.BIG_WIN_AT) state.stats.bigWins++;
-  celebrate(result.net, ratio, opts);
+  if (!opts.quiet) celebrate(result.net, ratio, opts);
   announceLevel(result.level);
   afterChange();
   return result.net;
-};
+}
 
 function celebrate(net, ratio, opts) {
   if (net > 0n) {
@@ -289,15 +350,6 @@ function addBonus(amount) {
   LC.fx.floatChips('+' + fmtShort(amount));
 }
 
-// If the page was closed mid-round, give the chips on the table back. (STEP 2 changes this.)
-function refundPending() {
-  const total = inPlay();
-  state.pending = {};
-  if (total > 0n) {
-    state.wallet += total;
-    setTimeout(() => LC.toast({ icon: '↩️', title: 'Unfinished round refunded', text: `${fmtShort(total)} returned to you.` }), 800);
-  }
-}
 
 // ------------------------------------------------------------ daily bonus (removed in STEP 4)
 const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -520,6 +572,9 @@ function show(name) {
   if (!document.getElementById('screen-' + name)) name = 'lobby';
   if (name === current) return;
   const prev = current;
+  // Leaving a game in the middle of a round (for example with the browser's back button):
+  // the round finishes on its own with its already decided result.
+  if (prev && screens[prev] && screens[prev].finishNow && LC.roundActive(prev)) screens[prev].finishNow();
   current = name;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
   $('#backBtn').classList.toggle('hidden', name === 'lobby');
@@ -568,7 +623,8 @@ function tick() {
 
 LC.start = function () {
   LC.audio.setMuted(state.muted);
-  refundPending();
+  if (!state.rounds) state.rounds = {};
+  recoverRounds();
   updateRun();
   checkAchievements();
   save();
@@ -588,7 +644,19 @@ LC.start = function () {
     if (nav) {
       e.preventDefault();
       LC.audio.play('click');
-      LC.go(nav.dataset.nav);
+      const target = nav.dataset.nav;
+      // The only confirmation popup besides Delete account: leaving a game mid-round.
+      const hooks = screens[current];
+      const warning = target !== current && hooks && hooks.leaveWarning && LC.roundActive(current) ? hooks.leaveWarning() : null;
+      if (warning) {
+        LC.modal({
+          title: 'Leave this round?',
+          html: `<p>${warning}</p>`,
+          buttons: [{ label: 'Stay' }, { label: 'Leave', cls: 'btn-gold', onClick: () => { hooks.finishNow(); LC.go(target); } }],
+        });
+        return;
+      }
+      LC.go(target);
       return;
     }
     const act = e.target.closest('[data-action]');
@@ -611,9 +679,10 @@ LC.start = function () {
   if (dailyInfo().available) setTimeout(showDailyModal, 650);
 };
 
-// ------------------------------------------------- console test helpers (STEP 2 locks these down)
+// ------------------------------------------------- console test helpers
+// Only on this computer (http://localhost). On the live site LC.debug does not exist.
 // Open the browser console and type e.g.  LC.debug.addChips(5000)
-LC.debug = {
+LC.debug = !IS_LOCAL ? null : {
   addChips(n = 10000) { state.wallet += big(n); afterChange(); return fmtFull(state.wallet); },
   setChips(n) { state.wallet = maxBig(0n, big(n)); afterChange(); return fmtFull(state.wallet); },
   goBroke() { state.wallet = 0n; afterChange(); return 'You are broke: the refill banner should appear.'; },
