@@ -28,10 +28,11 @@ Work happens on the `big_update` git branch. At the start of every session, read
 ## Decisions
 - Steps run in this order: 1, 2, 0, 3, 4 … 12, Finish (accounts come after the bug fixes so they save the final BigInt format).
 - Blackjack rules for a 95–98% payback: pays 6:5, dealer hits soft 17, double on 10 or 11 only, no double after split, split up to 4 hands, split aces get one card. Measured: about 97.8% with perfect play (2,000,000 hands).
-- Plinko: 16 rows, slots 1000/120/25/9/4/1.5/0.4/0.2/0.2 from the edge to the middle (96.3%). About 4 in 5 drops lose a little; the 1,000x edge is about 1 in 32,768.
-- Mines: 5x5, 1–24 mines. House edge 5% with 1 mine, shrinking to 2.5% with 24 mines (risk is rewarded). 24 mines + the 1 gem = 24.4x (the most a 1-in-25 chance can pay without the game losing money). 22 mines + all 3 gems = about 2,237x.
+- Plinko: 16 rows, slots 1000/120/25/9/4/1.6/0.4/0.2/0.2 from the edge to the middle (97.7%). About 4 in 5 drops lose a little; the 1,000x edge is about 1 in 32,768.
+- Mines: 5x5, 1–24 mines. House edge 4% with 1 mine, shrinking to 2% with 24 mines (risk is rewarded). 24 mines + the 1 gem = 24.5x (the most a 1-in-25 chance can pay without the game losing money). 22 mines + all 3 gems = about 2,250x.
 - You asked for 1,000x on 24 mines with 1 gem. Not done: a 1-in-25 chance paying 1,000x would give players about $40 back for every $1 bet, so everyone would just do that. The big multipliers come from finding several gems among many mines instead.
-- Crash: 5% of rockets crash at 1.00x. Cashing out at 1.5x or lower pays back 95%, rising to 97.5% at 10x and above (waiting is rewarded). Max 10,000x.
+- Crash: 4% of rockets crash at 1.00x. Cashing out at 1.5x or lower pays back 96%, rising to 98% at 10x and above (waiting is rewarded). Max 10,000x.
+- You then asked for "slightly easier to make money": Plinko, Mines and Crash each pay back about 1% more than the first tuning (above). Slots stays at 97.7%. Roulette and Blackjack keep their table rules.
 - Slots: three of symbol 1 now pay 5x (was 4x). Pays back 97.7% (was 96%).
 - Old saves (STEP 0): **start everyone fresh at $1,000** (your choice A). Old browser saves are not moved into accounts.
 - Crash: closing or refreshing the page mid-flight counts as not cashing out (the bet is lost). Leaving with the in-game Back button cashes out at that moment.

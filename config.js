@@ -87,33 +87,33 @@ export const CONFIG = {
 
   // ------------------------------------------------------------ plinko
   // One multiplier per landing slot, left to right (rows + 1 slots).
-  // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 96.3%.
+  // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 97.7%.
   PLINKO: {
     ROWS: 16,
-    MULTIPLIERS: [1000, 120, 25, 9, 4, 1.5, 0.4, 0.2, 0.2, 0.2, 0.4, 1.5, 4, 9, 25, 120, 1000],
+    MULTIPLIERS: [1000, 120, 25, 9, 4, 1.6, 0.4, 0.2, 0.2, 0.2, 0.4, 1.6, 4, 9, 25, 120, 1000],
   },
 
   // ------------------------------------------------------------ mines
   // Payout after N safe tiles = (1 - house edge) x the fair odds of surviving N picks.
-  // Riskier games keep more for the player: the house edge goes from 5% with 1 mine
-  // down to 2.5% with 24 mines (pays back 95% up to 97.5%).
+  // Riskier games keep more for the player: the house edge goes from 4% with 1 mine
+  // down to 2% with 24 mines (pays back 96% up to 98%).
   MINES: {
     TILES: 25,
     MIN_MINES: 1,
     MAX_MINES: 24,
     DEFAULT_MINES: 3,
-    HOUSE_EDGE_FEWEST_MINES: 0.05,
-    HOUSE_EDGE_MOST_MINES: 0.025,
+    HOUSE_EDGE_FEWEST_MINES: 0.04,
+    HOUSE_EDGE_MOST_MINES: 0.02,
   },
 
   // ------------------------------------------------------------ crash
   // The rocket crashes at a random multiplier. Chance it reaches X = (1 - house edge at X) / X.
-  // Cashing out early is safer but pays back less: the house edge is 5% up to 1.5x and
-  // shrinks to 2.5% at 10x and above (pays back 95% up to 97.5%). 5% of rockets crash at 1.00x.
+  // Cashing out early is safer but pays back less: the house edge is 4% up to 1.5x and
+  // shrinks to 2% at 10x and above (pays back 96% up to 98%). 4% of rockets crash at 1.00x.
   CRASH: {
-    HOUSE_EDGE_LOW: 0.05,
+    HOUSE_EDGE_LOW: 0.04,
     LOW_EDGE_UNTIL: 1.5,
-    HOUSE_EDGE_HIGH: 0.025,
+    HOUSE_EDGE_HIGH: 0.02,
     HIGH_EDGE_FROM: 10,
     MAX_MULTIPLIER: 10000,
     GROWTH_PER_SECOND: 0.12, // multiplier = e^(GROWTH x seconds): 2x after about 5.8 seconds
