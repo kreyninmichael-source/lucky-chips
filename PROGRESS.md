@@ -111,6 +111,15 @@ Work happens on the `big_update` git branch. At the start of every session, read
 ## Open questions for you
 - **Economy (STEP 12):** each level up can pay up to 20x the average bet (1% of total chips). Together with the 102% odds, chips grow fast: the WARN test shows +$4.9M after 10,000 spins of $400 from $1M. STEP 12's simulator will measure this for real players and tune only config numbers (rank chip goals, the XP curve, XP_RATE and the 20x cap).
 
+- **Sleek pass over STEPS 0–6 (your request: "significantly more satisfying, nicer and sleeker")**
+  - New `polish.css` (loaded after style.css) and new theme.css variables for easing curves, glass panels, shadows, haptic strengths and the laptop side-panel width.
+  - **Every game fits one screen.** Phones: the game area takes the space left between the top bar and the bet panel, and the reels, mines grid, Plinko board, Crash graph, blackjack cards and roulette wheel shrink to fit. Small phones (iPhone SE size) get smaller chips and buttons. Laptops: the bet panel sits in a column beside the game, so SPIN/DROP/DEAL are always visible (Roulette keeps its wide table with the panel underneath). Checked at 1280×860, 390×844 and 375×667.
+  - Fixed: the Roulette wheel was blank on phones when the page was opened straight on the Roulette screen (it now redraws whenever its box changes size). Plinko and Crash redraw the same way.
+  - Look: glass panels with thin edges, a slowly drifting background light, a glossier top bar and tab bar (a gold pill marks the current tab), shiny buttons with a light sweep across the main button, gold gradient bet amount and celebration titles, tiles that lift with a shine on hover.
+  - Feel: everything you press shrinks a little right away, chips pop when added, screens come into focus with a short blur, cards and tiles come in one after another, a win gives the game a small punch and a sweep of light, mines tiles flip over, progress bars shine. Phones that support it vibrate slightly on taps and more on wins (`js/feel.js`; only while sound effects are on). All movement stops with the system's "reduce motion" setting.
+  - Moved the Slots paytable into the game area. No game rules, odds or numbers changed.
+  - Tests: all logic tests pass; the 24-step browser check, the ranks check and a play-through of all six games on three screen sizes pass with no console errors.
+
 ## Next
 - **STEP 7: 3D game animations. Split (your decision):** Claude Code builds the skeleton (3D engine, cinematic rounds, graphics settings, and the calls from each game); another AI (ChatGPT) writes the rendering (what each 3D scene looks like). `HANDOFF-3D.md` is the guide for the other AI, including the exact functions each scene file must have. The package to upload: `~/Desktop/lucky-chips-for-chatgpt.zip`. Started: `CINEMATIC` numbers in config.js, a separate yes/no roll in rng.js (`chance`), 3D timings in theme.css.
 

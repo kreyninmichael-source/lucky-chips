@@ -240,6 +240,7 @@ import { createBetPanel } from './betpanel.js';
       });
       LC.on('chips', () => render());
       window.addEventListener('resize', resize);
+      if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(canvas);
       LC.registerScreen('crash', {
         onShow() { resize(); render(); },
         leaveWarning: () => (flying() ? `If you leave now, you cash out at ${fmtX(Crash.multiplierAt(flightTime()))}.` : null),

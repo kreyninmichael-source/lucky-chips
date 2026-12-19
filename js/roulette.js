@@ -552,6 +552,8 @@ import { createBetPanel } from './betpanel.js';
       });
       LC.on('chips', () => { if (!spinning) renderButtons(); });
       window.addEventListener('resize', resize);
+      // Redraw whenever the wheel's box changes size (also when the screen first becomes visible).
+      if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(els.wrap);
       renderBets();
 
       LC.registerScreen('roulette', {

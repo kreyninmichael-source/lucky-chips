@@ -1,6 +1,7 @@
 /* Lucky Chips: start-up. Log in (or create an account), load that player's save,
    set up each game, then show the lobby. */
 import './effects.js';
+import './feel.js';
 import './core.js';
 import './slots.js';
 import './blackjack.js';
@@ -22,6 +23,7 @@ import * as Cloud from './cloud.js';
 
   async function boot() {
     LC.fx.init();
+    LC.feel.init();
     LC.hydrateIcons();
     // 1. Who is playing? (Shows Create Account / Log In if nobody is logged in on this device.)
     let user;

@@ -51,7 +51,12 @@ import { createBetPanel } from './betpanel.js';
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     W = Math.round(css * dpr);
     // Tall enough for 16 rows, but short enough that the DROP button stays on screen.
-    H = Math.round(Math.min(css * 1.15, 620, Math.max(360, window.innerHeight - 330)) * dpr);
+    // On phones the game area has a fixed height (the whole game fits one screen), so use what is left there.
+    const wrap = canvas.parentElement;
+    const fixed = getComputedStyle(wrap).containerType === 'size';
+    const msg = wrap.querySelector('.game-msg');
+    const room = fixed ? wrap.clientHeight - 20 - (msg ? msg.offsetHeight + 12 : 0) : Math.max(360, window.innerHeight - 330);
+    H = Math.round(Math.max(200, Math.min(css * 1.15, 620, room)) * dpr);
     canvas.width = W;
     canvas.height = H;
     canvas.style.height = H / dpr + 'px';
@@ -247,6 +252,8 @@ import { createBetPanel } from './betpanel.js';
       });
       LC.on('chips', () => renderButtons());
       window.addEventListener('resize', resize);
+      // Redraw when the board's box changes size (only width changes matter, so the canvas can't feed back into it).
+      if (window.ResizeObserver) { let lastW = 0, lastH = 0; new ResizeObserver(([e]) => { const { width, height } = e.contentRect; if (Math.abs(width - lastW) > 1 || Math.abs(height - lastH) > 1) { lastW = width; lastH = height; resize(); } }).observe(canvas.parentElement); }
       LC.registerScreen('plinko', { onShow() { resize(); renderButtons(); } });
       // A drop left unfinished by a closed page pays its saved result.
       LC.registerRecovery('plinko', data => ({ payout: LC.big(data.payout), text: `Landed on ${Plinko.multiplierFor(data.slot)}×` }));
