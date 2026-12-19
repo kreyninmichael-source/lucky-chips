@@ -341,6 +341,11 @@ function checkRank() {
   if (!r) return;
   if (r.up) {
     LC.emit('rankchange', r); // the shared leaderboard updates as soon as it may (STEP 9)
+    if (r.reward > 0n) {
+      const name = Ranks.rankAt(r.to).name;
+      const reward = r.reward;
+      enqueue(() => { LC.notice({ icon: 'gift', kicker: 'Rank reward', title: `+${fmtShort(reward)}`, text: `First time reaching ${name}`, kind: 'level', ms: 2400, sound: 'chip_collect' }); return null; });
+    }
     if (pendingRank) return; // the queued animation reads the rank when it plays
     pendingRank = { from: r.from };
     enqueue(() => {
@@ -497,6 +502,8 @@ function settle(game, bet, payout, opts = {}) {
       LC.fx.lossFade(opts.lostEls || []);
     }
   }
+  // Rank perks: cashback on a loss floats up in blue; the win bonus is already inside the win.
+  if (!opts.quiet && result.cashback > 0n) setTimeout(() => LC.fx.floatWin(`+${fmtShort(result.cashback)} cashback`, opts.stage, 'cashback'), 250);
   walletRoll(before, state.wallet, result.net > 0n);
   announceLevel(result.level);
   afterChange();
@@ -736,6 +743,17 @@ function renderMe() {
     <div class="card-head"><h2 class="card-title">Level badges</h2><small class="muted">Level 10, 25, 50, then every ${CONFIG.LEVEL_REWARD_EVERY}</small></div>
     <div class="badge-row">${earned.map(b => `<span class="lvl-badge t${tier(b)}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`).join('')}
     ${next && next <= CONFIG.LEVELS.MAX ? `<span class="lvl-badge locked" title="Reach level ${num(next)}">${icon('lock', { size: 16 })}<small>${compactLevel(next)}</small></span>` : ''}</div>`;
+  // Game medals: bronze at 100 rounds, silver at 1,000, gold at 10,000 in each game.
+  const M = CONFIG.GAME_MEDALS;
+  const medalRow = Object.entries(LC.GAMES).map(([g, label]) => {
+    const n = (state.stats.games[g] || {}).rounds || 0;
+    const lvl = M.filter(x => n >= x).length; // 0 none, 1 bronze, 2 silver, 3 gold
+    const nextAt = M[lvl];
+    return `<span class="medal m${lvl}" title="${label}: ${num(n)} rounds${nextAt ? ` · next medal at ${num(nextAt)}` : ''}">
+      <i>${icon({ slots: 'cherry', blackjack: 'spade', roulette: 'circle-dot', plinko: 'triangle', mines: 'bomb', crash: 'rocket' }[g] || 'star', { size: 22 })}</i><small>${label}</small></span>`;
+  }).join('');
+  $('#meBadges').insertAdjacentHTML('beforeend', `<div class="card-head"><h2 class="card-title">Game medals</h2><small class="muted">${num(M[0])}, ${num(M[1])} and ${num(M[2])} rounds in each game</small></div>
+    <div class="badge-row">${medalRow}</div>`);
   const unlocked = LC.achievements.filter(a => state.achievements[a.id]).length;
   $('#meAch').textContent = `${unlocked} / ${LC.achievements.length} unlocked`;
   $('#meStats').textContent = state.stats.biggestWin > 0n ? `Biggest win ${fmtShort(state.stats.biggestWin)}` : 'Your records';

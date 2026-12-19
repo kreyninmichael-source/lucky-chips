@@ -87,6 +87,21 @@ export const ACHIEVEMENTS = [
   { id: 'unstoppable', name: 'Unstoppable', desc: 'Win 15 rounds in a row', hidden: true, test: s => (st(s).bestWinStreak || 0) >= 15 },
   { id: 'dedicated', name: 'Dedicated', desc: 'Finish all daily missions on 7 days', prog: s => [st(s).missionDays || 0, 7] },
   { id: 'treasure_hunter', name: 'Treasure Hunter', desc: 'Open 10 mystery chests', prog: s => [st(s).chestsOpened || 0, 10] },
+  // rank perks and rewards
+  { id: 'safety_net', name: 'Safety Net', desc: 'Get $1,000 back in cashback', prog: s => [n(st(s).cashbackTotal || 0n), 1000] },
+  { id: 'cushioned', name: 'Cushioned', desc: 'Get $1,000,000 back in cashback', prog: s => [n(st(s).cashbackTotal || 0n), 1000000] },
+  { id: 'boosted', name: 'Boosted', desc: 'Earn $10,000 from rank win bonuses', prog: s => [n(st(s).winBonusTotal || 0n), 10000] },
+  { id: 'first_reward', name: 'Rewarded', desc: 'Collect your first rank reward', test: s => (st(s).rankRewards || 0) >= 1 },
+  { id: 'reward_collector', name: 'Reward Collector', desc: 'Collect 25 rank rewards', prog: s => [st(s).rankRewards || 0, 25] },
+  // big bets
+  { id: 'high_roller', name: 'High Roller', desc: 'Bet $100,000 in one round', prog: s => [n(st(s).biggestBet || 0n), 100000] },
+  { id: 'whale', name: 'Whale', desc: 'Bet $100,000,000 in one round', prog: s => [n(st(s).biggestBet || 0n), 100000000] },
+  // game masters (also a gold-medal path: see Game medals on the Me tab)
+  ...['slots', 'roulette', 'blackjack', 'plinko', 'mines', 'crash'].map(g => ({
+    id: `${g}_master`, name: `${g[0].toUpperCase() + g.slice(1)} Master`, desc: `Play 1,000 rounds of ${g[0].toUpperCase() + g.slice(1)}`,
+    prog: s => [(st(s).games[g] || {}).rounds || 0, 1000],
+  })),
+  { id: 'medal_collector', name: 'Medal Collector', desc: 'Earn a silver medal in every game (1,000 rounds each)', prog: s => [Object.values(st(s).games).filter(x => x.rounds >= 1000).length, 6] },
 ];
 
 export const xpReward = a => CONFIG.ACHIEVEMENT_XP[a.id] || 0;

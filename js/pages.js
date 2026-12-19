@@ -74,6 +74,9 @@
         ${card('Rank now', `<span class="stat-rank">${LC.rankBadge(s.rank, { size: 26 })}${LC.Ranks.rankAt(s.rank).name}</span>`)}
         ${card('Best rank', `<span class="stat-rank">${LC.rankBadge(st.bestRank || 0, { size: 26 })}${LC.Ranks.rankAt(st.bestRank || 0).name}</span>`, 'gold')}
         ${card('Rank ups', num(st.rankUps || 0), st.rankUps ? 'pos' : '')}
+        ${card('Cashback earned', money(st.cashbackTotal || 0n), 'pos')}
+        ${card('Win bonuses earned', money(st.winBonusTotal || 0n), 'pos')}
+        ${card('Rank rewards', `${num(st.rankRewards || 0)} · ${money(st.rankRewardChips || 0n)}`, 'gold')}
         ${card('Rank drops', num(st.deranks || 0))}
       </div>`;
   }

@@ -26,6 +26,8 @@ export function newStats() {
     deposits: 0, purchases: 0, missionDays: 0, chestsOpened: 0, brokeGifts: 0,
     // ranks (STEP 6)
     bestRank: 0, rankUps: 0, deranks: 0, rankBacks: 0,
+    // rank perks and rewards
+    cashbackTotal: 0n, winBonusTotal: 0n, rankRewards: 0, rankRewardChips: 0n, biggestBet: 0n,
     games: Object.fromEntries(GAMES.map(g => [g, gameStats()])),
   };
 }
@@ -114,6 +116,7 @@ export function placeBet(state, game, amount) {
   state.wallet -= amount;
   state.pending[game] = (state.pending[game] || 0n) + amount;
   state.stats.totalBet += amount;
+  if (amount > (state.stats.biggestBet || 0n)) state.stats.biggestBet = amount;
   state.stats.games[game].wagered += amount;
   return null;
 }
@@ -122,14 +125,40 @@ export function placeBet(state, game, amount) {
 // opts: { allIn: true for an ALL IN round (a win then earns ALL_IN_WIN_XP_MULT x XP),
 //         xpBet: the money really at risk, if less than the bet (Roulette with bets on both sides) }
 // Returns { net, xp, level } where level is the result of addXP.
+// The tier (0 = Wood ... 10 = Radiant) of a rank index, straight from CONFIG.RANKS.
+export function tierOfRank(rank) {
+  let i = 0;
+  for (let t = 0; t < CONFIG.RANKS.length; t++) {
+    i += CONFIG.RANKS[t].levels.length;
+    if (rank < i) return t;
+  }
+  return CONFIG.RANKS.length - 1;
+}
+// Your rank's perks right now: { cashback, winBonus } in percent.
+export function rankPerks(state) {
+  const t = tierOfRank(typeof state.rank === 'number' ? state.rank : 0);
+  return { cashback: CONFIG.RANK_PERKS.CASHBACK[t] || 0, winBonus: CONFIG.RANK_PERKS.WIN_BONUS[t] || 0, tier: t };
+}
+
 export function settleRound(state, game, bet, payout, opts = {}) {
   const st = state.stats;
   const gs = st.games[game];
+  // Rank perks: a win gets the rank's bonus on its profit; a loss gives back the rank's cashback.
+  const perks = rankPerks(state);
+  let winBonus = 0n, cashback = 0n;
+  if (payout > bet && perks.winBonus > 0) {
+    winBonus = ((payout - bet) * BigInt(perks.winBonus)) / 100n;
+    payout += winBonus;
+    st.winBonusTotal = (st.winBonusTotal || 0n) + winBonus;
+  } else if (payout < bet && perks.cashback > 0) {
+    cashback = ((bet - payout) * BigInt(perks.cashback)) / 100n;
+    st.cashbackTotal = (st.cashbackTotal || 0n) + cashback;
+  }
   state.pending[game] = maxBig(0n, (state.pending[game] || 0n) - bet);
   if (state.pending[game] === 0n) delete state.pending[game];
 
-  state.wallet += payout;
-  const net = payout - bet;
+  state.wallet += payout + cashback;
+  const net = payout - bet; // the cashback is reported on its own
   gs.rounds++;
   if (net > 0n) {
     gs.wins++;
@@ -163,7 +192,7 @@ export function settleRound(state, game, bet, payout, opts = {}) {
   const level = addXP(state, xp);
   const total = totalChips(state);
   if (total > st.peakChips) st.peakChips = total;
-  return { net, xp, level };
+  return { net, xp, level, winBonus, cashback };
 }
 
 // How many times the bet came back, as a plain number (e.g. 2.5).

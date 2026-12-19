@@ -37,7 +37,7 @@ export const CONFIG = {
   // Each level up pays PERCENT_OF_TOTAL % of (wallet + bank), at least MIN,
   // but never more than AVG_BET_CAP x the average bet of the last AVG_BET_ROUNDS rounds.
   LEVEL_BONUS: {
-    PERCENT_OF_TOTAL: 1,
+    PERCENT_OF_TOTAL: 0.3, // STEP 12: was 1; 1% a level made careful players' chips run away
     MIN: 1,
     AVG_BET_CAP: 20,
     AVG_BET_ROUNDS: 50,
@@ -49,21 +49,39 @@ export const CONFIG = {
   // Each rank needs about 1.66x the chips of the one before (your choice: the top ranks need quadrillions).
   // Chips are written with _ between groups of 3 digits so they are easy to read: '1_000_000' = $1,000,000.
   RANKS: [
-    { tier: 'Wood', levels: [1, 3, 3, 4, 5], chips: ['0', '1_000', '1_700', '2_700', '4_500'] },
-    { tier: 'Bronze', levels: [5, 6, 7, 8, 9], chips: ['7_500', '12_000', '21_000', '34_000', '56_000'] },
-    { tier: 'Silver', levels: [11, 12, 14, 16, 18], chips: ['93_000', '150_000', '260_000', '420_000', '700_000'] },
-    { tier: 'Gold', levels: [21, 24, 28, 32, 37], chips: ['1_200_000', '1_900_000', '3_200_000', '5_300_000', '8_700_000'] },
-    { tier: 'Platinum', levels: [43, 49, 57, 65, 75], chips: ['14_000_000', '24_000_000', '40_000_000', '66_000_000', '110_000_000'] },
-    { tier: 'Diamond', levels: [86, 99, 110, 130, 150], chips: ['180_000_000', '300_000_000', '490_000_000', '820_000_000', '1_400_000_000'] },
-    { tier: 'Onyx', levels: [170, 200, 230, 260, 300], chips: ['2_200_000_000', '3_700_000_000', '6_100_000_000', '10_000_000_000', '17_000_000_000'] },
-    { tier: 'Emerald', levels: [350, 400, 460, 530, 610], chips: ['28_000_000_000', '46_000_000_000', '76_000_000_000', '130_000_000_000', '210_000_000_000'] },
-    { tier: 'Ascendant', levels: [700, 810, 930, 1100, 1200], chips: ['350_000_000_000', '570_000_000_000', '950_000_000_000', '1_600_000_000_000', '2_600_000_000_000'] },
-    { tier: 'Immortal', levels: [1400, 1600, 1900, 2100, 2500], chips: ['4_300_000_000_000', '7_100_000_000_000', '12_000_000_000_000', '20_000_000_000_000', '32_000_000_000_000'] },
-    { tier: 'Radiant', levels: [2800, 3300, 3800, 4300, 5000, 5700, 6600, 7600, 8700, 10000], chips: ['54_000_000_000_000', '89_000_000_000_000', '150_000_000_000_000', '240_000_000_000_000', '400_000_000_000_000', '670_000_000_000_000', '1_100_000_000_000_000', '1_800_000_000_000_000', '3_000_000_000_000_000', '5_000_000_000_000_000'] },
+    // Balanced with balance.html (with rank perks and rank rewards). A normal player, 1 hour a day:
+    // first rank up in about 3 minutes, a rank up every 20-30 minutes on day 1, Gold in about a week,
+    // Diamond in about a month; only the luckiest reach Emerald in the first month; Radiant 10 takes a year or more.
+    { tier: 'Wood', levels: [1, 2, 10, 22, 32], chips: ['0', '0', '0', '0', '0'] },
+    { tier: 'Bronze', levels: [40, 52, 64, 76, 88], chips: ['600', '750', '900', '1_100', '1_400'] },
+    { tier: 'Silver', levels: [100, 108, 116, 124, 132], chips: ['1_800', '2_200', '2_600', '3_000', '3_500'] },
+    { tier: 'Gold', levels: [140, 170, 200, 235, 270], chips: ['4_000', '6_000', '9_000', '13_000', '18_000'] },
+    { tier: 'Platinum', levels: [310, 360, 410, 470, 540], chips: ['25_000', '40_000', '60_000', '90_000', '140_000'] },
+    { tier: 'Diamond', levels: [620, 680, 740, 800, 860], chips: ['250_000', '400_000', '650_000', '1_000_000', '1_600_000'] },
+    { tier: 'Onyx', levels: [900, 940, 980, 1020, 1060], chips: ['3_000_000', '6_000_000', '12_000_000', '25_000_000', '50_000_000'] },
+    { tier: 'Emerald', levels: [1100, 1300, 1500, 1750, 2000], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
+    { tier: 'Ascendant', levels: [2300, 2650, 3000, 3400, 3800], chips: ['10_000_000_000', '30_000_000_000', '80_000_000_000', '200_000_000_000', '500_000_000_000'] },
+    { tier: 'Immortal', levels: [4200, 4700, 5200, 5700, 6200], chips: ['1_200_000_000_000', '3_000_000_000_000', '7_000_000_000_000', '15_000_000_000_000', '30_000_000_000_000'] },
+    { tier: 'Radiant', levels: [6700, 7000, 7300, 7700, 8100, 8500, 8900, 9300, 9650, 10000], chips: ['60_000_000_000_000', '120_000_000_000_000', '250_000_000_000_000', '450_000_000_000_000', '700_000_000_000_000', '1_000_000_000_000_000', '1_500_000_000_000_000', '2_200_000_000_000_000', '3_300_000_000_000_000', '5_000_000_000_000_000'] },
   ],
+
+  // Rank perks (your request: players should always progress, unlike a real casino).
+  // One value per tier, Wood first, Radiant last. Higher tiers keep more and win more.
+  RANK_PERKS: {
+    CASHBACK: [4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10], // % of every lost bet you get back right away
+    WIN_BONUS: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6], // % added to every win's profit
+  },
+  // Chips paid the FIRST time you reach each rank (dropping and climbing back pays nothing).
+  // Reward = the bigger of BASE x GROWTH^rank and PCT_OF_CHIPS% of that rank's chip requirement; a new tier pays TIER_MULT x.
+  GAME_MEDALS: [100, 1000, 10000], // rounds in one game for a bronze, silver and gold medal
+  RANK_REWARD: { BASE: 50, GROWTH: 1.2, PCT_OF_CHIPS: 10, TIER_MULT: 3 },
 
   // XP each achievement gives (achievements never give chips).
   ACHIEVEMENT_XP: {
+    safety_net: 150, cushioned: 1500, boosted: 400, first_reward: 100, reward_collector: 800,
+    high_roller: 600, whale: 2500,
+    slots_master: 1200, roulette_master: 1200, blackjack_master: 1200, plinko_master: 1200, mines_master: 1200, crash_master: 1200,
+    medal_collector: 3000,
     first_win: 25, streak_5: 100, streak_10: 300, explorer: 60, big_winner: 60, mega_winner: 200,
     first_allin_win: 150, fearless: 400, heartbreak: 30, first_jackpot: 250, spin_doctor: 80,
     natural: 40, double_trouble: 50, split_decision: 60, lucky_number: 80, zero_hero: 150,

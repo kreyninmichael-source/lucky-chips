@@ -11,6 +11,8 @@ import * as Plinko from '../logic/plinko.js';
 import * as Mines from '../logic/mines.js';
 import * as Crash from '../logic/crash.js';
 import * as Player from '../logic/player.js';
+// Rank perks off, for tests that check exact payouts.
+const noPerks = fn => () => { const keep = CONFIG.RANK_PERKS; CONFIG.RANK_PERKS = { CASHBACK: [0], WIN_BONUS: [0] }; try { return fn(); } finally { CONFIG.RANK_PERKS = keep; } };
 import * as Account from '../logic/account.js';
 import * as Shop from '../logic/shop.js';
 import * as Missions from '../logic/missions.js';
@@ -307,14 +309,14 @@ export const TESTS = [
   },
   {
     group: 'Wallet', name: 'BigInt chips stay exact far above 9 quadrillion',
-    run: () => {
+    run: noPerks(() => {
       const s = newState(0);
       s.wallet = 10n ** 30n + 1n;
       Player.placeBet(s, 'slots', 10n ** 29n);
       const r = Player.settleRound(s, 'slots', 10n ** 29n, 10n ** 29n * 200n);
       const want = 10n ** 30n + 1n - 10n ** 29n + 10n ** 29n * 200n + r.level.bonus; // plus any level-up bonus
       return { pass: s.wallet === want, detail: `Wallet ${fmtFull(s.wallet)}` };
-    },
+    }),
   },
   {
     group: 'Wallet', name: 'Short money format: $999, $1.2K, $3.4M, $5.6B, $7.8T, $1.2Qa, $1.2Qi',
@@ -434,18 +436,16 @@ export const TESTS = [
 
   // ---------------- ranks (STEP 6)
   {
-    group: 'Ranks', name: '60 ranks, Wood 1 to Radiant 10; each needs more chips (about 1.66x) and at least the same level',
+    group: 'Ranks', name: '60 ranks, Wood 1 to Radiant 10; each needs a higher level and never fewer chips; every tier needs more chips; the top needs quadrillions',
     run: () => {
       const R = Ranks.RANKS;
       let ok = R.length === 60 && R[0].name === 'Wood 1' && R[0].chips === 0n && R[0].level === 1 && R[59].name === 'Radiant 10' && R[59].level === CONFIG.LEVELS.MAX;
-      const ratios = [];
       for (let i = 1; i < R.length; i++) {
-        if (!(R[i].chips > R[i - 1].chips) || R[i].level < R[i - 1].level) ok = false;
-        if (i > 1) ratios.push(Number(R[i].chips) / Number(R[i - 1].chips));
+        if (R[i].chips < R[i - 1].chips || !(R[i].level > R[i - 1].level)) ok = false;
+        if (R[i].division === 1 && R[i].tierIndex > 1 && !(R[i].chips > R[i - 1].chips)) ok = false; // a new tier always asks for more chips
       }
-      const avg = ratios.reduce((a, b) => a + b, 0) / ratios.length;
       const quad = R[59].chips >= 10n ** 15n;
-      return { pass: ok && quad && avg > 1.5 && avg < 1.8, detail: `Wood 2: ${fmtFull(R[1].chips)} · Gold 1: ${fmtShort(R[15].chips)} · Radiant 1: ${fmtShort(R[50].chips)} · Radiant 10: ${fmtShort(R[59].chips)} · average step ${avg.toFixed(2)}x` };
+      return { pass: ok && quad, detail: `Wood 2: level ${R[1].level}, ${fmtFull(R[1].chips)} · Gold 1: level ${R[15].level}, ${fmtShort(R[15].chips)} · Diamond 1: level ${R[25].level}, ${fmtShort(R[25].chips)} · Radiant 1: ${fmtShort(R[50].chips)} · Radiant 10: ${fmtShort(R[59].chips)}` };
     },
   },
   {
@@ -456,7 +456,7 @@ export const TESTS = [
       const gold1 = Ranks.RANKS.find(r => r.name === 'Gold 1');
       const both = Ranks.rankFor(gold1.level, gold1.chips);
       const justShort = Ranks.rankFor(gold1.level, gold1.chips - 1n);
-      return { pass: richLow === 0 && highPoor === 0 && Ranks.rankAt(both).name === 'Gold 1' && Ranks.rankAt(justShort).name === 'Silver 5', detail: `Level 1 with $1 quintillion: ${Ranks.rankAt(richLow).name} · level 10,000 with $500: ${Ranks.rankAt(highPoor).name} · exactly Gold 1: ${Ranks.rankAt(both).name} · $1 short: ${Ranks.rankAt(justShort).name}` };
+      return { pass: richLow === 0 && Ranks.rankAt(highPoor).tier === 'Wood' && Ranks.rankAt(both).name === 'Gold 1' && Ranks.rankAt(justShort).name === 'Silver 5', detail: `Level 1 with $1 quintillion: ${Ranks.rankAt(richLow).name} · level 10,000 with $500: ${Ranks.rankAt(highPoor).name} · exactly Gold 1: ${Ranks.rankAt(both).name} · $1 short: ${Ranks.rankAt(justShort).name}` };
     },
   },
   {
@@ -470,14 +470,14 @@ export const TESTS = [
       const start = s.rank;
       Player.deposit(s, g1.chips / 2n);
       const afterBank = Ranks.updateRank(s);
-      s.wallet = 1000n; s.bank = 0n;
+      s.wallet = 500n; s.bank = 0n;
       const down = Ranks.updateRank(s);
       const levelAfter = s.level;
       s.wallet = g1.chips;
       const back = Ranks.updateRank(s);
       return {
         pass: Ranks.rankAt(start).name === 'Gold 1' && afterBank === null && down && !down.up && s.stats.deranks === 1 && levelAfter === g1.level && back.up && back.regained && s.stats.rankBacks === 1,
-        detail: `Gold 1 → half to the bank: ${afterBank ? 'changed!' : 'no change'} → down to $1,000: ${Ranks.rankAt(down.to).name} (level still ${levelAfter}) → chips back: ${Ranks.rankAt(back.to).name}, bounce back`,
+        detail: `Gold 1 → half to the bank: ${afterBank ? 'changed!' : 'no change'} → down to $500: ${Ranks.rankAt(down.to).name} (level still ${levelAfter}) → chips back: ${Ranks.rankAt(back.to).name}, bounce back`,
       };
     },
   },
@@ -508,12 +508,12 @@ export const TESTS = [
     },
   },
   {
-    group: 'Ranks', name: 'A new player ranks up quickly: Wood 2 needs level 3 and $1,000 (the starting chips)',
+    group: 'Ranks', name: 'A new player ranks up within minutes: Wood 2 needs only level 2',
     run: () => {
       const s = newState(CONFIG.START_WALLET);
       Ranks.ensureRank(s);
       const startRank = s.rank;
-      Player.addXP(s, Player.totalXpTo(3));
+      Player.addXP(s, Player.totalXpTo(2));
       const r = Ranks.updateRank(s);
       return { pass: startRank === 0 && r && Ranks.rankAt(r.to).name === 'Wood 2', detail: `Start: ${Ranks.rankAt(startRank).name} → level ${s.level} with ${fmtFull(s.wallet)}: ${r ? Ranks.rankAt(r.to).name : 'no change'}` };
     },
@@ -532,7 +532,7 @@ export const TESTS = [
       s.wallet = 0n;
       Ranks.updateRank(s);
       Ach.checkAll(s);
-      return { pass: got && notYet && s.achievements.tier_gold && s.rank === 0, detail: `Reached Gold 3: Moving Up, Bronze, Silver, Gold unlocked · dropped to ${Ranks.rankAt(s.rank).name}: still unlocked · ${Ach.ACHIEVEMENTS.length} achievements in total` };
+      return { pass: got && notYet && s.achievements.tier_gold && Ranks.rankAt(s.rank).tier === 'Wood', detail: `Reached Gold 3: Moving Up, Bronze, Silver, Gold unlocked · dropped to ${Ranks.rankAt(s.rank).name}: still unlocked · ${Ach.ACHIEVEMENTS.length} achievements in total` };
     },
   },
   {
@@ -540,14 +540,51 @@ export const TESTS = [
     run: () => {
       const s = newState(0);
       const d1 = Ranks.RANKS.find(r => r.name === 'Diamond 1');
-      s.level = 120; s.wallet = d1.chips;
+      s.level = d1.level; s.wallet = d1.chips;
       delete s.rank; delete s.stats.bestRank;
       Ranks.ensureRank(s);
       const quiet = Ranks.updateRank(s) === null;
       const b = newState(0);
       b.level = 260;
       const badges = Player.levelBadges(b);
-      return { pass: s.rank === d1.index && s.stats.bestRank === d1.index && quiet && badges.join() === '10,25,50,100,200', detail: `Old save at level 120 with ${fmtShort(s.wallet)}: ${Ranks.rankAt(s.rank).name}, no animation · level 260 badges: ${badges.join(', ')}` };
+      return { pass: s.rank === d1.index && s.stats.bestRank === d1.index && quiet && badges.join() === '10,25,50,100,200', detail: `Old save at level ${d1.level} with ${fmtShort(s.wallet)}: ${Ranks.rankAt(s.rank).name}, no animation · level 260 badges: ${badges.join(', ')}` };
+    },
+  },
+
+  {
+    group: 'Ranks', name: 'Rank perks: a loss gives cashback, a win gets a bonus, both grow with the tier',
+    run: () => {
+      const s = newState(1000);
+      Ranks.ensureRank(s); // Wood
+      const wood = Player.rankPerks(s);
+      Player.placeBet(s, 'slots', 100n);
+      const lose = Player.settleRound(s, 'slots', 100n, 0n);
+      Player.placeBet(s, 'slots', 100n);
+      const win = Player.settleRound(s, 'slots', 100n, 300n);
+      const top = newState(0);
+      top.rank = Ranks.RANKS.length - 1;
+      const rad = Player.rankPerks(top);
+      const okLose = lose.cashback === BigInt(wood.cashback) && lose.net === -100n;
+      const okWin = win.winBonus === (200n * BigInt(wood.winBonus)) / 100n;
+      return { pass: okLose && okWin && rad.cashback > wood.cashback && rad.winBonus > wood.winBonus,
+        detail: `Wood: lose $100 → $${lose.cashback} back (${wood.cashback}%); win $200 → +$${win.winBonus} (${wood.winBonus}%) · Radiant: ${rad.cashback}% back, +${rad.winBonus}%` };
+    },
+  },
+  {
+    group: 'Ranks', name: 'Rank rewards are paid the first time only; dropping and climbing back pays nothing',
+    run: () => {
+      const s = newState(0);
+      Ranks.ensureRank(s);
+      const g = Ranks.RANKS.find(r => r.name === 'Gold 1');
+      s.level = g.level; s.wallet = g.chips;
+      const first = Ranks.updateRank(s);
+      const paid = first.reward;
+      const expected = Array.from({ length: g.index }, (_, i) => Ranks.rankReward(i + 1)).reduce((a, b) => a + b, 0n);
+      s.wallet = 0n; Ranks.updateRank(s); // drop
+      s.wallet = g.chips;
+      const again = Ranks.updateRank(s);
+      return { pass: paid === expected && paid > 0n && again.reward === 0n && s.stats.rankRewards === g.index,
+        detail: `Wood 1 → Gold 1 pays ${fmtShort(paid)} (${g.index} rewards, a new tier pays ${CONFIG.RANK_REWARD.TIER_MULT}×) · back to Gold 1 after a drop: ${fmtShort(again.reward)}` };
     },
   },
 
@@ -584,7 +621,7 @@ export const TESTS = [
   },
   {
     group: 'ALL IN', name: 'A winning ALL IN earns 3x XP and is counted in the stats',
-    run: () => {
+    run: noPerks(() => {
       const a = newState(1000);
       Player.placeBet(a, 'slots', 1000n);
       const r1 = Player.settleRound(a, 'slots', 1000n, 2000n, { allIn: true });
@@ -592,7 +629,7 @@ export const TESTS = [
       Player.placeBet(b, 'slots', 1000n);
       const r2 = Player.settleRound(b, 'slots', 1000n, 2000n);
       return { pass: Math.abs(r1.xp - r2.xp * 3) < 1e-9 && a.stats.allInWins === 1 && a.stats.biggestAllInWin === 1000n, detail: `ALL IN XP ${r1.xp.toFixed(1)} vs normal ${r2.xp.toFixed(1)}` };
-    },
+    }),
   },
 
   // ---------------- shop, chests, missions

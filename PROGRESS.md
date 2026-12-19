@@ -166,9 +166,21 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Lobby music changes with the theme when you add a file such as assets/music/lobby_winter.mp3 (until then Classic music plays, or none).
   - Tests: every theme on phone and laptop, Effects Off, Winter lighting in 3D, no console errors; logic tests and the 24-step check pass.
 
+- **STEP 12: Balance, with your new direction (players always progress)**
+  - Simulator: balance.html (open from the local server) uses the real game logic with 1,000 pretend players per play style for 30 days.
+  - You asked that money be easier to make and that ranks matter. New, all in config.js:
+    - **Rank perks:** every loss gives some chips back right away (cashback: Wood 4% up to Radiant 10%), and every win gets a bonus on its profit (Wood +1% up to Radiant +6%). Shown on the Ranks tab ("Your perks" and what the next tier adds); cashback floats up in blue after a losing round.
+    - **Rank rewards:** chips the first time you reach each rank (a new tier pays 3×). Dropping a rank and climbing back pays nothing, so it can't be farmed.
+    - **Rank table** re-spaced for the new money flow (levels and chips both count). Level-up bonus 0.3% of your chips (was 1%).
+  - Results (typical player = the middle one): careful players Gold 1 after a week ($9K) and Diamond 2 after a month ($1.4M); normal players keep growing ($3.4K after a week, $86K after a month; top 10% Gold 3 → Diamond 5); only 0.5% reach Emerald in the first month; nobody reaches Radiant; Radiant 10 = level 10,000 + $5 quadrillion (a year or more). Risky players who go ALL IN every few minutes still go broke a lot (the $100 gift and cashback help them back).
+  - **More achievements (75 now):** Safety Net and Cushioned (cashback), Boosted (win bonuses), Rewarded and Reward Collector (rank rewards), High Roller and Whale (big bets), a Master for each of the six games (1,000 rounds), Medal Collector.
+  - **More badges:** Game medals on the Me tab: bronze at 100 rounds, silver at 1,000, gold at 10,000 in each game.
+  - Stats page shows cashback earned, win bonuses earned and rank rewards.
+  - Tests: all logic tests pass (new ones for perks and rewards); the 24-step check, 3D rounds and a perks check in the browser pass with no console errors.
+
 ## Next
 - **STEP 11: skipped (your choice).**
-- **STEP 12: balance check.** balance.html + js/balance/sim.js are done (not linked from the game). The proposed config.js changes (rank table, level-up bonus 1% → 0.3%) are waiting for your OK. Then FINISH.
+- **FINISH:** final navigation pass, tests.html, cache version + "New update available" banner, then merge to main and push (with your OK).
 - 3D tip: Settings → Graphics. Auto picks Medium on phones and High on laptops; Low is the 2D version. On localhost, `LC.debug.cinematic()` makes the next round cinematic.
 
 ## Things to know

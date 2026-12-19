@@ -44,6 +44,17 @@ export function ensureRank(state) {
   return state;
 }
 
+// Chips paid the first time a player reaches rank `index` (see CONFIG.RANK_REWARD).
+export function rankReward(index) {
+  const c = CONFIG.RANK_REWARD;
+  const r = rankAt(index);
+  if (!c || !r || index <= 0) return 0n;
+  const base = BigInt(Math.round(c.BASE * Math.pow(c.GROWTH, index)));
+  const pct = (r.chips * BigInt(Math.round(c.PCT_OF_CHIPS * 100))) / 10000n;
+  const amt = base > pct ? base : pct;
+  return r.division === 1 ? amt * BigInt(c.TIER_MULT) : amt;
+}
+
 // Update the rank after anything changed. Returns null if it didn't change, otherwise
 // { from, to, up, ranks (how many), newTier (crossed into a higher tier), radiantFirst, regained }.
 export function updateRank(state) {
@@ -55,10 +66,18 @@ export function updateRank(state) {
   state.rank = to;
   const up = to > from;
   let regained = false;
+  let reward = 0n;
   if (up) {
     st.rankUps += to - from;
     regained = from < st.bestRank; // climbing back toward a rank they had before
     if (regained) st.rankBacks += 1;
+    // First time at a rank: pay its reward (ranks reached before pay nothing again).
+    for (let r = st.bestRank + 1; r <= to; r++) reward += rankReward(r);
+    if (reward > 0n) {
+      state.wallet += reward;
+      st.rankRewards = (st.rankRewards || 0) + (to - Math.max(from, st.bestRank));
+      st.rankRewardChips = (st.rankRewardChips || 0n) + reward;
+    }
     st.bestRank = Math.max(st.bestRank, to);
   } else {
     st.deranks += 1;
@@ -72,6 +91,7 @@ export function updateRank(state) {
     newTier: up && rankAt(to).tierIndex > rankAt(from).tierIndex,
     radiantFirst: up && rankAt(to).tierIndex === radiant && rankAt(from).tierIndex < radiant,
     regained,
+    reward,
   };
 }
 

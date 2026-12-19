@@ -1315,3 +1315,18 @@ body[data-screen="play"] [data-theme="summer"] #themeDeco::after { inset: auto 0
 @media (prefers-reduced-motion: reduce) {
   [data-theme="brandon"] #themeDeco::before, .bs-word span, .bs-bulbs i, [data-theme="brandon"] .panel, [data-theme="brandon"] .tile { animation: none; }
 }
+
+/* ================= Rank perks, rank rewards, game medals ================= */
+.float-win.cashback { color: var(--bank); font-size: 1.05rem; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 0 12px rgba(79, 168, 255, 0.6); }
+.rh-perks { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--win) 12%, transparent); border: 1px solid color-mix(in srgb, var(--win) 35%, transparent); font-size: 0.92rem; text-align: left; }
+.rh-perks .icon { color: var(--win); flex: none; margin-top: 2px; }
+.rh-perks small { color: var(--text-2); }
+.medal { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 66px; }
+.medal i { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-style: normal; color: #fff;
+  --mc: #3B3478; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--mc) 55%, #fff), var(--mc) 55%, color-mix(in srgb, var(--mc) 60%, #000));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mc) 60%, #fff), 0 4px 0 rgba(0, 0, 0, 0.3); }
+.medal small { font-size: 0.7rem; color: var(--text-2); font-weight: var(--weight-bold); }
+.medal.m0 i { opacity: 0.45; color: var(--text-2); }
+.medal.m1 i { --mc: #CD7F32; }
+.medal.m2 i { --mc: #C0C7D1; color: #2a2a35; }
+.medal.m3 i { --mc: #FFC83D; color: #3a2600; box-shadow: 0 0 0 3px #fff1b0, 0 0 16px rgba(255, 200, 61, 0.7), 0 4px 0 rgba(0, 0, 0, 0.3); }

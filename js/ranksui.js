@@ -11,6 +11,14 @@ const pctOf = (have, need) => (need <= 0 ? 100 : Math.max(0, Math.min(100, (have
 const bigPct = (have, need) => (need <= 0n ? 100 : have >= need ? 100 : Number((have * 10000n) / need) / 100);
 
 // ------------------------------------------------------------------ Ranks tab
+// Your rank's perks, and what the next tier adds.
+function perksLine(s) {
+  const C = LC.config.RANK_PERKS;
+  const t = LC.Ranks.rankAt(s.rank).tierIndex;
+  const next = t + 1 < TIERS.length ? t + 1 : null;
+  return `<div class="rh-perks">${LC.icon('gift', { size: 16 })}<span><b>Your perks:</b> ${C.CASHBACK[t]}% back on every loss · +${C.WIN_BONUS[t]}% on every win${next !== null ? `<small> · ${TIERS[next]} gives ${C.CASHBACK[next]}% back and +${C.WIN_BONUS[next]}%</small>` : ''}</span></div>`;
+}
+
 function render() {
   const s = LC.state;
   const cur = s.rank || 0;
@@ -54,6 +62,7 @@ function render() {
         <span class="muted">Rank ${cur + 1} of ${TOP + 1}</span>
         ${nextHtml}
         ${keep}
+        ${perksLine(s)}
       </div>
     </div>
     <h2 class="section-title">All ranks</h2>

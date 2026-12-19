@@ -226,10 +226,10 @@
   }
 
   // "+$amount" floats up from an element (default: the middle of the game area).
-  function floatWin(text, anchor) {
+  function floatWin(text, anchor, cls = '') {
     const r = anchor ? anchor.getBoundingClientRect() : { left: W / 2, width: 0, top: H / 2, height: 0 };
     const el = document.createElement('div');
-    el.className = 'float-win';
+    el.className = 'float-win' + (cls ? ' ' + cls : '');
     el.textContent = text;
     el.style.left = r.left + r.width / 2 + 'px';
     el.style.top = r.top + r.height * 0.45 + 'px';
