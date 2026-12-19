@@ -178,6 +178,12 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Stats page shows cashback earned, win bonuses earned and rank rewards.
   - Tests: all logic tests pass (new ones for perks and rewards); the 24-step check, 3D rounds and a perks check in the browser pass with no console errors.
 
+- **Sound fixes (your report: glitchy, the repeating one)**
+  - The Crash engine and the slow-motion hum looped a short sample that clicked at every loop point: they are now smooth oscillator tones (the engine rumbles and rises with the multiplier).
+  - Slot reel ticks, the ALL IN heartbeat and drumroll are timed on the audio clock (perfectly even, even when the page is busy); the reel is a tick-tock over a soft whir.
+  - Sounds with a random pitch were rebuilt on every play: they now reuse a few prebuilt versions. At most 28 sounds at once, and the same sound twice within 25 ms plays once, so fast taps don't distort.
+  - Fuller sound: a soft room echo, a round "pop" for buttons, more weight on chip taps, a crystal sparkle on Mines gems, softer Plinko pegs.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **FINISH:** final navigation pass, tests.html, cache version + "New update available" banner, then merge to main and push (with your OK).

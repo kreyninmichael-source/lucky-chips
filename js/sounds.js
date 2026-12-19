@@ -112,7 +112,11 @@ export function defineSounds(A) {
   const cheer = () => { /* crowd_cheer is file-only: played by the manager if the file exists */ };
 
   return {
-    button_tap: () => z(P({ v: 0.42, f: 480, s: 0.012, r: 0.03, curve: 1.5, slide: 9 })),
+    // A soft, round "pop" with a tiny click on top.
+    button_tap: () => {
+      z(P({ v: 0.34, f: 620, s: 0.008, r: 0.045, shape: SINE, slide: -1.2 }));
+      z(P({ v: 0.12, f: 2600, s: 0.001, r: 0.008, shape: NOISE, noise: 1, filter: 2000 }));
+    },
     screen_swoosh: () => z(P({ v: 0.26, f: 90, a: 0.08, s: 0.04, r: 0.11, shape: NOISE, slide: 2, noise: 1.5, filter: -2200 })),
     error: () => {
       z(P({ v: 0.28, f: 196, s: 0.07, r: 0.05, shape: TRI }));
@@ -122,6 +126,7 @@ export function defineSounds(A) {
       const f = 4200 / (1 + 0.28 * Math.log10(Math.max(1, Number(value))));
       clack(f);
       clack(f * 0.97, 0.028, 0.45); // the chip settles with a second, softer tick
+      z(P({ v: 0.16, f: 170, s: 0.004, r: 0.05, shape: TRI, slide: -0.4 })); // a little weight under the clack
       if (Number(value) >= 10000) [1568, 2093, 2637].forEach((n, i) => z(P({ v: 0.12, f: n, s: 0.01, r: 0.18 }), 0.04 + i * 0.05));
     },
     chip_collect: () => {
@@ -207,7 +212,7 @@ export function defineSounds(A) {
       clack(base * 0.5, duration - 0.17, g * 0.8);
       z(P({ v: 0.35, f: base * 0.8, s: 0.002, r: 0.02, shape: TAN }), duration, g);
     },
-    plinko_peg: ({ row = 0 } = {}) => ping(PENTA[row % PENTA.length], 0, 0.85, 0.18),
+    plinko_peg: ({ row = 0 } = {}) => ping(PENTA[row % PENTA.length], 0, 0.6, 0.18), // softer, so a long fall never gets tiring
     // multiplier: the slot it landed in.
     plinko_land: ({ multiplier = 1 } = {}) => {
       z(P({ v: 0.5, f: 90, s: 0.03, r: 0.12, shape: TRI, curve: 2, slide: -0.5 }));
@@ -221,6 +226,8 @@ export function defineSounds(A) {
       const f = PENTA[Math.min(PENTA.length - 1, Math.max(0, safeCount - 1))];
       z(P({ v: 0.3, f, s: 0.01, r: 0.35 }));
       z(P({ v: 0.1, f: f * 3, s: 0.01, r: 0.2 }));
+      z(P({ v: 0.07, f: f * 4, s: 0.005, r: 0.25 }), 0.06); // a crystal sparkle just after
+      z(P({ v: 0.14, f: 140, s: 0.004, r: 0.06, shape: TRI, slide: -0.3 })); // the tile pops open
     },
     mines_boom: () => {
       boom(0, 1, 60, 0.5);
@@ -319,37 +326,89 @@ export function defineSounds(A) {
 // ---------------------------------------------------------------- sounds that keep going until stopped
 export function defineLoops(A) {
   const z = A.z;
-  // Run `fn` again and again; it returns the seconds until the next run.
+  // Run `fn` again and again on the audio clock, so the beat stays perfectly even even when the page is busy.
+  // fn(delay) schedules its sounds `delay` seconds from now and returns the seconds until the next beat.
   const repeat = fn => {
     let alive = true;
     let timer = null;
-    const tick = () => {
+    let next = A.now + 0.02;
+    const pump = () => {
       if (!alive) return;
-      const next = fn();
-      timer = setTimeout(tick, Math.max(15, next * 1000));
+      while (next < A.now + 0.12) next += Math.max(0.015, fn(Math.max(0, next - A.now)));
+      timer = setTimeout(pump, 25);
     };
-    tick();
+    pump();
     return { stop() { alive = false; clearTimeout(timer); } };
   };
+  // A smooth, endless tone made of oscillators (no loop point, so no click).
+  const drone = ({ freqs, type = 'sawtooth', cutoff = 800, q = 1, vol = 0.2, fadeIn = 0.15, lfo = 0 }) => {
+    const ctx = A.ctx;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, A.now);
+    out.gain.exponentialRampToValueAtTime(vol, A.now + fadeIn);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoff;
+    filter.Q.value = q;
+    filter.connect(out);
+    out.connect(A.out);
+    const oscs = freqs.map(f => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(filter); o.start(); return o; });
+    let wob = null;
+    let stopped = false;
+    if (lfo) {
+      wob = ctx.createOscillator();
+      const depth = ctx.createGain();
+      wob.frequency.value = lfo;
+      depth.gain.value = vol * 0.35;
+      wob.connect(depth);
+      depth.connect(out.gain);
+      wob.start();
+    }
+    return {
+      oscs, filter, out,
+      stop(fade = 0.15) {
+        if (stopped) return; // stopping twice is fine
+        stopped = true;
+        const t = A.now;
+        out.gain.cancelScheduledValues(t);
+        out.gain.setValueAtTime(Math.max(0.0001, out.gain.value), t);
+        out.gain.exponentialRampToValueAtTime(0.0001, t + fade);
+        [...oscs, wob].filter(Boolean).forEach(o => o.stop(t + fade + 0.05));
+      },
+    };
+  };
   return {
-    slots_spin: () => repeat(() => {
-      z(P({ v: 0.24, f: 1800 + A.rand(-80, 80), s: 0.003, r: 0.012, shape: TAN, noise: 0.5 }));
-      return 0.07;
-    }),
+    // A mechanical tick-tock as the reels pass, over a soft whir.
+    slots_spin: () => {
+      let n = 0;
+      const whir = drone({ freqs: [92, 92.6], type: 'triangle', cutoff: 520, vol: 0.05, fadeIn: 0.08 });
+      const ticks = repeat(d => {
+        const tock = n++ % 2;
+        z(P({ v: 0.2, f: tock ? 1350 : 1650, s: 0.002, r: 0.018, shape: TAN, noise: 0.35 }), d, tock ? 0.85 : 1);
+        return 0.072;
+      });
+      return { set() {}, stop() { ticks.stop(); whir.stop(0.12); } };
+    },
     // set(multiplier) raises the pitch as the multiplier climbs.
+    // A rumbling rocket engine that rises smoothly as the multiplier climbs.
     crash_engine: () => {
-      const h = A.zloop(P({ v: 0.22, f: 110, s: 0.5, r: 0, shape: SAW, noise: 0.05, filter: -1600 }), 0.8, 1);
+      const base = [55, 55.8, 110.4];
+      const e = drone({ freqs: base, cutoff: 420, q: 1.6, vol: 0.16, fadeIn: 0.25, lfo: 9 });
       return {
-        set(m) { h.src.playbackRate.setTargetAtTime(Math.min(4, 1 + Math.log(Math.max(1, m)) * 0.6), A.now, 0.05); },
-        stop() { h.gain.gain.setTargetAtTime(0.0001, A.now, 0.05); h.src.stop(A.now + 0.3); },
+        set(m) {
+          const k = Math.min(4, 1 + Math.log(Math.max(1, m)) * 0.75);
+          e.oscs.forEach((o, i) => o.frequency.setTargetAtTime(base[i] * k, A.now, 0.08));
+          e.filter.frequency.setTargetAtTime(Math.min(4000, 420 * k * 1.4), A.now, 0.1);
+        },
+        stop() { e.stop(0.25); },
       };
     },
     // Two low thumps like a heartbeat, starting slow and getting faster.
     allin_heartbeat: () => {
       let gap = 1.0;
-      return repeat(() => {
-        z(P({ v: 0.7, f: 55, s: 0.04, r: 0.12, slide: -0.05 }));
-        z(P({ v: 0.55, f: 50, s: 0.04, r: 0.14, slide: -0.05 }), 0.18);
+      return repeat(d => {
+        z(P({ v: 0.7, f: 55, s: 0.04, r: 0.12, slide: -0.05 }), d);
+        z(P({ v: 0.55, f: 50, s: 0.04, r: 0.14, slide: -0.05 }), d + 0.18);
         gap = Math.max(0.42, gap * 0.93);
         return gap;
       });
@@ -358,16 +417,17 @@ export function defineLoops(A) {
     allin_drumroll: () => {
       let gap = 0.08;
       let vol = 0.4;
-      return repeat(() => {
-        z(P({ v: 0.32, f: 1000, s: 0.005, r: 0.05, shape: NOISE, noise: 2, filter: 800 }), 0, vol);
+      return repeat(d => {
+        z(P({ v: 0.32, f: 1000, s: 0.005, r: 0.05, shape: NOISE, noise: 2, filter: 800 }), d, vol);
         gap = Math.max(0.035, gap * 0.97);
         vol = Math.min(1.3, vol * 1.03);
         return gap;
       });
     },
+    // A deep, slowly wobbling hum for slow motion.
     slowmo: () => {
-      const h = A.zloop(P({ v: 0.45, f: 45, a: 0.3, s: 1.5, r: 0.3, shape: SAW, rep: 0.12, trem: 0.5, noise: 0.3, filter: -500 }), 0.9, 1);
-      return { set() {}, stop() { h.gain.gain.setTargetAtTime(0.0001, A.now, 0.2); h.src.stop(A.now + 1); } };
+      const h = drone({ freqs: [45, 67.5, 90.3], type: 'sawtooth', cutoff: 300, q: 2, vol: 0.18, fadeIn: 0.35, lfo: 2.2 });
+      return { set() {}, stop() { h.stop(0.6); } };
     },
   };
 }

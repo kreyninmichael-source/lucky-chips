@@ -1,7 +1,7 @@
 /* Lucky Chips service worker: lets the game be installed and played offline.
    Network first: when online you always get the newest files (and they are saved for later).
    When offline, the saved copies are used. Change VERSION to make every phone download a fresh copy. */
-const VERSION = 'v2-step7a';
+const VERSION = 'v2-sound';
 const CACHE = `lucky-chips-${VERSION}`;
 
 // The files the game needs to start offline. (Paths are relative so it works in a GitHub Pages subfolder.)

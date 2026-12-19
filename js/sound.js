@@ -32,6 +32,22 @@ export function unlock() {
     comp.connect(ctx.destination);
     sfxBus = ctx.createGain();
     sfxBus.connect(master);
+    // A small "room": a short, soft echo mixed in quietly makes the effects sound fuller and less dry.
+    try {
+      const len = Math.floor(ctx.sampleRate * 0.7);
+      const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = ir.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+      }
+      const verb = ctx.createConvolver();
+      verb.buffer = ir;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.16;
+      sfxBus.connect(verb);
+      verb.connect(wet);
+      wet.connect(master);
+    } catch (e) { /* no echo on very old browsers */ }
     applyVolumes();
     const mod = await import('../lib/zzfx/ZzFX.js');
     ZZ = mod.ZZFX;
@@ -56,19 +72,30 @@ export function unlock() {
 // ------------------------------------------------------------------ playing
 function makeApi() {
   // Build (and remember) the samples for a ZzFX sound, then play them.
-  function samples(params) {
+  // Sounds with a slightly random pitch would otherwise be built from scratch on every play, which can
+  // stutter. Rounding the pitch to small musical steps (and other numbers to 3 decimals) means a handful
+  // of versions get built once and then reused.
+  const quantF = f => (f > 0 ? Math.pow(2, Math.round(Math.log2(f) * 48) / 48) : f);
+  function samples(raw) {
+    const params = raw.map((v, i) => (typeof v === 'number' ? (i === 2 ? quantF(v) : Math.round(v * 1000) / 1000) : v));
     const key = params.join(',');
     let buf = sampleCache.get(key);
-    if (!buf) {
+    if (buf) {
+      sampleCache.delete(key); // keep the most used ones (oldest is dropped first)
+    } else {
       const data = ZZ.buildSamples(...params);
       buf = ctx.createBuffer(1, Math.max(1, data.length), ctx.sampleRate);
       buf.getChannelData(0).set(data);
-      if (sampleCache.size > 400) sampleCache.clear();
-      sampleCache.set(key, buf);
+      if (sampleCache.size > 600) sampleCache.delete(sampleCache.keys().next().value);
     }
+    sampleCache.set(key, buf);
     return buf;
   }
+  // No more than MAX_VOICES sounds at once; past that, the quietest new ones are skipped instead of distorting.
+  const MAX_VOICES = 28;
+  let voices = 0;
   function play(buffer, { delay = 0, gain = 1, rate = 1, loop = false } = {}) {
+    if (!loop && voices >= MAX_VOICES && gain < 1.2) return { src: { stop() {}, playbackRate: { setTargetAtTime() {} } }, gain: { gain: { setTargetAtTime() {} } } };
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     src.playbackRate.value = rate;
@@ -78,6 +105,7 @@ function makeApi() {
     src.connect(g);
     g.connect(sfxBus);
     src.start(ctx.currentTime + Math.max(0, delay));
+    if (!loop) { voices++; src.onended = () => { voices--; g.disconnect(); }; }
     return { src, gain: g };
   }
   return {
@@ -94,6 +122,7 @@ function makeApi() {
     },
     get now() { return ctx.currentTime; },
     get ctx() { return ctx; },
+    get out() { return sfxBus; }, // for sounds built from oscillators (the engine, the slow-motion hum)
     rand: (a, b) => a + Math.random() * (b - a),
   };
 }
@@ -107,11 +136,15 @@ export function play(name, opts = {}) {
   if (f === 'present') { loadFile(name).then(b => b && playFile(b, opts)); return; }
   const fn = sounds[name];
   if (!fn) return;
+  const t = performance.now();
+  if (t - (lastPlayed[name] || 0) < 25 && !opts.force) return;
+  lastPlayed[name] = t;
   try { fn(opts); } catch (e) { console.warn('Sound failed:', name, e); }
   // The crowd cheer can't be made in code: it plays only if assets/sounds/crowd_cheer.mp3 exists.
   if (CHEER_AFTER[name] !== undefined) playFileIfPresent('crowd_cheer', { delay: CHEER_AFTER[name] });
 }
 const CHEER_AFTER = { win_mega: 0.6, allin_win: 0.5 };
+const lastPlayed = {};
 
 function playFile(buffer, { delay = 0, gain = 1 } = {}) {
   const src = ctx.createBufferSource();
