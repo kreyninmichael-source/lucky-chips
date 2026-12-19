@@ -117,6 +117,9 @@ function makeApi(game) {
     sound: (name, opts) => LC.sound.play(name, opts),
     textTexture,
     config: LC.config,
+    // The canvas is shared by every game: listen on it, but only react while showing() is true.
+    canvas: () => renderer && renderer.domElement,
+    showing: () => current === game,
   };
 }
 
@@ -247,13 +250,15 @@ function frame(now) {
 // ------------------------------------------------------------ game hooks
 // Games call a scene function through here. It never lets a game get stuck:
 // if the scene is missing a function, throws, or takes far too long, the round carries on.
-async function call(game, fn, args = {}, maxMs = 15000) {
+// call(game, fn, arg) passes one argument; apply(game, fn, [a, b]) passes several.
+const call = (game, fn, arg, maxMs) => apply(game, fn, arg === undefined ? [] : [arg], maxMs);
+async function apply(game, fn, args = [], maxMs = 15000) {
   const e = scenes.get(game);
   if (!e || current !== game || typeof e.s[fn] !== 'function') return undefined;
   try {
     let timer;
     const guard = new Promise(res => { timer = setTimeout(() => { console.warn(`Lucky Chips: ${game}3d.${fn} took too long; carrying on.`); res(undefined); }, maxMs); });
-    const out = await Promise.race([Promise.resolve(e.s[fn](args)), guard]);
+    const out = await Promise.race([Promise.resolve(e.s[fn](...args)), guard]);
     clearTimeout(timer);
     return out;
   } catch (err) {
@@ -268,6 +273,7 @@ LC.three3d = {
   mount,
   unmount,
   call,
+  apply,
   // Is this game's 3D scene showing right now?
   active: game => current === game && scenes.has(game),
   scene: game => (scenes.get(game) || {}).s || null,

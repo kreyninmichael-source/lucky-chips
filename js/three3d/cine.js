@@ -35,12 +35,13 @@ function bars() {
 }
 
 // Start a cinematic. Resolves right away; call end() when the scene's animation has finished.
-function begin(game, stage) {
+function begin(game, stage, { onSkip = null } = {}) {
   if (active) end();
   LC.three3d.setSkip(false);
   const scene = LC.three3d.scene(game);
   const el = bars();
   document.body.classList.add('cine-on');
+  document.body.dataset.cine = game;
   stage.classList.add('cine-stage');
   el.classList.remove('skippable');
   void el.offsetWidth;
@@ -49,7 +50,8 @@ function begin(game, stage) {
   if (scene && scene.setDramatic) { try { scene.setDramatic(true); } catch (e) { console.warn(e); } }
   const onTap = () => {
     if (!active || !active.canSkip) return;
-    LC.three3d.setSkip(true);
+    if (onSkip) onSkip(); // Crash: skipping only ends the camera ride (no tweens to jump)
+    else LC.three3d.setSkip(true);
     el.classList.remove('skippable');
   };
   active = { game, stage, canSkip: false, onTap };
@@ -70,6 +72,7 @@ function end() {
   stage.removeEventListener('pointerdown', onTap);
   stage.classList.remove('cine-stage');
   document.body.classList.remove('cine-on');
+  delete document.body.dataset.cine;
   const el = bars();
   el.classList.remove('show', 'skippable');
   LC.three3d.slowmo(1);

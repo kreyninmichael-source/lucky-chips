@@ -12,6 +12,26 @@ import { createBetPanel } from './betpanel.js';
   let allInRound = false;
   let round = null;
   let roundId = null;
+  // 3D (STEP 7)
+  let cineRound = false; // this round's first tap is cinematic
+  let anim3d = Promise.resolve(); // the tile flip playing now
+  let revealing = false; // no taps while a tile is flipping in 3D
+  const in3d = () => LC.three3d.active('mines');
+  function reveal3d(i, gem) {
+    if (!in3d()) return;
+    const cinematic = cineRound;
+    cineRound = false;
+    revealing = true;
+    const run = () => LC.three3d.apply('mines', 'reveal', [i, { gem, cinematic }]);
+    anim3d = (cinematic ? LC.cine.run('mines', els.stage, run) : run()).finally(() => { revealing = false; render(); });
+  }
+  // Sounds and flashes wait for the 3D flip, so a slow cinematic flip never gives the result away early.
+  const after3d = fn => (in3d() ? anim3d.then(fn) : fn());
+  function sync3d() {
+    if (!in3d()) return;
+    LC.three3d.call('mines', 'reset');
+    if (round && round.revealed.length) round.revealed.forEach(i => LC.three3d.apply('mines', 'reveal', [i, { gem: true, cinematic: false }]));
+  }
 
   const count = () => {
     const c = Number(LC.state.mines && LC.state.mines.count) || CONFIG.MINES.DEFAULT_MINES;
@@ -41,6 +61,7 @@ import { createBetPanel } from './betpanel.js';
     if (on) panel.setMain({ label: found ? `CASH OUT ${LC.money(Mines.cashOutValue(round))}` : 'CASH OUT', disabled: !Mines.canCashOut(round), allInDisabled: true });
     else panel.setMain({ label: 'START', disabled: bet < 1n || bet > LC.state.wallet, allInDisabled: false });
     els.tiles.forEach(t => { t.disabled = !on || t.classList.contains('gem'); });
+    if (in3d()) LC.three3d.call('mines', 'setEnabled', on && !revealing && round.phase === 'playing');
   }
 
   function resetTiles() {
@@ -56,6 +77,11 @@ import { createBetPanel } from './betpanel.js';
       t.classList.add('ghost');
       t.textContent = round.minePositions.has(i) ? '💣' : '💎';
     });
+    if (in3d()) {
+      const mines = [...round.minePositions];
+      const opened = [...round.revealed];
+      anim3d.then(() => LC.three3d.call('mines', 'revealAll', { mines, opened }));
+    }
   }
 
   function start() {
@@ -67,6 +93,8 @@ import { createBetPanel } from './betpanel.js';
       allInRound = false;
       return;
     }
+    // Cinematic or not is rolled first, on its own, before the mines are placed.
+    cineRound = LC.cine.roll('mines', { allIn: allInRound });
     const next = Mines.startRound(bet, count());
     const id = LC.startRound('mines', bet, save(next));
     if (!id) { allInRound = false; return; }
@@ -75,22 +103,26 @@ import { createBetPanel } from './betpanel.js';
     round = next;
     roundId = id;
     resetTiles();
+    if (in3d()) LC.three3d.call('mines', 'reset');
     LC.sound.play('chip_place', { value: 100 });
     msg('Tap a tile to find a gem');
     render();
   }
 
   function tap(i) {
-    if (!playing() || round.phase !== 'playing') return;
+    if (!playing() || round.phase !== 'playing' || revealing) return;
     const res = Mines.reveal(round, i);
     if (!res) return;
     const tile = els.tiles[i];
+    reveal3d(i, res !== 'boom'); // the result is already decided; the 3D tile flips to show it
     if (res === 'boom') {
       tile.classList.add('boom');
       tile.textContent = '💥';
-      LC.sound.play('mines_boom');
-      LC.fx.flashRed();
-      LC.fx.shake('big');
+      after3d(() => {
+        LC.sound.play('mines_boom');
+        LC.fx.flashRed();
+        LC.fx.shake('big');
+      });
       revealAll();
       noteGems(round.revealed.length - 1, false);
       LC.finishRound('mines', 0n, { stage: els.stage, allIn: allInRound, extra: { gems: round.revealed.length - 1 } }, roundId);
@@ -101,8 +133,12 @@ import { createBetPanel } from './betpanel.js';
     }
     tile.classList.add('gem');
     tile.textContent = '💎';
-    LC.sound.play('mines_safe', { safeCount: round.revealed.length });
-    { const r = tile.getBoundingClientRect(); LC.fx.sparkleBurst(r.left + r.width / 2, r.top + r.height / 2); }
+    const safeCount = round.revealed.length;
+    after3d(() => {
+      LC.sound.play('mines_safe', { safeCount });
+      const r = (in3d() ? els.stage.querySelector('.three-host') : tile).getBoundingClientRect();
+      if (!in3d()) LC.fx.sparkleBurst(r.left + r.width / 2, r.top + r.height / 2);
+    });
     LC.updateRound('mines', save(round));
     if (round.phase === 'cleared') {
       msg('You found every gem!', 'good');
@@ -191,7 +227,17 @@ import { createBetPanel } from './betpanel.js';
       });
       LC.on('chips', () => render());
       LC.registerScreen('mines', {
-        onShow: render,
+        onShow() {
+          render();
+          LC.three3d.mount('mines', els.stage).then(sc => {
+            if (!sc) return;
+            LC.three3d.call('mines', 'setup');
+            LC.three3d.call('mines', 'onTap', i => tap(i));
+            sync3d();
+            render();
+          });
+        },
+        onHide() { LC.three3d.unmount('mines'); },
         leaveWarning: () => (playing()
           ? (round.revealed.length ? `If you leave now, you cash out ${LC.money(Mines.cashOutValue(round))}.` : 'If you leave now, the round ends and your bet is returned.')
           : null),

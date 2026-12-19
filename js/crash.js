@@ -126,6 +126,21 @@ import { createBetPanel } from './betpanel.js';
       : '<span class="muted">None yet</span>';
   }
 
+  // ---- 3D (STEP 7)
+  let cineOn = false;
+  const in3d = () => LC.three3d.active('crash');
+  // Called every frame, so it talks to the scene directly instead of through LC.three3d.call.
+  function scene3d(fn, arg) {
+    if (!in3d()) return;
+    const sc = LC.three3d.scene('crash');
+    try { if (sc && sc[fn]) sc[fn](arg); } catch (e) { console.warn(`crash3d.${fn} failed`, e); }
+  }
+  function endCine(delay = 0) {
+    if (!cineOn) return;
+    cineOn = false;
+    setTimeout(() => { scene3d('setCinematic', false); LC.cine.end(); }, delay);
+  }
+
   function loop() {
     const t = flightTime();
     const m = Crash.multiplierAt(t);
@@ -135,6 +150,8 @@ import { createBetPanel } from './betpanel.js';
       stopEngine();
       LC.sound.play('crash_explode');
       if (round.phase !== 'cashed') LC.fx.shake('big');
+      scene3d('crash');
+      endCine(1200);
       if (round.phase === 'flying') {
         Crash.crash(round);
         LC.finishRound('crash', 0n, { stage: els.stage, allIn: allInRound }, roundId);
@@ -157,6 +174,7 @@ import { createBetPanel } from './betpanel.js';
       panel.setMain({ label: `CASH OUT ${LC.money((round.bet * BigInt(m)) / 100n)}` });
       if (engine) engine.set(m / 100);
     }
+    scene3d('setMultiplier', Math.min(m, round.point) / 100);
     draw(t, round.phase);
     raf = requestAnimationFrame(loop);
   }
@@ -170,6 +188,8 @@ import { createBetPanel } from './betpanel.js';
       allInRound = false;
       return;
     }
+    // Cinematic or not is rolled first, on its own, before the crash point.
+    const cinematic = LC.cine.roll('crash', { allIn: allInRound });
     // The crash point is decided now and saved with the bet.
     const next = Crash.startRound(bet);
     const startedAt = Date.now();
@@ -183,6 +203,14 @@ import { createBetPanel } from './betpanel.js';
     engine = LC.sound.loop('crash_engine');
     msg('Cash out before it crashes!');
     setMult(100);
+    scene3d('reset');
+    scene3d('launch');
+    if (cinematic && in3d()) {
+      cineOn = true;
+      // Tapping the game skips only the camera ride. Cash Out is a separate button, so it never cashes out by accident.
+      LC.cine.begin('crash', els.stage, { onSkip: () => scene3d('setCinematic', false) });
+      scene3d('setCinematic', true);
+    }
     render();
     raf = requestAnimationFrame(loop);
   }
@@ -201,6 +229,7 @@ import { createBetPanel } from './betpanel.js';
     const net = LC.finishRound('crash', payout, { stage: els.stage, allIn: allInRound, extra: { cashedAt: m } }, roundId);
     allInRound = false;
     setMult(m, 'cashed');
+    scene3d('cashedOut', m / 100);
     if (net !== null) msg(`Cashed out at ${fmtX(m)}`, 'good');
     flight.fastFrom = t; // show the rest of the flight quickly
     flight.startedAt = Date.now() - t * 1000;
@@ -245,7 +274,12 @@ import { createBetPanel } from './betpanel.js';
       window.addEventListener('resize', resize);
       if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(canvas);
       LC.registerScreen('crash', {
-        onShow() { resize(); render(); },
+        onShow() {
+          resize();
+          render();
+          LC.three3d.mount('crash', els.stage).then(sc => { if (sc && !flying()) scene3d('reset'); });
+        },
+        onHide() { endCine(); LC.three3d.unmount('crash'); },
         leaveWarning: () => (flying() ? `If you leave now, you cash out at ${fmtX(Crash.multiplierAt(flightTime()))}.` : null),
         finishNow,
       });

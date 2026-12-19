@@ -455,6 +455,8 @@ import { createBetPanel } from './betpanel.js';
       allInRound = false;
       return;
     }
+    // Cinematic or not is rolled first, on its own, so it never hints at the result.
+    const cinematic = LC.cine.roll('roulette', { allIn: allInRound });
     // The result is decided first. It is saved together with the bets (all paid for right now),
     // then the ball is guided to that pocket.
     const result = forced !== null ? forced : R.spin();
@@ -475,9 +477,17 @@ import { createBetPanel } from './betpanel.js';
     LC.$$('.win-hl', els.board).forEach(c => c.classList.remove('win-hl'));
     els.result.classList.add('hidden');
     msg('');
-    if (window.innerWidth <= 860) els.wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const in3d = LC.three3d.active('roulette');
+    if (window.innerWidth <= 860) (in3d ? els.host3d : els.wrap).scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-    await animateSpin(result);
+    if (in3d) {
+      // 3D (STEP 7): the scene lands the ball on the decided number.
+      const run = () => LC.three3d.call('roulette', 'spin', { number: result, cinematic }, 25000);
+      await (cinematic ? LC.cine.run('roulette', els.stage, run) : run());
+      LC.three3d.call('roulette', 'idle');
+    } else {
+      await animateSpin(result);
+    }
 
     if (winners.some(k => k.startsWith('straight:'))) LC.state.stats.straightWins++;
     if (result === 0 && winners.length) LC.state.stats.zeroWins = (LC.state.stats.zeroWins || 0) + 1;
@@ -528,6 +538,7 @@ import { createBetPanel } from './betpanel.js';
       els.outside = LC.$('#rOutside');
       els.msg = LC.$('#rMsg');
       els.stage = LC.$('#rouletteStage');
+      els.host3d = els.stage.querySelector('.three-host');
 
       buildBoard();
       panel = createBetPanel(LC.$('#roulettePanel'), {
@@ -561,9 +572,11 @@ import { createBetPanel } from './betpanel.js';
           active = true;
           resize();
           startIdle();
+          LC.three3d.mount('roulette', els.stage).then(s => { if (s) LC.three3d.call('roulette', 'idle'); });
         },
         onHide() {
           active = false;
+          LC.three3d.unmount('roulette');
         },
       });
 

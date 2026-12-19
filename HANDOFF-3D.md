@@ -57,6 +57,16 @@ On localhost, `LC.debug` helpers work in the browser console, for example:
 | `js/three3d/` | **The 3D folder.** Claude Code adds `engine.js` and `cine.js` here; you write one scene file per game. |
 | `lib/three/` | Three.js. |
 
+## Status (updated by Claude Code): the skeleton is built
+
+- `js/three3d/engine.js` (the shared engine) and `js/three3d/cine.js` (cinematic rounds) are done.
+- Every game calls its scene. Settings has **Graphics: Auto / Low / Medium / High** and **Cinematic moments** On/Off.
+- Each `js/three3d/<game>3d.js` file is a **working placeholder** (plain shapes, correct timing). It shows how the contract is used. **Replace each one with the real scene**; keep the same exported `create` and function names.
+- Test in the browser console (localhost only):
+  - `LC.state.settings.graphics = 'high'; LC.three3d.reset()` turns on 3D, then open a game.
+  - `LC.debug.cinematic()` makes the next round cinematic.
+- If a scene throws or is missing a function, the game carries on (the engine catches it and logs a warning), so check the console.
+
 ## The 3D contract
 
 Claude Code builds the engine and calls these functions. You write the scene files so they match.
@@ -92,6 +102,11 @@ export function create(THREE, api) {
 - `api.skipping()`: true when the player tapped to skip a cinematic. Finish quickly and jump the camera to its end position.
 - `api.sound(name, opts)`: plays a game sound.
 - `api.textTexture({ text, font, color, bg, w, h })`: a canvas texture with text (for numbers, symbols and card faces).
+- `api.times('--t3d-slots-reels')`: a list of timings in milliseconds.
+- `api.config`: the game numbers from `config.js` (read only), e.g. `api.config.PLINKO.ROWS`, `api.config.CINEMATIC.SLOWMO`.
+- `api.canvas()`: the WebGL canvas. **It is shared by all six games** (it moves into whichever game is open), so if you listen for taps on it, ignore them unless `api.showing()` is true.
+- `api.showing()`: true while this game's scene is on screen.
+- `update(dt, realDt)` is only called while your game is on screen. Tweens keep running in the background.
 
 ### Functions each scene must have
 
@@ -128,7 +143,7 @@ All of these return Promises that resolve when the animation is finished.
 - `setup()`, then `reset()` for a fresh board (all tiles closed).
 - `onTap(fn)`: call `fn(index)` (0–24) when the player taps a tile. Use raycasting on the canvas, and support mouse and touch.
 - `setEnabled(on)`: tiles can be tapped only while a round is running.
-- `reveal(index, { gem, cinematic })`: flip one tile to a gem or a bomb.
+- `reveal(index, { gem, cinematic })`: flip one tile to a gem or a bomb. Taps are ignored while it plays. In a cinematic round only the **first** tap is cinematic (a 6–8 s flip on every tap would be too slow). The game waits for your Promise before playing the gem/boom sound.
   - Cinematic: the camera zooms in on that tile, the tile trembles, then flips slowly.
 - `revealAll({ mines, opened })`: show every tile at the end. Both arguments are arrays of indexes.
 
@@ -136,7 +151,7 @@ All of these return Promises that resolve when the animation is finished.
 - `reset()`, `launch()`.
 - `setMultiplier(x)`: called every frame while flying. Move the rocket up a curve, with a trail and a starfield.
 - `crash()`: the explosion. `cashedOut(x)`: a small "cashed out" effect; the rocket keeps flying.
-- `setCinematic(on)`: the camera rides right behind the rocket and shakes harder as `x` climbs.
+- `setCinematic(on)`: the camera rides right behind the rocket and shakes harder as `x` climbs. Crash has no slow motion: the multiplier follows real time. `setCinematic(false)` also comes when the player taps to skip, and 1.2 s after the crash.
 - The player must still be able to press Cash Out during a cinematic. That button is 2D, outside your canvas.
 
 **Blackjack** (`blackjack3d.js`): a felt table with the dealer at the top and the player at the bottom.
@@ -145,7 +160,7 @@ All of these return Promises that resolve when the animation is finished.
 - `split(hand)`: move the second card of hand `hand` into a new hand next to it.
 - `flip({ index, card, cinematic })`: turn the dealer's face-down card.
   - Cinematic: a close-up on that card; the corner lifts slowly, then it flips in slow motion.
-- `setActiveHand(hand)`: highlight the hand being played.
+- `setActiveHand(hand)`: highlight the hand being played. `-1` means no highlight (only one hand, or not the player's turn).
 - `clear()`: collect all cards.
 
 ### Where the scene appears

@@ -202,6 +202,8 @@ import { createBetPanel } from './betpanel.js';
       allInRound = false;
       return;
     }
+    // Cinematic or not is rolled first, on its own, so it never hints at the result.
+    const cinematic = LC.cine.roll('plinko', { allIn: allInRound });
     // Decide the path and payout first, save them with the bet, then animate.
     const d = Plinko.drop();
     const payout = Plinko.payout(bet, d.slot);
@@ -216,7 +218,17 @@ import { createBetPanel } from './betpanel.js';
     litSlot = -1;
     renderButtons();
     msg('');
-    await animateDrop(d.path);
+    if (LC.three3d.active('plinko')) {
+      // 3D (STEP 7): the scene follows the decided path into the decided slot.
+      const run = () => LC.three3d.call('plinko', 'drop', {
+        path: d.path, slot: d.slot, cinematic,
+        onPeg: row => LC.sound.play('plinko_peg', { row }),
+        onLand: () => {},
+      }, 20000);
+      await (cinematic ? LC.cine.run('plinko', els.stage, run) : run());
+    } else {
+      await animateDrop(d.path);
+    }
     litSlot = d.slot;
     draw();
     const m = Plinko.multiplierFor(d.slot);
@@ -254,7 +266,14 @@ import { createBetPanel } from './betpanel.js';
       window.addEventListener('resize', resize);
       // Redraw when the board's box changes size (only width changes matter, so the canvas can't feed back into it).
       if (window.ResizeObserver) { let lastW = 0, lastH = 0; new ResizeObserver(([e]) => { const { width, height } = e.contentRect; if (Math.abs(width - lastW) > 1 || Math.abs(height - lastH) > 1) { lastW = width; lastH = height; resize(); } }).observe(canvas.parentElement); }
-      LC.registerScreen('plinko', { onShow() { resize(); renderButtons(); } });
+      LC.registerScreen('plinko', {
+        onShow() {
+          resize();
+          renderButtons();
+          LC.three3d.mount('plinko', els.stage).then(sc => { if (sc) LC.three3d.call('plinko', 'setMultipliers', CONFIG.PLINKO.MULTIPLIERS); });
+        },
+        onHide() { LC.three3d.unmount('plinko'); },
+      });
       // A drop left unfinished by a closed page pays its saved result.
       LC.registerRecovery('plinko', data => ({ payout: LC.big(data.payout), text: `Landed on ${Plinko.multiplierFor(data.slot)}×` }));
       renderButtons();

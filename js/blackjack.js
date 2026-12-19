@@ -48,13 +48,35 @@ import { createBetPanel } from './betpanel.js';
     els.hands.classList.toggle('multi', n > 1);
     els.hands.classList.toggle('many', n > 2);
     handBoxes.forEach((b, i) => b.classList.toggle('active', !!round && phase === 'player' && i === round.active && n > 1));
+    if (in3d()) LC.three3d.call('blackjack', 'setActiveHand', round && phase === 'player' && n > 1 ? round.active : -1);
+  }
+
+  // ---- 3D (STEP 7). The 2D cards stay in the page (hidden in 3D) because hand values and labels use them.
+  const in3d = () => LC.three3d.active('blackjack');
+  // Scenes use { rank, suit } with suit 'S'|'H'|'D'|'C' (HANDOFF-3D.md); the logic uses { r, s } with symbols.
+  const SUIT3D = { '♠': 'S', '♥': 'H', '♦': 'D', '♣': 'C' };
+  const to3d = c => ({ rank: c.r, suit: SUIT3D[c.s] || c.s });
+  let cineRound = false; // this round's hole card flip is cinematic
+  function sync3d() {
+    if (!in3d()) return;
+    LC.three3d.call('blackjack', 'clear');
+    if (!round) return;
+    round.dealer.forEach((card, index) => LC.three3d.call('blackjack', 'deal', { seat: 'dealer', hand: 0, index, card: to3d(card), faceDown: !isFaceUp(card) }));
+    round.hands.forEach((h, hand) => h.cards.forEach((card, index) => LC.three3d.call('blackjack', 'deal', { seat: 'player', hand, index, card: to3d(card), faceDown: false })));
   }
 
   // Slide a card from the shoe to a hand, then flip it face up (unless it's the hole card).
-  async function showCard(card, handEl, faceDown) {
+  async function showCard(card, handEl, faceDown, seat = 'player', hand = 0) {
     const el = cardEl(card);
     cardEls.set(card, el);
     handEl.appendChild(el);
+    if (in3d()) {
+      LC.sound.play('card_deal');
+      await LC.three3d.call('blackjack', 'deal', { seat, hand, index: handEl.children.length - 1, card: to3d(card), faceDown });
+      if (!faceDown) { el.classList.remove('facedown'); LC.sound.play('card_flip'); }
+      renderValues();
+      return;
+    }
     const sr = els.shoe.getBoundingClientRect();
     const cr = el.getBoundingClientRect();
     el.style.setProperty('--dx', sr.left - cr.left + 'px');
@@ -73,7 +95,7 @@ import { createBetPanel } from './betpanel.js';
   async function animate(events) {
     for (const ev of events) {
       if (ev.to === 'player') {
-        await showCard(ev.card, handBoxes[ev.hand].querySelector('.hand'), false);
+        await showCard(ev.card, handBoxes[ev.hand].querySelector('.hand'), false, 'player', ev.hand);
       } else if (ev.to === 'split') {
         // Move the second card of the split hand into a new hand next to it.
         const box = makeHandBox();
@@ -83,10 +105,21 @@ import { createBetPanel } from './betpanel.js';
         if (cardEls.has(moved)) box.querySelector('.hand').appendChild(cardEls.get(moved));
         layoutHands();
         LC.sound.play('chip_place', { value: 25 });
-        await LC.sleep(250);
+        if (in3d()) await LC.three3d.call('blackjack', 'split', ev.hand);
+        else await LC.sleep(250);
       } else if (ev.to === 'dealer') {
         if (els.dealer.children.length >= 2) await LC.sleep(350);
-        await showCard(ev.card, els.dealer, ev.hidden);
+        await showCard(ev.card, els.dealer, ev.hidden, 'dealer', 0);
+      } else if (ev.to === 'reveal' && in3d()) {
+        // The hole card turns over. In a cinematic round: close-up, the corner lifts, a slow-motion flip.
+        const index = round.dealer.indexOf(ev.card);
+        const cinematic = cineRound;
+        cineRound = false;
+        const run = () => LC.three3d.call('blackjack', 'flip', { index, card: to3d(ev.card), cinematic }, 20000);
+        await (cinematic ? LC.cine.run('blackjack', els.table, run) : run());
+        if (cardEls.has(ev.card)) cardEls.get(ev.card).classList.remove('facedown');
+        LC.sound.play('card_flip');
+        renderValues();
       } else if (ev.to === 'reveal') {
         await LC.sleep(250);
         if (cardEls.has(ev.card)) cardEls.get(ev.card).classList.remove('facedown');
@@ -99,6 +132,7 @@ import { createBetPanel } from './betpanel.js';
   }
 
   async function clearTable() {
+    if (in3d()) await LC.three3d.call('blackjack', 'clear');
     const cards = els.table.querySelectorAll('.card');
     if (cards.length) {
       cards.forEach(c => c.classList.add('collect'));
@@ -215,6 +249,8 @@ import { createBetPanel } from './betpanel.js';
       shoe = BJ.newShoe();
       reshuffled = true;
     }
+    // Cinematic or not is rolled first, on its own, before any card is dealt.
+    cineRound = LC.cine.roll('blackjack', { allIn: allInRound });
     // Deal in the logic first, then take the bet and save the round in one step.
     const next = BJ.startRound(shoe, amount);
     const events = next.events;
@@ -333,6 +369,7 @@ import { createBetPanel } from './betpanel.js';
       if (el && el.classList.contains('facedown')) {
         el.classList.remove('facedown');
         LC.sound.play('card_flip');
+        if (in3d()) LC.three3d.call('blackjack', 'flip', { index: round.dealer.indexOf(c), card: to3d(c), cinematic: false });
       }
     });
 
@@ -427,7 +464,11 @@ import { createBetPanel } from './betpanel.js';
       });
       LC.on('chips', () => renderControls());
       LC.registerScreen('blackjack', {
-        onShow: renderControls,
+        onShow() {
+          renderControls();
+          LC.three3d.mount('blackjack', els.table).then(sc => { if (sc) sync3d(); });
+        },
+        onHide() { LC.three3d.unmount('blackjack'); },
         leaveWarning: () => (round && !round.finished && round.phase === 'player'
           ? 'If you leave now, your hand stands and the dealer finishes the round.'
           : null),

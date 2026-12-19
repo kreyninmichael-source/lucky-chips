@@ -121,6 +121,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Moved the Slots paytable into the game area. No game rules, odds or numbers changed.
   - Tests: all logic tests pass; the 24-step browser check, the ranks check and a play-through of all six games on three screen sizes pass with no console errors.
 
+- **STEP 7: 3D (Claude's skeleton part; ChatGPT writes the real scenes)**
+  - `js/three3d/engine.js`: loads Three.js only when a 3D game opens; one shared renderer; quality Low (2D), Medium (pixel ratio 1, no shadows), High (antialias, shadows, sharper); Auto picks Low without WebGL2, Medium on phones/small or low-memory devices, High otherwise. Frame loop with slow motion, tweens, waits and the `api` from HANDOFF-3D.md. A scene that fails or hangs never blocks a round (15–25 s guard), and if WebGL stops the games switch back to 2D.
+  - `js/three3d/cine.js`: every ALL IN is cinematic; other rounds 1 in 8 (config.js CINEMATIC.CHANCE), rolled on its own before the result. Black bars, cinematic_start sound, the page around the game blurs and darkens, dramatic lighting, slow motion (slowmo sound), tap the game to skip after 1 s. Crash: tapping only skips the camera ride; Cash Out stays sharp and works.
+  - Settings: Graphics (Auto / Low / Medium / High, shows what Auto picked) and Cinematic moments On/Off (Off = only ALL IN). Saved with the account.
+  - All six games call their scene and keep the 2D version for Low. Sounds that would give a result away (Mines gem/boom) wait for the 3D flip.
+  - Placeholder scenes (plain shapes, correct timings) for all six games, so everything can be tested now; ChatGPT replaces them.
+  - Tests: logic tests pass; every game in 3D (normal + cinematic round) on laptop and phone sizes with no console errors; the 24-step check passes on Low.
+
 ## Next
 - **STEP 7: 3D game animations. Split (your decision):** Claude Code builds the skeleton (3D engine, cinematic rounds, graphics settings, and the calls from each game); another AI (ChatGPT) writes the rendering (what each 3D scene looks like). `HANDOFF-3D.md` is the guide for the other AI, including the exact functions each scene file must have. The package to upload: `~/Desktop/lucky-chips-for-chatgpt.zip`. Started: `CINEMATIC` numbers in config.js, a separate yes/no roll in rng.js (`chance`), 3D timings in theme.css.
 
