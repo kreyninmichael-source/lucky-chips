@@ -570,7 +570,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 96% to 98%',
+    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 97% to 98%',
     run: () => {
       let worst = 1;
       let best = 0;
@@ -626,7 +626,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Crash', name: 'Exact payback: every cash-out target is 96% to 98%, and waiting longer pays back more',
+    group: 'Crash', name: 'Exact payback: every cash-out target is 97% to 98%, and waiting longer pays back more',
     run: () => {
       const targets = [101, 150, 200, 500, 1000, 10000];
       const r = targets.map(t => Crash.exactReturn(t));

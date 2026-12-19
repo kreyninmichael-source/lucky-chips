@@ -95,7 +95,7 @@ export const CONFIG = {
   // Payouts include the bet (a 4x win on $10 returns $40).
   SLOTS: {
     WEIGHTS: [26, 22, 17, 14, 11, 10],
-    PAY_3_OF_A_KIND: [5, 8, 15, 25, 50, 200], // pays back about 97.7%
+    PAY_3_OF_A_KIND: [5, 8, 15, 26, 50, 200], // pays back about 98.0%
     PAY_FIRST_2: [2, 2, 3, 3, 4, 6],
     JACKPOT_SYMBOL: 5,
     BET_STEPS: [1, 5, 10, 25, 50, 100, 250, 500, 1000],
@@ -124,23 +124,23 @@ export const CONFIG = {
 
   // ------------------------------------------------------------ mines
   // Payout after N safe tiles = (1 - house edge) x the fair odds of surviving N picks.
-  // Riskier games keep more for the player: the house edge goes from 4% with 1 mine
-  // down to 2% with 24 mines (pays back 96% up to 98%).
+  // Riskier games keep more for the player: the house edge goes from 3% with 1 mine
+  // down to 2% with 24 mines (pays back 97% up to 98%).
   MINES: {
     TILES: 25,
     MIN_MINES: 1,
     MAX_MINES: 24,
     DEFAULT_MINES: 3,
-    HOUSE_EDGE_FEWEST_MINES: 0.04,
+    HOUSE_EDGE_FEWEST_MINES: 0.03,
     HOUSE_EDGE_MOST_MINES: 0.02,
   },
 
   // ------------------------------------------------------------ crash
   // The rocket crashes at a random multiplier. Chance it reaches X = (1 - house edge at X) / X.
-  // Cashing out early is safer but pays back less: the house edge is 4% up to 1.5x and
-  // shrinks to 2% at 10x and above (pays back 96% up to 98%). 4% of rockets crash at 1.00x.
+  // Cashing out early is safer but pays back less: the house edge is 3% up to 1.5x and
+  // shrinks to 2% at 10x and above (pays back 97% up to 98%). 3% of rockets crash at 1.00x.
   CRASH: {
-    HOUSE_EDGE_LOW: 0.04,
+    HOUSE_EDGE_LOW: 0.03,
     LOW_EDGE_UNTIL: 1.5,
     HOUSE_EDGE_HIGH: 0.02,
     HIGH_EDGE_FROM: 10,

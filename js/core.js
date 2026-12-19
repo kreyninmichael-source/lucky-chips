@@ -609,13 +609,6 @@ function showBubble(el) {
 let tileRenderer = null;
 LC.setTileRenderer = fn => { tileRenderer = fn; };
 function renderPlay() {
-  const last = state.lastGame && LC.GAMES[state.lastGame] ? state.lastGame : null;
-  const cont = $('#continueBtn');
-  cont.classList.toggle('hidden', !last);
-  if (last) {
-    $('#continueLabel').textContent = `Continue: ${LC.GAMES[last]}`;
-    cont.dataset.nav = last;
-  }
   $('#hello').textContent = `Hey, ${account.displayName}`;
   renderMissions();
   if (tileRenderer) tileRenderer($('#tileGrid'), state);

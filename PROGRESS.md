@@ -63,7 +63,7 @@ Work happens on the `big_update` git branch. At the start of every session, read
 ## Decisions
 - Steps run in this order: 1, 2, 0, 3, 4 … 12, Finish (accounts come after the bug fixes so they save the final BigInt format).
 - Blackjack rules for a 95–98% payback: pays 6:5, dealer hits soft 17, double on 10 or 11 only, no double after split, split up to 4 hands, split aces get one card. Measured: about 97.8% with perfect play (2,000,000 hands).
-- Plinko: 16 rows, slots 1000/120/25/9/4/1.6/0.4/0.2/0.2 from the edge to the middle (97.7%). About 4 in 5 drops lose a little; the 1,000x edge is about 1 in 32,768.
+- Plinko: 16 rows, slots 1000/120/25/9/4/1.6/0.4/0.2/0.2 from the edge to the middle (97.7%). (Mines, Crash and Slots numbers below were raised again after STEP 4.) About 4 in 5 drops lose a little; the 1,000x edge is about 1 in 32,768.
 - Mines: 5x5, 1–24 mines. House edge 4% with 1 mine, shrinking to 2% with 24 mines (risk is rewarded). 24 mines + the 1 gem = 24.5x (the most a 1-in-25 chance can pay without the game losing money). 22 mines + all 3 gems = about 2,250x.
 - You asked for 1,000x on 24 mines with 1 gem. Not done: a 1-in-25 chance paying 1,000x would give players about $40 back for every $1 bet, so everyone would just do that. The big multipliers come from finding several gems among many mines instead.
 - Crash: 4% of rockets crash at 1.00x. Cashing out at 1.5x or lower pays back 96%, rising to 98% at 10x and above (waiting is rewarded). Max 10,000x.
@@ -76,6 +76,8 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - Players can still change their own save in the browser's developer tools; no browser game can fully stop that. The leaderboard security rule in STEP 9 blocks impossible jumps.
 - When a new file is added, add it to the PRECACHE list in `sw.js` so it works offline.
 - Old slot themes (unlocked by level) are kept for now.
+- You asked for a little more money after STEP 4: Slots now pays back 98.0% (three bells 26x), Mines 97–98% (house edge 3% with 1 mine down to 2% with 24), Crash 97–98% (3% instant crashes). Plinko 97.7%, Roulette 97.3% and Blackjack about 97.8% are unchanged. Every game is now at or near the 98% top of your 95–98% rule.
+- The "Continue" button on the Play tab was removed (your request).
 - Shop items are paid from the wallet only (like ALL IN). Chips in the bank must be withdrawn first.
 - The "Out of chips" popup waits until you open a game or lose a round, instead of appearing right after a deliberate Cash Out.
 - Payout tests: "10,000 rounds" is shown for information (it swings a few percent by luck). Pass/fail uses the exact math and a 1,000,000-round run.
