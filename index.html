@@ -32,7 +32,7 @@
   <header class="topbar">
     <div class="topbar-inner">
       <button class="tb-user" data-nav="me" aria-label="Your profile">
-        <span class="avatar" id="tbAvatarWrap"><span id="tbAvatar">P</span></span>
+        <span class="avatar" id="tbAvatarWrap"><span id="tbAvatar">P</span><span class="avatar-rank" id="tbAvatarRank" aria-hidden="true"></span></span>
         <span class="tb-name-wrap"><span class="tb-name" id="tbName">Player</span><span class="rank-slot" id="tbRank" aria-hidden="true"></span></span>
       </button>
       <button class="tb-wallet" id="tbWallet" data-nav="bank" aria-label="Wallet and bank. Open the bank.">
@@ -97,10 +97,10 @@
       <p class="muted bank-note" id="bankLock"></p>
     </section>
 
-    <!-- ===== RANKS TAB (STEP 6) ===== -->
+    <!-- ===== RANKS TAB ===== -->
     <section class="screen" id="screen-ranks" data-tab="ranks">
       <h1 class="page-title">Ranks</h1>
-      <p class="panel soon-note">Ranks from Wood to Radiant arrive in STEP 6.</p>
+      <div id="ranksBody"></div>
     </section>
 
     <!-- ===== LEADERBOARD TAB ===== -->

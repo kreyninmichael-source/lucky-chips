@@ -1,14 +1,25 @@
 /* Lucky Chips: achievement rules. No screen code.
    Rewards are XP (from CONFIG.ACHIEVEMENT_XP), never chips. Hidden ones show as "???" until unlocked.
-   (STEP 6 adds one for reaching each new rank tier.) */
+   Rank achievements (one for each tier) read the best rank ever reached, so dropping a rank never takes one away. */
 import { CONFIG } from '../../config.js';
 import { approx } from './chips.js';
-import { addXP, totalChips, rewardXp } from './player.js';
+import { addXP, totalChips } from './player.js';
 import { ownedCount } from './shop.js';
+import { RANKS, TIERS } from './ranks.js';
 
 const n = approx;
 const st = s => s.stats;
 const g = (s, game) => s.stats.games[game] || { rounds: 0 };
+const rounds = s => Object.values(s.stats.games).reduce((a, x) => a + (x.rounds || 0), 0);
+const bestTier = s => RANKS[Math.min(RANKS.length - 1, s.stats.bestRank || 0)].tierIndex;
+const TIER_NAMES = {
+  Bronze: 'Bronze Age', Silver: 'Silver Lining', Gold: 'Gold Rush', Platinum: 'Platinum Club', Diamond: 'Diamond Mind',
+  Onyx: 'Dark Horse', Emerald: 'Emerald Crown', Ascendant: 'Ascended', Immortal: 'Immortal', Radiant: 'Radiant',
+};
+const tierAchievement = tier => {
+  const t = TIERS.indexOf(tier);
+  return { id: `tier_${tier.toLowerCase()}`, name: TIER_NAMES[tier], desc: `Reach ${tier} rank`, rankTier: tier, prog: s => [Math.min(bestTier(s), t), t] };
+};
 
 export const ACHIEVEMENTS = [
   // winning
@@ -53,14 +64,32 @@ export const ACHIEVEMENTS = [
   { id: 'busy_day', name: 'Busy Day', desc: 'Finish all 3 daily missions in one day', test: s => (st(s).missionDays || 0) >= 1 },
   { id: 'treasure', name: 'Treasure!', desc: 'Open a mystery chest', test: s => (st(s).chestsOpened || 0) >= 1 },
   // levels
-  { id: 'rising_star', name: 'Rising Star', desc: 'Reach level 25', prog: s => [s.level, 25] },
-  { id: 'regular', name: 'Casino Regular', desc: 'Reach level 100', prog: s => [s.level, 100] },
-  { id: 'veteran', name: 'Veteran', desc: 'Reach level 300', prog: s => [s.level, 300] },
+  { id: 'rising_star', name: 'Rising Star', desc: 'Reach level 5', prog: s => [s.level, 5] },
+  { id: 'regular', name: 'Casino Regular', desc: 'Reach level 10', prog: s => [s.level, 10] },
+  { id: 'veteran', name: 'Veteran', desc: 'Reach level 50', prog: s => [s.level, 50] },
+  { id: 'level_100', name: 'Centurion', desc: 'Reach level 100', prog: s => [s.level, 100] },
+  { id: 'level_500', name: 'Seasoned Pro', desc: 'Reach level 500', prog: s => [s.level, 500] },
+  { id: 'level_1000', name: 'Legend', desc: 'Reach level 1,000', prog: s => [s.level, 1000] },
+  { id: 'level_5000', name: 'Living Legend', desc: 'Reach level 5,000', prog: s => [s.level, 5000] },
+  { id: 'level_max', name: 'Maxed Out', desc: 'Reach level 10,000, the max level', prog: s => [s.level, CONFIG.LEVELS.MAX] },
   { id: 'comeback', name: 'Comeback Kid', desc: 'Go broke and get back in the game', hidden: true, test: s => (st(s).brokeGifts || 0) >= 1 },
+  // ranks (STEP 6)
+  { id: 'rank_first', name: 'Moving Up', desc: 'Rank up for the first time', test: s => (st(s).bestRank || 0) >= 1 },
+  ...TIERS.slice(1).map(tierAchievement),
+  { id: 'bounce_back', name: 'Bounce Back', desc: 'Win back a rank you dropped', hidden: true, test: s => (st(s).rankBacks || 0) >= 1 },
+  // more chips and play (STEP 6)
+  { id: 'billionaire', name: 'Billionaire', desc: 'Have $1 billion in total (wallet + bank)', prog: s => [n(totalChips(s)), 1e9] },
+  { id: 'trillionaire', name: 'Trillionaire', desc: 'Have $1 trillion in total (wallet + bank)', prog: s => [n(totalChips(s)), 1e12] },
+  { id: 'quadrillionaire', name: 'Quadrillionaire', desc: 'Have $1 quadrillion in total (wallet + bank)', prog: s => [n(totalChips(s)), 1e15] },
+  { id: 'tycoon', name: 'Tycoon', desc: 'Bet $1 billion in total', prog: s => [n(st(s).totalBet), 1e9] },
+  { id: 'marathon', name: 'Marathon', desc: 'Play 1,000 rounds', prog: s => [rounds(s), 1000] },
+  { id: 'mega_machine', name: 'Mega Machine', desc: 'Get 5 Mega Wins', prog: s => [st(s).megaWins || 0, 5] },
+  { id: 'unstoppable', name: 'Unstoppable', desc: 'Win 15 rounds in a row', hidden: true, test: s => (st(s).bestWinStreak || 0) >= 15 },
+  { id: 'dedicated', name: 'Dedicated', desc: 'Finish all daily missions on 7 days', prog: s => [st(s).missionDays || 0, 7] },
+  { id: 'treasure_hunter', name: 'Treasure Hunter', desc: 'Open 10 mystery chests', prog: s => [st(s).chestsOpened || 0, 10] },
 ];
 
-// XP for an achievement at the player's current level (rewards are percent of a level).
-export const xpReward = (a, state) => rewardXp(state, CONFIG.ACHIEVEMENT_XP[a.id] || 0);
+export const xpReward = a => CONFIG.ACHIEVEMENT_XP[a.id] || 0;
 
 export function isDone(state, a) {
   if (a.test) return !!a.test(state);
@@ -68,7 +97,7 @@ export function isDone(state, a) {
   return cur >= target;
 }
 
-// Unlock everything newly earned. Returns [{ achievement, level, xp }] for each unlock.
+// Unlock everything newly earned. Returns [{ achievement, level }] for each unlock.
 export function checkAll(state) {
   const unlocked = [];
   let found = true;
@@ -77,9 +106,8 @@ export function checkAll(state) {
     for (const a of ACHIEVEMENTS) {
       if (state.achievements[a.id] || !isDone(state, a)) continue;
       state.achievements[a.id] = Date.now();
-      const xp = xpReward(a, state);
-      const level = addXP(state, xp);
-      unlocked.push({ achievement: a, level, xp });
+      const level = addXP(state, xpReward(a));
+      unlocked.push({ achievement: a, level, xp: xpReward(a) });
       found = true;
     }
   }

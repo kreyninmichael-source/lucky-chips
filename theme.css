@@ -120,8 +120,10 @@
   --shake-big: 4px;
   --shake-mega: 8px;
   --t-shake-big: 300ms;
-  --t-xp-float: 1.2s; /* "+N XP" and "+N levels" floating from the level ring */
-  --t-almost-pulse: 1.4s; /* the level ring glowing when the next level is close */
+  --t-rank-division: 1.5s; /* division rank up in the top bar */
+  --t-rank-tier: 3.5s; /* new tier, full screen */
+  --t-rank-radiant: 6s; /* Radiant 1, the biggest animation */
+  --t-rank-down: 0.8s; /* derank: the badge shrinks */
 
   /* ---------- Overlays ---------- */
   --dim: rgba(8, 6, 24, 0.5);

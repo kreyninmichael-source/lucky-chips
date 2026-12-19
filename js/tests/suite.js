@@ -14,6 +14,8 @@ import * as Player from '../logic/player.js';
 import * as Account from '../logic/account.js';
 import * as Shop from '../logic/shop.js';
 import * as Missions from '../logic/missions.js';
+import * as Ranks from '../logic/ranks.js';
+import * as Ach from '../logic/achievements.js';
 
 const pct = x => (x * 100).toFixed(2) + '%';
 const yieldNow = () => new Promise(r => setTimeout(r, 0));
@@ -210,6 +212,16 @@ export const TESTS = [
     },
   },
   {
+    group: 'Roulette', name: 'Hedging is no longer a trick: covering both sides earns far less XP than a normal bet of the same size',
+    run: () => {
+      // $400 spread over even/odd/red/black only ever gets its money back (profit 0), so it earns bet XP only.
+      const hedged = Player.xpForRound(400n, 0n);
+      // $400 on red alone: wins half the time (profit $400), loses the rest.
+      const plain = 18 / 37 * Player.xpForRound(400n, 400n) + 19 / 37 * Player.xpForRound(400n, -400n);
+      return { pass: hedged * 3 < plain, detail: `Hedged: ${hedged.toFixed(1)} XP per spin. $400 on red: ${plain.toFixed(1)} XP per spin on average.` };
+    },
+  },
+  {
     group: 'Roulette', name: 'XP counts the money really at risk: $100 on red = $100, $100 on red + $100 on black = about $5',
     run: () => {
       const one = Roulette.riskOf(rouletteBets([['red', 100]]));
@@ -265,15 +277,22 @@ export const TESTS = [
     },
   },
   {
-    group: 'Wallet', name: 'Every $1 bet is 1 XP: win, lose or push',
+    group: 'Wallet', name: 'Getting your bet back (a push) gives no winning XP',
     run: () => {
-      const xps = [[200n, 0n], [200n, 400n], [200n, -200n]].map(([bet, back]) => {
-        const s = newState(1000);
-        s.level = 500; // high level, so this round can't level up
-        Player.placeBet(s, 'slots', bet);
-        return Player.settleRound(s, 'slots', bet, back).xp;
-      });
-      return { pass: xps.every(x => x === 200), detail: `$200 bet: lose ${xps[0]} XP · win ${xps[1]} XP · push ${xps[2]} XP` };
+      const s = newState(1000);
+      Player.placeBet(s, 'roulette', 200n);
+      const r = Player.settleRound(s, 'roulette', 200n, 200n);
+      const betOnly = CONFIG.XP.RATE * CONFIG.XP.BET_SHARE * Player.size(200n);
+      return { pass: Math.abs(r.xp - betOnly) < 1e-9, detail: `XP ${r.xp.toFixed(2)} (bet part only = ${betOnly.toFixed(2)})` };
+    },
+  },
+  {
+    group: 'Wallet', name: 'XP formula: 10% from the bet, 90% from the profit, both log-sized',
+    run: () => {
+      const x = CONFIG.XP;
+      const want = x.RATE * (x.BET_SHARE * Math.log10(101) * x.SIZE_SCALE + x.WIN_SHARE * Math.log10(901) * x.SIZE_SCALE);
+      const got = Player.xpForRound(100n, 900n);
+      return { pass: Math.abs(got - want) < 1e-9, detail: `Bet $100, profit $900: ${got.toFixed(2)} XP` };
     },
   },
   {
@@ -358,69 +377,177 @@ export const TESTS = [
     },
   },
 
+  {
+    group: 'Shop', name: 'A chest every 10 levels',
+    run: () => ({ pass: Shop.chestsForLevels(9, 10) === 1 && Shop.chestsForLevels(10, 19) === 0 && Shop.chestsForLevels(5, 31) === 3, detail: 'Level 9→10: 1 chest · 5→31: 3 chests' }),
+  },
   // ---------------- levels
   {
-    group: 'Levels', name: 'Level 1→2 costs 10 XP and every level costs 5% more than the last',
+    group: 'Levels', name: 'Every level needs more XP than the last, up to level 10,000',
     run: () => {
-      let ok = Math.abs(Player.xpToNext(1) - 10) < 1e-9;
-      for (const l of [1, 2, 10, 99, 500, 5000]) if (Math.abs(Player.xpToNext(l + 1) / Player.xpToNext(l) - 1.05) > 1e-9) ok = false;
-      return { pass: ok && CONFIG.LEVELS.MAX === 1000000000, detail: `Level 1→2: ${Player.xpToNext(1)} XP · 10→11: ${Player.xpToNext(10).toFixed(1)} XP · 100→101: ${Math.round(Player.xpToNext(100)).toLocaleString()} XP` };
+      let ok = true;
+      for (let l = 1; l < CONFIG.LEVELS.MAX; l++) if (Player.xpToNext(l + 1) < Player.xpToNext(l)) ok = false;
+      return { pass: ok, detail: `Level 1→2: ${Player.xpToNext(1)} XP · 100→101: ${Player.xpToNext(100)} XP · 9,999→10,000: ${Player.xpToNext(9999).toLocaleString()} XP` };
     },
   },
   {
-    group: 'Levels', name: 'Total bet needed: about $68 for level 7, $25K for 100, $3.5M for 200, $8T for 500',
+    group: 'Levels', name: 'Time to reach levels 10, 50, 100, 1,000 and 10,000 (regular player estimate)',
     run: () => {
-      const t = l => Player.totalXpTo(l);
-      const near = (x, want) => x > want * 0.9 && x < want * 1.1;
-      const s = newState(1000);
-      Player.addXP(s, Player.xpForRound(10n, -10n));
-      return {
-        pass: near(t(7), 68) && near(t(100), 24840) && near(t(200), 3.5e6) && near(t(500), 7.9e12) && s.level === 2 && Player.levelForXp(t(321)) === 321,
-        detail: `Level 7: ${fmtShort(BigInt(Math.round(t(7))))} · 100: ${fmtShort(BigInt(Math.round(t(100))))} · 200: ${fmtShort(BigInt(Math.round(t(200))))} · 500: ${fmtShort(BigInt(Math.round(t(500))))} · one $10 bet: level ${s.level}`,
-      };
+      // a regular player earns about 3,000 XP an hour at first, a bit more as their bets grow (STEP 12 measures this properly)
+      const rate = h => 3000 * (1 + Math.log10(1 + h / 5));
+      const hoursFor = xp => { let h = 0, t = 0; while (t < xp && h < 1e5) { t += rate(h) * 0.1; h += 0.1; } return h; };
+      const rows = [10, 50, 100, 1000, 10000].map(l => [l, Player.totalXpTo(l), hoursFor(Player.totalXpTo(l))]);
+      const [h10, h50, h100, h1000, h10000] = rows.map(r => r[2]);
+      const ok = h10 <= 0.75 && h50 <= 3 && h100 >= 3 && h100 <= 7 && h1000 >= 40 && h1000 <= 90 && h10000 > 1500;
+      return { pass: ok, detail: rows.map(([l, x, h]) => `L${l.toLocaleString()}: ${x.toLocaleString()} XP ≈ ${h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString()} h`).join(' · ') };
     },
   },
   {
-    group: 'Levels', name: 'Big jumps are instant; max level stops at 1 billion; a bonus every level',
+    group: 'Levels', name: 'Several level ups at once add up into one result; max level stops at 10,000',
     run: () => {
       const s = newState(100000);
       s.recentBets = Array(50).fill(1000n);
-      const r = Player.addXP(s, Player.totalXpTo(50));
+      const r = Player.addXP(s, Player.totalXpTo(6));
       const m = newState(0);
-      m.level = CONFIG.LEVELS.MAX - 5;
-      const t0 = Date.now();
-      Player.addXP(m, 1e300);
-      const fast = Date.now() - t0 < 200;
+      m.level = 9999;
+      const top = Player.addXP(m, 1e12);
       const after = Player.addXP(m, 1e6);
-      return { pass: r.to === 50 && r.bonus > 0n && m.level === CONFIG.LEVELS.MAX && m.xp === 0 && after.levels === 0 && fast, detail: `+49 levels at once: bonus ${fmtFull(r.bonus)} · max level ${m.level.toLocaleString()}` };
+      return { pass: r.levels === 5 && r.to === 6 && r.bonus > 0n && m.level === 10000 && m.xp === 0 && after.levels === 0, detail: `+5 levels at once, bonus ${fmtFull(r.bonus)} · max level ${m.level}` };
     },
   },
   {
-    group: 'Levels', name: 'Rewards feel the same at every level: a hard mission is about 5 levels at level 3 and at level 300',
-    run: () => {
-      const gain = level => {
-        const st = newState(0);
-        st.level = level;
-        const xp = Player.rewardXp(st, CONFIG.MISSION_XP.hard);
-        return Player.addXP(st, xp).levels;
-      };
-      const a = gain(3), b = gain(300);
-      return { pass: a >= 4 && a <= 5 && a === b, detail: `Hard mission at level 3: +${a} levels · at level 300: +${b} levels` };
-    },
-  },
-  {
-    group: 'Levels', name: 'A level badge + a Rare-or-better item every 100 levels; a chest every 25 levels',
+    group: 'Levels', name: 'Every 100 levels: a level badge and a cosmetic item (Rare or better)',
     run: () => {
       const s = newState(0);
-      s.level = 350;
+      s.level = 250;
       const badges = Player.levelBadges(s);
       const rng = createRng(3);
       let allRareUp = true;
       for (let i = 0; i < 10; i++) {
-        const g = Shop.grantLevelReward(newState(0), 'rare', rng);
+        const t = newState(0);
+        const g = Shop.grantLevelReward(t, 'rare', rng);
         if (!g.item || g.item.rarity === 'common') allRareUp = false;
       }
-      return { pass: badges.join() === '100,200,300' && allRareUp && Shop.chestsForLevels(24, 25) === 1 && Shop.chestsForLevels(25, 49) === 0 && Shop.chestsForLevels(1, 100) === 4, detail: `Level 350 badges: ${badges.join(', ')} · levels 1→100: 4 chests` };
+      return { pass: badges.join() === '10,25,50,100,200' && allRareUp, detail: `Level 250 has badges ${badges.join(', ')} (items at 100 and 200)` };
+    },
+  },
+
+  // ---------------- ranks (STEP 6)
+  {
+    group: 'Ranks', name: '60 ranks, Wood 1 to Radiant 10; each needs more chips (about 1.66x) and at least the same level',
+    run: () => {
+      const R = Ranks.RANKS;
+      let ok = R.length === 60 && R[0].name === 'Wood 1' && R[0].chips === 0n && R[0].level === 1 && R[59].name === 'Radiant 10' && R[59].level === CONFIG.LEVELS.MAX;
+      const ratios = [];
+      for (let i = 1; i < R.length; i++) {
+        if (!(R[i].chips > R[i - 1].chips) || R[i].level < R[i - 1].level) ok = false;
+        if (i > 1) ratios.push(Number(R[i].chips) / Number(R[i - 1].chips));
+      }
+      const avg = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+      const quad = R[59].chips >= 10n ** 15n;
+      return { pass: ok && quad && avg > 1.5 && avg < 1.8, detail: `Wood 2: ${fmtFull(R[1].chips)} · Gold 1: ${fmtShort(R[15].chips)} · Radiant 1: ${fmtShort(R[50].chips)} · Radiant 10: ${fmtShort(R[59].chips)} · average step ${avg.toFixed(2)}x` };
+    },
+  },
+  {
+    group: 'Ranks', name: 'A rank needs BOTH the level and the total chips',
+    run: () => {
+      const richLow = Ranks.rankFor(1, 10n ** 18n); // lots of chips, level 1
+      const highPoor = Ranks.rankFor(10000, 500n); // max level, $500
+      const gold1 = Ranks.RANKS.find(r => r.name === 'Gold 1');
+      const both = Ranks.rankFor(gold1.level, gold1.chips);
+      const justShort = Ranks.rankFor(gold1.level, gold1.chips - 1n);
+      return { pass: richLow === 0 && highPoor === 0 && Ranks.rankAt(both).name === 'Gold 1' && Ranks.rankAt(justShort).name === 'Silver 5', detail: `Level 1 with $1 quintillion: ${Ranks.rankAt(richLow).name} · level 10,000 with $500: ${Ranks.rankAt(highPoor).name} · exactly Gold 1: ${Ranks.rankAt(both).name} · $1 short: ${Ranks.rankAt(justShort).name}` };
+    },
+  },
+  {
+    group: 'Ranks', name: 'Losing chips drops the rank (levels stay); bank moves never change it; climbing back counts as a bounce back',
+    run: () => {
+      const s = newState(0);
+      const g1 = Ranks.RANKS.find(r => r.name === 'Gold 1');
+      s.level = g1.level;
+      s.wallet = g1.chips;
+      Ranks.ensureRank(s);
+      const start = s.rank;
+      Player.deposit(s, g1.chips / 2n);
+      const afterBank = Ranks.updateRank(s);
+      s.wallet = 1000n; s.bank = 0n;
+      const down = Ranks.updateRank(s);
+      const levelAfter = s.level;
+      s.wallet = g1.chips;
+      const back = Ranks.updateRank(s);
+      return {
+        pass: Ranks.rankAt(start).name === 'Gold 1' && afterBank === null && down && !down.up && s.stats.deranks === 1 && levelAfter === g1.level && back.up && back.regained && s.stats.rankBacks === 1,
+        detail: `Gold 1 → half to the bank: ${afterBank ? 'changed!' : 'no change'} → down to $1,000: ${Ranks.rankAt(down.to).name} (level still ${levelAfter}) → chips back: ${Ranks.rankAt(back.to).name}, bounce back`,
+      };
+    },
+  },
+  {
+    group: 'Ranks', name: 'Jumping several ranks at once is one rank up; crossing a tier and reaching Radiant are flagged',
+    run: () => {
+      const s = newState(1000);
+      Ranks.ensureRank(s);
+      const plat = Ranks.RANKS.find(r => r.name === 'Platinum 2');
+      s.level = plat.level; s.wallet = plat.chips;
+      const r = Ranks.updateRank(s);
+      const t = newState(0);
+      const im5 = Ranks.RANKS.find(r => r.name === 'Immortal 5');
+      t.level = im5.level; t.wallet = im5.chips;
+      Ranks.ensureRank(t);
+      const rad = Ranks.RANKS.find(r => r.name === 'Radiant 1');
+      t.level = rad.level; t.wallet = rad.chips;
+      const r2 = Ranks.updateRank(t);
+      const div = newState(0);
+      const s2 = Ranks.RANKS.find(r => r.name === 'Silver 2'), s3 = Ranks.RANKS.find(r => r.name === 'Silver 3');
+      div.level = s2.level; div.wallet = s2.chips; Ranks.ensureRank(div);
+      div.level = s3.level; div.wallet = s3.chips;
+      const r3 = Ranks.updateRank(div);
+      return {
+        pass: r.up && r.ranks === plat.index && r.newTier && !r.radiantFirst && r2.radiantFirst && r2.newTier && r3.ranks === 1 && !r3.newTier && s.stats.bestRank === plat.index,
+        detail: `Wood 1 → Platinum 2: +${r.ranks} ranks, new tier · Immortal 5 → Radiant 1: Radiant animation · Silver 2 → Silver 3: division`,
+      };
+    },
+  },
+  {
+    group: 'Ranks', name: 'A new player ranks up quickly: Wood 2 needs level 3 and $1,000 (the starting chips)',
+    run: () => {
+      const s = newState(CONFIG.START_WALLET);
+      Ranks.ensureRank(s);
+      const startRank = s.rank;
+      Player.addXP(s, Player.totalXpTo(3));
+      const r = Ranks.updateRank(s);
+      return { pass: startRank === 0 && r && Ranks.rankAt(r.to).name === 'Wood 2', detail: `Start: ${Ranks.rankAt(startRank).name} → level ${s.level} with ${fmtFull(s.wallet)}: ${r ? Ranks.rankAt(r.to).name : 'no change'}` };
+    },
+  },
+  {
+    group: 'Ranks', name: 'Rank achievements use the best rank ever: dropping a rank never takes one away',
+    run: () => {
+      const s = newState(0);
+      const g = Ranks.RANKS.find(r => r.name === 'Gold 3');
+      s.level = g.level; s.wallet = g.chips;
+      Ranks.ensureRank(s);
+      Ranks.updateRank(s);
+      Ach.checkAll(s);
+      const got = ['rank_first', 'tier_bronze', 'tier_silver', 'tier_gold'].every(id => s.achievements[id]);
+      const notYet = !s.achievements.tier_platinum;
+      s.wallet = 0n;
+      Ranks.updateRank(s);
+      Ach.checkAll(s);
+      return { pass: got && notYet && s.achievements.tier_gold && s.rank === 0, detail: `Reached Gold 3: Moving Up, Bronze, Silver, Gold unlocked · dropped to ${Ranks.rankAt(s.rank).name}: still unlocked · ${Ach.ACHIEVEMENTS.length} achievements in total` };
+    },
+  },
+  {
+    group: 'Ranks', name: 'Old saves get their rank quietly; badges at level 10, 25, 50 and every 100',
+    run: () => {
+      const s = newState(0);
+      const d1 = Ranks.RANKS.find(r => r.name === 'Diamond 1');
+      s.level = 120; s.wallet = d1.chips;
+      delete s.rank; delete s.stats.bestRank;
+      Ranks.ensureRank(s);
+      const quiet = Ranks.updateRank(s) === null;
+      const b = newState(0);
+      b.level = 260;
+      const badges = Player.levelBadges(b);
+      return { pass: s.rank === d1.index && s.stats.bestRank === d1.index && quiet && badges.join() === '10,25,50,100,200', detail: `Old save at level 120 with ${fmtShort(s.wallet)}: ${Ranks.rankAt(s.rank).name}, no animation · level 260 badges: ${badges.join(', ')}` };
     },
   },
 

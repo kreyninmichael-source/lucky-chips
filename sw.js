@@ -1,7 +1,7 @@
 /* Lucky Chips service worker: lets the game be installed and played offline.
    Network first: when online you always get the newest files (and they are saved for later).
    When offline, the saved copies are used. Change VERSION to make every phone download a fresh copy. */
-const VERSION = 'v2-step4';
+const VERSION = 'v2-step6';
 const CACHE = `lucky-chips-${VERSION}`;
 
 // The files the game needs to start offline. (Paths are relative so it works in a GitHub Pages subfolder.)
@@ -27,6 +27,8 @@ const PRECACHE = [
   "js/main.js",
   "js/mines.js",
   "js/pages.js",
+  "js/rankart.js",
+  "js/ranksui.js",
   "js/plinko.js",
   "js/roulette.js",
   "js/settings.js",
@@ -43,6 +45,7 @@ const PRECACHE = [
   "js/logic/missions.js",
   "js/logic/player.js",
   "js/logic/plinko.js",
+  "js/logic/ranks.js",
   "js/logic/rng.js",
   "js/logic/roulette.js",
   "js/logic/shop.js",

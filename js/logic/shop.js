@@ -1,6 +1,5 @@
 /* Lucky Chips: shop and mystery chest logic (cosmetics only). No screen code.
    Items are bought with wallet chips. Prices come from CONFIG.SHOP_PRICES by rarity. */
-import { rewardXp } from './player.js';
 import { CONFIG } from '../../config.js';
 import { big } from './chips.js';
 import { rng as sharedRng } from './rng.js';
@@ -87,7 +86,7 @@ export function equip(state, id) {
   return null;
 }
 
-// Chests earned going from level `from` to level `to`: one every CHEST_EVERY_LEVELS levels.
+// Chests earned when reaching a level: one every CHEST_EVERY_LEVELS levels.
 export function chestsForLevels(from, to) {
   const n = CONFIG.CHEST_EVERY_LEVELS;
   return Math.floor(to / n) - Math.floor(from / n);
@@ -107,7 +106,7 @@ export function grantLevelReward(state, minRarity = 'rare', rng = sharedRng) {
       return { item: it, xp: 0 };
     }
   }
-  return { item: null, xp: rewardXp(state, CONFIG.CHEST_DUPLICATE_XP) };
+  return { item: null, xp: CONFIG.CHEST_DUPLICATE_XP };
 }
 
 // Open a chest: pick a rarity by the odds, then an item of that rarity the player doesn't own.
@@ -127,5 +126,5 @@ export function openChest(state, rng = sharedRng) {
       return { item: it, rarity: it.rarity, xp: 0 };
     }
   }
-  return { item: null, rarity, xp: rewardXp(state, CONFIG.CHEST_DUPLICATE_XP) };
+  return { item: null, rarity, xp: CONFIG.CHEST_DUPLICATE_XP };
 }

@@ -69,14 +69,19 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Every 100 levels: a level badge (shown on the Me tab) and a cosmetic item, Rare or better (notice + it's in your Shop). Tap the level circle to see your XP.
   - Tests: level curve always rising, milestone times, several levels at once, max level, the every-100 reward.
 
-- **Leveling (your requests after STEP 5, latest version):**
-  - **Every $1 bet = 1 XP**, win or lose. Roulette counts only the money really at risk (so red + black can't farm XP).
-  - **Each level costs 5% more than the last.** Level 1→2 = 10 XP. Total bet to reach level 7 ≈ $68, 100 ≈ $25K, 200 ≈ $3.2M, 300 ≈ $430M, 500 ≈ $7.4T, 700 ≈ $130 quadrillion. Max level 1 billion.
-  - Level-up bonus chips every level (1% of total, capped at 20x the average bet). A mystery chest every 25 levels (a short note + a dot on the Me tab, opened in the Shop). A badge + free Rare-or-better item every 100 levels.
-  - **Feel-good feedback ("make it dopamine inducing but slightly hard"):** achievement, mission and chest rewards are now a % of a level at your current level (a hard mission is always about 4–5 levels), so they never stop feeling big. "+N XP" pops from the level ring after every round, with "3 in a row" and a flame on win streaks. The ring glows when you're 85% of the way to the next level. The big LEVEL UP animation plays at most every 20 seconds; in between, the ring bursts with a chime and "+N levels · +$bonus" floats up. All of these numbers are in config.js.
-  - Fewer, shorter notifications: notes last ~2 seconds, several achievements at once show as one note, chests don't pop up.
-  - Odds stay fair: no fake near-misses or other tricks.
-- **Ranks (for STEP 6, your request):** make ranks much harder, with the top ranks in the **quadrillions** of chips (instead of the prompt's $10 trillion for Radiant 10), with rank level requirements that fit the 5%-per-level curve.
+- **Leveling after STEP 5:** you tried much faster leveling ($1 = 1 XP, level 1 billion and so on), then asked to undo all of it and keep levels "fair and normal". **Levels are back to the STEP 5 design above** (much harder than the fast versions). Kept from that time because they aren't about level speed: Roulette XP counts only the money really at risk (red + black can't farm XP), the level-up animation never blocks taps, short notes (~2 s), several achievements at once show as one note, and mystery chests show a short note + a dot on the Me tab instead of a pop-up.
+
+- **STEP 6: Ranks**
+  - 60 ranks (Wood 1–5 up to Radiant 1–10) in config.js RANKS, each with a level AND a total chips requirement (wallet + bank). Level requirements are the prompt's. **Chips (your request): about 1.66x per rank, so the top ranks need quadrillions:** Wood 2 $1,000 · Bronze 1 $7,500 · Silver 1 $93K · Gold 1 $1.2M · Platinum 1 $14M · Diamond 1 $180M · Onyx 1 $2.2B · Emerald 1 $28B · Ascendant 1 $350B · Immortal 1 $4.3T · Radiant 1 $54T · Radiant 10 $5 quadrillion (level 10,000). STEP 12 may tune them.
+  - Rank logic in js/logic/ranks.js (no screen code). Ranks update live after every change; dropping below the chips requirement deranks; moving chips between the wallet and the bank never changes the rank.
+  - Badges (js/rankart.js): SVG shields that get fancier each tier (rim, wings, bigger wings, gem, diamond, spikes, glow, halo, flames, Radiant star shield with rotating rays). Stars show the division; Radiant shows its number.
+  - The badge is next to your name everywhere: top bar (on phones it sits on the avatar), Me tab, leaderboard rows, stats.
+  - Ranks tab: your rank big at the top, two progress bars for the next rank (level and total chips), how much you must keep to stay, then every rank with its badge and requirements (yours highlighted, a check on passed ranks, "dropped" on ones you lost).
+  - Animations: division up = the top bar badge pops, a star flies onto it, a tier-color ring bursts, "+1 RANK" floats up (1.5 s, doesn't stop the game). New tier = full screen: the old badge cracks and shatters, the new one rises with light rays, the tier name slams in, tier-color confetti and that tier's sound (3.5 s). Radiant 1 = white flash, star shield with gold rays, gold particles and coins, "RADIANT" letter by letter (6 s). Radiant 2–10 use the tier animation in gold. Several ranks at once = one animation with "+N RANKS". Derank = the badge shrinks, a gray note for 3 s and the derank sound.
+  - **More badges and achievements (your request):** rank badges for each tier reached (11, kept even if you drop), and extra level badges at 10, 25 and 50 (the every-100 badges and items stay). 61 achievements now (was 35): Moving Up, one per tier from Bronze to Radiant (they show the tier badge), Bounce Back (secret), levels 100/500/1,000/5,000/10,000, Billionaire, Trillionaire, Quadrillionaire, Tycoon, Marathon, Mega Machine, Unstoppable (secret), Dedicated, Treasure Hunter. Rank achievements use your best rank ever.
+  - Stats page: rank now, best rank, rank ups, rank drops.
+  - Testing helper (localhost only): `LC.debug.rank('Gold 1')` jumps to a rank.
+  - Tests: 60 ranks rising, both requirements needed, derank / bank moves / bounce back, multi-rank jumps and tier flags, first rank up for new players, rank achievements kept after a drop, old saves get their rank quietly, the new level badges.
 
 ## Decisions
 - Steps run in this order: 1, 2, 0, 3, 4 … 12, Finish (accounts come after the bug fixes so they save the final BigInt format).
@@ -104,10 +109,10 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - Minimum bet is $1 in every game.
 
 ## Open questions for you
-- **Economy (STEP 12):** with the new curve, levels come every ~15–30 rounds, and each can pay up to 20x the average bet (1% of total chips). Together with the 102% odds, chips grow fast: the WARN test shows +$4.9M after 10,000 spins of $400 from $1M. STEP 12's simulator will measure this for real players and tune only config numbers (rank chip goals, the XP curve, XP_RATE and the 20x cap).
+- **Economy (STEP 12):** each level up can pay up to 20x the average bet (1% of total chips). Together with the 102% odds, chips grow fast: the WARN test shows +$4.9M after 10,000 spins of $400 from $1M. STEP 12's simulator will measure this for real players and tune only config numbers (rank chip goals, the XP curve, XP_RATE and the 20x cap).
 
 ## Next
-- **STEP 6: Ranks** (60 ranks from Wood to Radiant, top ranks in the quadrillions, badges, the Ranks tab, rank up and derank animations, rank-tier achievements).
+- **STEP 7: 3D game animations** (you asked me to keep going through the next steps while you're away).
 
 ## Things to know
 - Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.

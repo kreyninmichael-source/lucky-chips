@@ -8,39 +8,61 @@ export const CONFIG = {
   MIN_BET: 1, // smallest bet allowed in any game
 
   // ------------------------------------------------------------ XP
-  // Every $1 bet is 1 XP, win or lose (your rule). Roulette counts only the money really at risk,
-  // so covering both red and black can't farm XP.
+  // Round XP = RATE x (BET_SHARE x size(amount bet) + WIN_SHARE x size(profit))
+  // size(x) = log10(x + 1) x SIZE_SCALE. Roulette counts only the money really at risk.
   XP: {
-    PER_DOLLAR: 1,
+    RATE: 1,
+    BET_SHARE: 0.1,
+    WIN_SHARE: 0.9,
+    SIZE_SCALE: 10,
   },
 
   // ------------------------------------------------------------ levels
-  // XP for the next level = BASE x GROWTH^(level - 1): level 1 -> 2 costs 10 XP ($10 bet),
-  // and every level costs 5% more than the one before (your rule).
-  // Total bet to reach: level 7 ~$68, 100 ~$25K, 200 ~$3.2M, 300 ~$430M, 500 ~$7.4T, 700 ~$130 quadrillion.
+  // XP needed to go from level L to L+1 = BASE + LINEAR x L + SQUARE x L x L (rounded).
+  // Tuned for a regular player (about 1 hour a day): level 10 in ~30 minutes, level 50 on day one,
+  // level 100 in ~5 days, level 1,000 in ~2 months, level 10,000 takes years.
   LEVELS: {
-    MAX: 1000000000,
-    BASE: 10,
-    GROWTH: 1.05,
+    MAX: 10000,
+    BASE: 137,
+    LINEAR: 0.245,
+    SQUARE: 0.00009,
   },
 
-  // Every LEVEL_REWARD_EVERY levels: a level badge and a free cosmetic item (at least this rarity).
+  // Every LEVEL_REWARD_EVERY levels: a cosmetic item (at least this rarity) and a level badge.
   LEVEL_REWARD_EVERY: 100,
+  // Extra level badges (badge only, no item) on the way to level 100.
+  LEVEL_BADGES_EARLY: [10, 25, 50],
   LEVEL_REWARD_MIN_RARITY: 'rare',
 
-  // Every EVERY levels, a level-up bonus pays PERCENT_OF_TOTAL % of (wallet + bank), at least MIN,
+  // Each level up pays PERCENT_OF_TOTAL % of (wallet + bank), at least MIN,
   // but never more than AVG_BET_CAP x the average bet of the last AVG_BET_ROUNDS rounds.
   LEVEL_BONUS: {
-    EVERY: 1,
     PERCENT_OF_TOTAL: 1,
     MIN: 1,
     AVG_BET_CAP: 20,
     AVG_BET_ROUNDS: 50,
   },
 
+  // ------------------------------------------------------------ ranks (STEP 6)
+  // 60 ranks. A rank needs BOTH the level AND total chips (wallet + bank, right now).
+  // Lose chips below the requirement and you drop a rank (levels never go down).
+  // Each rank needs about 1.66x the chips of the one before (your choice: the top ranks need quadrillions).
+  // Chips are written with _ between groups of 3 digits so they are easy to read: '1_000_000' = $1,000,000.
+  RANKS: [
+    { tier: 'Wood', levels: [1, 3, 3, 4, 5], chips: ['0', '1_000', '1_700', '2_700', '4_500'] },
+    { tier: 'Bronze', levels: [5, 6, 7, 8, 9], chips: ['7_500', '12_000', '21_000', '34_000', '56_000'] },
+    { tier: 'Silver', levels: [11, 12, 14, 16, 18], chips: ['93_000', '150_000', '260_000', '420_000', '700_000'] },
+    { tier: 'Gold', levels: [21, 24, 28, 32, 37], chips: ['1_200_000', '1_900_000', '3_200_000', '5_300_000', '8_700_000'] },
+    { tier: 'Platinum', levels: [43, 49, 57, 65, 75], chips: ['14_000_000', '24_000_000', '40_000_000', '66_000_000', '110_000_000'] },
+    { tier: 'Diamond', levels: [86, 99, 110, 130, 150], chips: ['180_000_000', '300_000_000', '490_000_000', '820_000_000', '1_400_000_000'] },
+    { tier: 'Onyx', levels: [170, 200, 230, 260, 300], chips: ['2_200_000_000', '3_700_000_000', '6_100_000_000', '10_000_000_000', '17_000_000_000'] },
+    { tier: 'Emerald', levels: [350, 400, 460, 530, 610], chips: ['28_000_000_000', '46_000_000_000', '76_000_000_000', '130_000_000_000', '210_000_000_000'] },
+    { tier: 'Ascendant', levels: [700, 810, 930, 1100, 1200], chips: ['350_000_000_000', '570_000_000_000', '950_000_000_000', '1_600_000_000_000', '2_600_000_000_000'] },
+    { tier: 'Immortal', levels: [1400, 1600, 1900, 2100, 2500], chips: ['4_300_000_000_000', '7_100_000_000_000', '12_000_000_000_000', '20_000_000_000_000', '32_000_000_000_000'] },
+    { tier: 'Radiant', levels: [2800, 3300, 3800, 4300, 5000, 5700, 6600, 7600, 8700, 10000], chips: ['54_000_000_000_000', '89_000_000_000_000', '150_000_000_000_000', '240_000_000_000_000', '400_000_000_000_000', '670_000_000_000_000', '1_100_000_000_000_000', '1_800_000_000_000_000', '3_000_000_000_000_000', '5_000_000_000_000_000'] },
+  ],
+
   // XP each achievement gives (achievements never give chips).
-  // Achievement, mission and chest rewards are in PERCENT OF A LEVEL at the player's current level:
-  // 100 = enough XP for one whole level, 500 = about 5 levels. So rewards feel just as big at level 300 as at level 3.
   ACHIEVEMENT_XP: {
     first_win: 25, streak_5: 100, streak_10: 300, explorer: 60, big_winner: 60, mega_winner: 200,
     first_allin_win: 150, fearless: 400, heartbreak: 30, first_jackpot: 250, spin_doctor: 80,
@@ -48,6 +70,13 @@ export const CONFIG = {
     pachinko_pro: 80, edge_lord: 500, gem_hunter: 120, minesweeper: 400, to_the_moon: 250, paper_hands: 30,
     high_roller: 100, whale: 300, ten_grand: 100, millionaire: 400, safe_keeper: 40, fashionista: 60,
     collector: 300, busy_day: 150, treasure: 80, rising_star: 100, regular: 200, veteran: 500, comeback: 20,
+    // STEP 6: ranks
+    rank_first: 50, bounce_back: 100, tier_bronze: 150, tier_silver: 250, tier_gold: 400, tier_platinum: 600,
+    tier_diamond: 900, tier_onyx: 1300, tier_emerald: 1800, tier_ascendant: 2500, tier_immortal: 3500, tier_radiant: 5000,
+    // STEP 6: more levels, chips and play
+    level_100: 800, level_500: 2000, level_1000: 3500, level_5000: 8000, level_max: 15000,
+    marathon: 300, tycoon: 800, billionaire: 800, trillionaire: 1500, quadrillionaire: 3000,
+    unstoppable: 600, dedicated: 500, treasure_hunter: 300, mega_machine: 400,
   },
 
   // ALL IN: XP for a winning ALL IN round is multiplied by this.
@@ -66,20 +95,15 @@ export const CONFIG = {
   },
 
   // ------------------------------------------------------------ mystery chests
-  CHEST_EVERY_LEVELS: 25, // a mystery chest every 25 levels
+  CHEST_EVERY_LEVELS: 10, // a mystery chest every 10 levels
   // Chance (percent) of each rarity when a chest opens.
   CHEST_ODDS: { common: 60, rare: 28, epic: 10, legendary: 2 },
-  // If every item is already owned, a chest gives XP instead (percent of a level, see ACHIEVEMENT_XP).
+  // If every item is already owned, a chest gives this much XP instead.
   CHEST_DUPLICATE_XP: 300,
 
   // ------------------------------------------------------------ daily missions (XP only)
   MISSIONS_PER_DAY: 3,
-  MISSION_XP: { easy: 120, medium: 250, hard: 500 }, // percent of a level, see ACHIEVEMENT_XP
-
-  // ------------------------------------------------------------ feel-good feedback
-  BIG_LEVEL_UP_GAP_SECONDS: 20, // the big LEVEL UP animation plays at most this often; small bursts in between
-  ALMOST_LEVEL_AT: 0.85, // the level ring glows when the next level is this close (85% of the way)
-  SHOW_STREAK_FROM: 3, // "3 in a row" shows from this many wins in a row
+  MISSION_XP: { easy: 120, medium: 250, hard: 500 },
 
   // Win celebration sizes, by how many times the bet came back.
   BIG_WIN_AT: 5, // 5x to 24x = Big win

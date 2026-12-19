@@ -295,6 +295,8 @@
     });
   }
   const skipActive = () => { if (active) active.finish(); };
+  // Other screen modules (rank-up animations) register their overlay here so it can be skipped too.
+  const setActive = obj => { active = obj; };
 
   // Pick the celebration for a round. ratio = returned / bet. Returns a promise for the queue.
   function celebrate({ net, ratio, stage, jackpot = false, allIn = false }) {
@@ -365,42 +367,6 @@
       setTimeout(finish, note ? 2300 : 1500);
     });
   }
-  // A small level up (between the big ones): the level circle bursts and "+N levels" floats up from it.
-  function levelTick({ levels = 1, bonus = 0n }) {
-    const ring = document.getElementById('tbLevel');
-    if (ring) {
-      ring.classList.remove('burst');
-      void ring.offsetWidth;
-      ring.classList.add('burst');
-      const r = ring.getBoundingClientRect();
-      sparkleBurst(r.left + r.width / 2, r.top + r.height / 2);
-      const t = document.createElement('div');
-      t.className = 'float-level';
-      t.textContent = `+${Number(levels).toLocaleString('en-US')} level${levels === 1 ? '' : 's'}${bonus > 0n ? ` · +${LC.money(bonus)}` : ''}`;
-      t.style.left = r.left + r.width / 2 + 'px';
-      t.style.top = r.bottom + 4 + 'px';
-      document.body.appendChild(t);
-      setTimeout(() => t.remove(), 1300);
-      setTimeout(() => ring.classList.remove('burst'), 900);
-    }
-    LC.sound.play('rankup_division');
-    return Promise.resolve();
-  }
-
-  // After every round: "+N XP" floats down from the level ring; on a win streak, "3 in a row" with a flame.
-  function xpGain({ text, streak = 0 }) {
-    const ring = document.getElementById('tbLevel');
-    if (!ring || document.hidden) return;
-    const r = ring.getBoundingClientRect();
-    const t = document.createElement('div');
-    t.className = 'float-level float-xp';
-    t.innerHTML = `${text}${streak ? ` <span class="streak">${LC.icon('flame', { size: 14 })}${streak} in a row</span>` : ''}`;
-    t.style.left = r.left + r.width / 2 + 'px';
-    t.style.top = r.bottom + 4 + 'px';
-    document.body.appendChild(t);
-    setTimeout(() => t.remove(), 1300);
-  }
-
   // Gold and white sparkles bursting out from a point.
   function sparkleBurst(x, y) {
     if (!ctx) return;
@@ -435,6 +401,6 @@
       window.addEventListener('resize', resize);
       void css;
     },
-    confetti, coins, flyCoins, shake, flashRed, floatWin, glow, celebrate, push, levelUp, levelTick, xpGain, lossFade, skipActive,
+    confetti, coins, flyCoins, shake, flashRed, floatWin, glow, celebrate, push, levelUp, lossFade, skipActive, setActive, sparkleBurst,
   };
 }

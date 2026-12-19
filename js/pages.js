@@ -67,6 +67,14 @@
         ${card('ALL IN losses', num(st.allInLosses || 0))}
         ${card('Biggest ALL IN win', m(st.biggestAllInWin || 0n), 'gold')}
         ${card('Best win streak', num(st.bestWinStreak || 0))}
+      </div>
+
+      <h3 class="section-h">Ranks</h3>
+      <div class="stat-grid small">
+        ${card('Rank now', `<span class="stat-rank">${LC.rankBadge(s.rank, { size: 26 })}${LC.Ranks.rankAt(s.rank).name}</span>`)}
+        ${card('Best rank', `<span class="stat-rank">${LC.rankBadge(st.bestRank || 0, { size: 26 })}${LC.Ranks.rankAt(st.bestRank || 0).name}</span>`, 'gold')}
+        ${card('Rank ups', num(st.rankUps || 0), st.rankUps ? 'pos' : '')}
+        ${card('Rank drops', num(st.deranks || 0))}
       </div>`;
   }
 
@@ -92,7 +100,7 @@
       </div>`;
       }
       return `<div class="ach${when ? ' got' : ''}">
-        <div class="ach-icon">${LC.icon(a.icon)}</div>
+        <div class="ach-icon${a.rankTier ? ' rank' : ''}">${a.rankTier ? LC.tierBadge(a.rankTier, { size: 34 }) : LC.icon(a.icon)}</div>
         <div class="ach-text"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span>${extra}</div>
         ${when ? '' : `<div class="ach-reward">+${LC.xpNum(LC.achievementXp(a))} XP</div>`}
       </div>`;
@@ -119,7 +127,7 @@
       }
       body.push(`<tr class="${r.current ? 'current' : ''}">
         <td>${medals[i] || i + 1}</td>
-        <td>${esc(r.name)}${r.current ? '<span class="tag">current run</span>' : ''}</td>
+        <td><span class="lb-name">${typeof r.rank === 'number' ? LC.rankBadge(r.rank, { size: 22 }) : ''}${esc(r.name)}</span>${r.current ? '<span class="tag">current run</span>' : ''}</td>
         <td class="peak">${money(r.peak)}</td>
         <td>${r.current ? 'In progress' : new Date(r.date).toLocaleDateString()}</td>
       </tr>`);
@@ -128,7 +136,7 @@
       <p class="panel soon-note">Your best runs on this device. The shared leaderboard with your friends arrives in STEP 9.</p>
       <div class="panel table-wrap">
         <table class="lb-table">
-          <thead><tr><th>Rank</th><th>Player</th><th>Highest chips</th><th>Date</th></tr></thead>
+          <thead><tr><th>#</th><th>Player</th><th>Highest chips</th><th>Date</th></tr></thead>
           <tbody>${body.join('')}</tbody>
         </table>
       </div>`;

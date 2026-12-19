@@ -13,6 +13,7 @@ import './settings.js';
 import './lobby.js';
 import './bank.js';
 import './shop.js';
+import './ranksui.js';
 import { start as startAccounts } from './account-ui.js';
 import * as Cloud from './cloud.js';
 
@@ -55,6 +56,7 @@ import * as Cloud from './cloud.js';
     LC.settings.init();
     LC.bankUI.init();
     LC.shopUI.init();
+    LC.ranksUI.init();
     LC.start();
     const lk = document.getElementById('lkSettings');
     if (lk) lk.textContent = user.displayName;
