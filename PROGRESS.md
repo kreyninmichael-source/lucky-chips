@@ -139,7 +139,8 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Tests: logic tests pass; all six games in 3D (normal + cinematic) with no console errors and 60 fps on a laptop; the ball lands in the right pocket; the 24-step check passes on Low.
 
 ## Next
-- **STEP 7: 3D game animations. Split (your decision):** Claude Code builds the skeleton (3D engine, cinematic rounds, graphics settings, and the calls from each game); another AI (ChatGPT) writes the rendering (what each 3D scene looks like). `HANDOFF-3D.md` is the guide for the other AI, including the exact functions each scene file must have. The package to upload: `~/Desktop/lucky-chips-for-chatgpt.zip`. Started: `CINEMATIC` numbers in config.js, a separate yes/no roll in rng.js (`chance`), 3D timings in theme.css.
+- **STEP 9: Shared leaderboard.** Then STEP 10 (themes), STEP 11 (tutorial), STEP 12 (balance check, needs your OK), FINISH.
+- 3D tip: Settings → Graphics. Auto picks Medium on phones and High on laptops; Low is the 2D version. On localhost, `LC.debug.cinematic()` makes the next round cinematic.
 
 ## Things to know
 - Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.
