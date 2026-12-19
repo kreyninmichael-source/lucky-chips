@@ -18,6 +18,7 @@ import './bank.js';
 import './shop.js';
 import './ranksui.js';
 import './leaderboard.js';
+import './themes.js';
 import { start as startAccounts } from './account-ui.js';
 import * as Cloud from './cloud.js';
 
@@ -63,6 +64,7 @@ import * as Cloud from './cloud.js';
     LC.shopUI.init();
     LC.ranksUI.init();
     LC.leaderboardUI.init();
+    LC.themes.init();
     LC.start();
     const lk = document.getElementById('lkSettings');
     if (lk) lk.textContent = user.displayName;

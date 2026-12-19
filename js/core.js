@@ -71,7 +71,7 @@ function defaults() {
     xp: 0,
     level: 1,
     recentBets: [],
-    settings: { music: 0.4, sfx: 0.7, muted: false, graphics: 'auto', cinematic: true },
+    settings: { music: 0.4, sfx: 0.7, muted: false, graphics: 'auto', cinematic: true, theme: 'auto', effects: true },
     lastGame: null,
     cosmetics: Shop.defaultCosmetics(),
     missions: null,
@@ -776,7 +776,7 @@ function show(name) {
     save();
   }
   if (prev) Sound.play('screen_swoosh');
-  Sound.music(isGame(name) ? 'game' : 'lobby', 'classic');
+  Sound.music(isGame(name) ? 'game' : 'lobby', LC.themes ? LC.themes.current() : 'classic');
   if (prev && screens[prev] && screens[prev].onHide) screens[prev].onHide();
   if (name === 'play') renderPlay();
   // Opening a game with an empty wallet: offer a withdrawal (or the $100 gift).

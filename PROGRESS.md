@@ -154,8 +154,20 @@ Work happens on the `big_update` git branch. At the start of every session, read
     7. Nobody can delete or change anyone else's entry. Your entry is removed only when you delete your own account.
   - Tests: all four boards, your place, the stats card, the 30-second update arriving online with every field, phone and laptop, no console errors; logic tests and the 24-step check pass.
 
+- **STEP 10: Themes**
+  - Settings → Theme: Auto, Classic, Winter, Spring, Summer, Fall, Brandon (with color swatches). Auto follows the real season (Winter Dec–Feb, Spring Mar–May, Summer Jun–Aug, Fall Sep–Nov) and shows which one it picked. Changes happen instantly and are saved with your account.
+  - Colors for each theme are in theme.css (background, panels, primary buttons, accent, background glows). Chip, rank and rarity colors, win green, loss red and bank blue never change.
+  - Winter: 60 snowflakes drifting down, frost in panel corners, icicles under the top bar, cool blue 3D lighting.
+  - Spring: 25 pink petals floating and spinning, small flowers on lobby tile corners, soft pink 3D lighting.
+  - Summer: a big soft sun glow low on the screen, 30 twinkling gold sparkles, palm silhouettes in the lobby, warm orange 3D lighting.
+  - Fall: 20 leaves in four colors falling and turning, pumpkins in the lobby corners, light fog at the bottom, amber 3D lighting.
+  - Brandon: the background cycles through the rainbow every 6 s, rainbow panel borders, a BRANDON sign on the Play tab (each letter shifting color, a border of blinking bulbs), rainbow trails on flying chips, a rainbow sparkle trail behind the mouse on laptops, rainbow confetti on every win, 3D lights cycling through the rainbow. Text stays on dark panels so it's readable.
+  - Settings → Effects On/Off: Off turns off the falling particles and the trails for slower phones. They also stay off when the device asks for reduced motion.
+  - Lobby music changes with the theme when you add a file such as assets/music/lobby_winter.mp3 (until then Classic music plays, or none).
+  - Tests: every theme on phone and laptop, Effects Off, Winter lighting in 3D, no console errors; logic tests and the 24-step check pass.
+
 ## Next
-- **STEP 10: Themes.** Then STEP 11 (tutorial), STEP 12 (balance check, needs your OK), FINISH.
+- **STEP 11: Tutorial.** Then STEP 12 (balance check, needs your OK), FINISH.
 - 3D tip: Settings → Graphics. Auto picks Medium on phones and High on laptops; Low is the 2D version. On localhost, `LC.debug.cinematic()` makes the next round cinematic.
 
 ## Things to know

@@ -248,6 +248,31 @@ function fallBack() {
   LC.emit && LC.emit('graphics');
 }
 
+// ------------------------------------------------------------ theme lighting (STEP 10)
+// Every scene's lights are tinted by the theme (--scene-tint); Brandon cycles them through the rainbow.
+let tint = null;
+let rainbowLights = false;
+function readTint() {
+  if (!THREE) return;
+  tint = new THREE.Color(color('--scene-tint'));
+  rainbowLights = document.documentElement.dataset.theme === 'brandon';
+}
+const hsl = { h: 0, s: 1, l: 0.5 };
+function tintLights(scene, now) {
+  if (!tint) readTint();
+  if (!scene.userData.lights) {
+    scene.userData.lights = [];
+    scene.traverse(o => { if (o.isLight && o.color) scene.userData.lights.push({ light: o, base: o.color.clone(), ground: o.groundColor ? o.groundColor.clone() : null }); });
+  }
+  let t = tint;
+  if (rainbowLights) {
+    t = new THREE.Color().setHSL((now / 6000) % 1, 0.9, 0.6).lerp(new THREE.Color(0xffffff), 0.35); // one trip every 6 s
+  }
+  for (const L of scene.userData.lights) L.light.color.copy(L.base).multiply(t);
+  void hsl;
+}
+LC.on && LC.on('theme', () => readTint());
+
 // ------------------------------------------------------------ frame loop
 function ensureLoop() {
   if (rafId) return;
@@ -264,6 +289,7 @@ function frame(now) {
   if (e && !document.hidden) {
     try {
       if (e.s.update) e.s.update(dt, realDt);
+      tintLights(e.s.scene, now);
       renderer.render(e.s.scene, e.s.camera);
     } catch (err) {
       console.warn('Lucky Chips: a 3D frame failed.', err);

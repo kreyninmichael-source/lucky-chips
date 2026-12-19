@@ -175,3 +175,55 @@
     --chip-size: 58px;
   }
 }
+
+/* =================================================================== STEP 10: themes
+   Each theme only overrides what it changes. Chip, rank and rarity colors, win green, loss red and
+   bank blue never change. --scene-tint colors the lights of the 3D game scenes. */
+:root { --scene-tint: #ffffff; --theme-deco: none; }
+
+:root[data-theme="winter"] {
+  --bg-top: #0B1E3A; --bg-bottom: #133A66;
+  --panel: #16335C; --panel-border: #2A5288;
+  --primary: #4FC3F7; --accent: #E3F6FF; --text-2: #B9D6F2;
+  --aurora-1: rgba(79, 195, 247, 0.28); --aurora-2: rgba(227, 246, 255, 0.12); --aurora-3: rgba(120, 160, 255, 0.10);
+  --tab-pill: rgba(227, 246, 255, 0.16);
+  --scene-tint: #bfe0ff;
+  --particle-1: #ffffff;
+}
+:root[data-theme="spring"] {
+  --bg-top: #2A1A3D; --bg-bottom: #3D2A55;
+  --panel: #3A2850; --panel-border: #5A4378;
+  --primary: #FF8FC7; --accent: #8FF0C8; --lavender: #C9A7FF; --text-2: #D6C6EE;
+  --aurora-1: rgba(255, 143, 199, 0.24); --aurora-2: rgba(143, 240, 200, 0.12); --aurora-3: rgba(201, 167, 255, 0.16);
+  --tab-pill: rgba(143, 240, 200, 0.16);
+  --scene-tint: #ffd6ea;
+  --particle-1: #FFC1DD;
+}
+:root[data-theme="summer"] {
+  --bg-top: #2B0F2E; --bg-bottom: #5C1F3A;
+  --panel: #3A1838; --panel-border: #5E2A55;
+  --primary: #FF8A3D; --accent: #2EE6D6; --summer-gold: #FFD23F; --text-2: #EBC3D2;
+  --aurora-1: rgba(255, 138, 61, 0.22); --aurora-2: rgba(46, 230, 214, 0.10); --aurora-3: rgba(255, 210, 63, 0.10);
+  --tab-pill: rgba(46, 230, 214, 0.16);
+  --scene-tint: #ffd0a0;
+  --particle-1: #FFD23F;
+}
+:root[data-theme="fall"] {
+  --bg-top: #24120A; --bg-bottom: #4A2412;
+  --panel: #3A1E10; --panel-border: #5E3418;
+  --primary: #FF7A1A; --accent: #FFB347; --text-2: #E3C3A8;
+  --aurora-1: rgba(255, 122, 26, 0.20); --aurora-2: rgba(215, 38, 61, 0.10); --aurora-3: rgba(255, 179, 71, 0.10);
+  --tab-pill: rgba(255, 179, 71, 0.16);
+  --scene-tint: #ffcf8f;
+  --particle-1: #FF7A1A;
+}
+:root[data-theme="brandon"] {
+  --bg-top: #1a0b2e; --bg-bottom: #2e0b3a;
+  --panel: #241a48; --panel-border: #FF4FD8;
+  --primary: #7B4DFF; --accent: #FFE31A;
+  --rb-1: #FF3B3B; --rb-2: #FF9F1C; --rb-3: #FFE31A; --rb-4: #3DDC4A; --rb-5: #1E9BFF; --rb-6: #7B4DFF; --rb-7: #FF4FD8;
+  --t-rainbow: 6s; /* one full trip around the rainbow */
+  --aurora-1: rgba(255, 79, 216, 0.30); --aurora-2: rgba(30, 155, 255, 0.22); --aurora-3: rgba(61, 220, 74, 0.16);
+  --tab-pill: rgba(255, 227, 26, 0.18);
+  --scene-tint: #ffffff;
+}

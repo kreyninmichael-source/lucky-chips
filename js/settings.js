@@ -26,6 +26,18 @@ import { SOUND_LIST, FILE_ONLY } from './sounds.js';
     saveTimer = setTimeout(() => LC.save(), 400);
   }
 
+  // ------------------------------------------------------------ themes (STEP 10)
+  function renderThemes() {
+    const chosen = LC.themes.chosen();
+    const season = LC.themes.seasonNow();
+    LC.$('#themeGrid').innerHTML = LC.themes.list.map(t => `
+      <button class="theme-opt${t.id === chosen ? ' on' : ''}" role="radio" aria-checked="${t.id === chosen}" data-theme-id="${t.id}">
+        <span class="to-swatch" data-swatch="${t.id === 'auto' ? season : t.id}"></span>
+        <b>${t.label}</b><small>${t.id === 'auto' ? `Now: ${season[0].toUpperCase() + season.slice(1)}` : t.note}</small>
+      </button>`).join('');
+    LC.$("#effectsToggle").checked = S().effects !== false;
+  }
+
   // ------------------------------------------------------------ graphics (STEP 7)
   const GFX_NAMES = { low: 'Low (2D)', medium: 'Medium', high: 'High' };
   function renderGraphics() {
@@ -175,7 +187,13 @@ import { SOUND_LIST, FILE_ONLY } from './sounds.js';
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => LC.save(), 400);
       });
-      LC.registerScreen('settings', { onShow() { render(); renderGraphics(); } });
+      // Themes (STEP 10)
+      LC.$('#themeGrid').addEventListener('click', e => {
+        const b = e.target.closest('[data-theme-id]');
+        if (b) { LC.themes.set(b.dataset.themeId); renderThemes(); }
+      });
+      LC.$('#effectsToggle').addEventListener('change', e => LC.themes.setEffects(e.target.checked));
+      LC.registerScreen('settings', { onShow() { render(); renderGraphics(); renderThemes(); } });
       LC.registerScreen('sounds', { onShow: renderSoundList });
       render();
     },

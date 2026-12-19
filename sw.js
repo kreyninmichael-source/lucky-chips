@@ -13,6 +13,7 @@ const PRECACHE = [
   "polish.css",
   "js/feel.js",
   "js/leaderboard.js",
+  "js/themes.js",
   "js/three3d/engine.js",
   "js/three3d/cine.js",
   "js/three3d/slots3d.js",
