@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Lucky Chips tests</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%232EE59D'/%3E%3C/svg%3E">
+  <style>
+    body { margin: 0; padding: 24px; background: #14122E; color: #fff; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    h1 { margin: 0 0 4px; font-size: 26px; }
+    p.lead { margin: 0 0 18px; color: #B8B3E0; }
+    #summary { position: sticky; top: 0; z-index: 2; padding: 12px 16px; margin-bottom: 18px; border-radius: 14px; background: #221E4A; border: 2px solid #3B3478; font-weight: 700; }
+    h2 { margin: 26px 0 8px; font-size: 18px; color: #FFC83D; }
+    .t { display: grid; grid-template-columns: 64px 1fr; gap: 4px 12px; padding: 10px 14px; margin: 6px 0; border-radius: 12px; background: #221E4A; border: 2px solid #3B3478; }
+    .t b { font-weight: 600; }
+    .t small { grid-column: 2; color: #B8B3E0; }
+    .mark { grid-row: span 2; align-self: start; text-align: center; padding: 3px 0; border-radius: 8px; font-weight: 800; font-size: 13px; }
+    .PASS .mark { background: #2EE59D; color: #0E3B2A; }
+    .FAIL .mark { background: #FF4D6D; color: #fff; }
+    .WARN .mark { background: #FFC83D; color: #3a2a00; }
+    .INFO .mark { background: #4FA8FF; color: #062040; }
+    .WAIT .mark { background: #4A4570; color: #ccc; }
+    .FAIL { border-color: #FF4D6D; }
+    .WARN { border-color: #FFC83D; }
+  </style>
+</head>
+<body>
+  <h1>Lucky Chips tests</h1>
+  <p class="lead">These run the real game logic and config.js. PASS = correct. FAIL = broken. WARN = works, but a later step must fix it. INFO = numbers to look at. The 1,000,000-round tests take about 20 seconds.</p>
+  <div id="summary">Running…</div>
+  <div id="out"></div>
+
+  <script type="module">
+    import { TESTS } from './js/tests/suite.js';
+
+    const out = document.getElementById('out');
+    const summary = document.getElementById('summary');
+    const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const counts = { PASS: 0, FAIL: 0, WARN: 0, INFO: 0 };
+
+    // Build every row first (grouped), then fill them in one by one.
+    const rows = [];
+    let group = null;
+    for (const t of TESTS) {
+      if (t.group !== group) {
+        group = t.group;
+        out.insertAdjacentHTML('beforeend', `<h2>${esc(group)}</h2>`);
+      }
+      const el = document.createElement('div');
+      el.className = 't WAIT';
+      el.innerHTML = `<span class="mark">…</span><b>${esc(t.name)}</b><small>Waiting</small>`;
+      out.appendChild(el);
+      rows.push({ t, el });
+    }
+
+    const show = () => {
+      summary.textContent = `${counts.PASS} passed · ${counts.FAIL} failed · ${counts.WARN} warnings · ${counts.INFO} info` +
+        (done < rows.length ? ` · running ${done + 1} of ${rows.length}…` : ' · finished');
+    };
+    let done = 0;
+    // Quick tests first, then the long ones.
+    const order = [...rows.filter(r => !r.t.long), ...rows.filter(r => r.t.long)];
+    for (const { t, el } of order) {
+      show();
+      el.querySelector('small').textContent = 'Running…';
+      await new Promise(r => setTimeout(r, 0));
+      let res;
+      try { res = await t.run(); } catch (e) { res = { pass: false, detail: 'Error: ' + e.message }; console.error(e); }
+      const mark = res.pass === 'info' ? 'INFO' : res.pass === 'warn' ? 'WARN' : res.pass ? 'PASS' : 'FAIL';
+      counts[mark]++;
+      el.className = 't ' + mark;
+      el.querySelector('.mark').textContent = mark;
+      el.querySelector('small').textContent = res.detail;
+      done++;
+    }
+    show();
+  </script>
+</body>
+</html>

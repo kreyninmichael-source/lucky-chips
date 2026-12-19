@@ -1,542 +1,248 @@
-/* Lucky Chips: core game state, saving, chips, XP/levels, achievements,
-   daily bonus, refills, leaderboard runs, header UI, toasts, modals and screens. */
-(function () {
-  'use strict';
-  const LC = (window.LC = window.LC || {});
+/* Lucky Chips: the glue between the game rules and the screen: saving, rounds, top bar,
+   navigation, the popup queue, celebrations and notices.
+   All game rules (wallet, bets, XP, levels, achievements) live in js/logic/ and config.js. */
+import { CONFIG } from '../config.js';
+import { rng } from './logic/rng.js';
+import { big, fmtFull, fmtShort, fmtShortPlain, toJSON, fromJSON, maxBig } from './logic/chips.js';
+import * as Player from './logic/player.js';
+import * as Ach from './logic/achievements.js';
+import * as Shop from './logic/shop.js';
+import * as Missions from './logic/missions.js';
+import * as Ranks from './logic/ranks.js';
+import { rankBadge, tierBadge, tierColor } from './rankart.js';
+import * as Sound from './sound.js';
+import { icon } from './icons.js';
 
-  // ---------------------------------------------------------------- config
-  const SAVE_KEY = 'luckyChips.save.v1';
-  const CFG = (LC.config = {
-    startChips: 1000,
-    refillAmount: 500,
-    refillCooldown: 10 * 60 * 1000, // 10 minutes
-    minBet: 5,
-    dailyBase: 100, // day N pays N * 100
-    dailyDays: 7,
+const LC = (window.LC = window.LC || {});
+
+// ---------------------------------------------------------------- config
+// Each account has its own save on this device: luckyChips.v3.<account id>.
+let saveKey = 'luckyChips.v3.local';
+let account = { uid: 'local', displayName: 'Player', username: 'player' };
+let cloudQueue = null; // set by main.js: uploads the save to Firestore (at most every 30 seconds)
+LC.config = CONFIG;
+LC.GAMES = { slots: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette', plinko: 'Plinko', mines: 'Mines', crash: 'Crash' };
+const GAME_SCREENS = Object.keys(LC.GAMES);
+// Testing helpers only work on this computer (localhost), never on the live site.
+const IS_LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname);
+
+// --------------------------------------------------------------- helpers
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const num = n => Math.floor(Number(n) || 0).toLocaleString('en-US'); // plain counts and XP
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const pad = n => String(n).padStart(2, '0');
+function fmtTime(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+}
+
+Object.assign(LC, {
+  $, $$, num, esc, sleep, fmtTime, big, icon,
+  money: fmtShort, moneyFull: fmtFull, chipLabel: fmtShortPlain,
+  rng,
+  sound: Sound,
+});
+
+// Replace <i data-icon="name"> placeholders with the real icons.
+LC.hydrateIcons = (root = document) => {
+  $$('i[data-icon]', root).forEach(el => {
+    el.outerHTML = icon(el.dataset.icon);
   });
-  LC.GAMES = { slots: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette' };
+};
 
-  // --------------------------------------------------------------- helpers
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const fmt = n => Math.round(n).toLocaleString('en-US');
-  const fmtShort = n => {
-    if (n >= 1e6) return +(n / 1e6).toFixed(1) + 'M';
-    if (n >= 1e4) return Math.round(n / 1e3) + 'k';
-    if (n >= 1e3) return +(n / 1e3).toFixed(1) + 'k';
-    return String(n);
+// ---------------------------------------------------------------- events
+const listeners = {};
+LC.on = (ev, fn) => (listeners[ev] = listeners[ev] || []).push(fn);
+LC.emit = (ev, data) => (listeners[ev] || []).forEach(fn => {
+  try { fn(data); } catch (e) { console.error(e); }
+});
+
+// ----------------------------------------------------------------- state
+function defaults() {
+  const now = Date.now();
+  return {
+    v: 3,
+    name: 'Player',
+    wallet: big(CONFIG.START_WALLET),
+    bank: 0n,
+    xp: 0,
+    level: 1,
+    recentBets: [],
+    settings: { music: 0.4, sfx: 0.7, muted: false, graphics: 'auto', cinematic: true, theme: 'auto', effects: true },
+    lastGame: null,
+    cosmetics: Shop.defaultCosmetics(),
+    missions: null,
+    slots: { theme: 'classic', bet: 10n },
+    blackjack: { bet: 25n },
+    roulette: { chip: 10 },
+    plinko: { bet: 10n },
+    mines: { bet: 10n, count: CONFIG.MINES.DEFAULT_MINES },
+    crash: { bet: 10n },
+    pending: {}, // chips on the table per game (BigInt)
+    rounds: {}, // the round in progress per game, saved with its already decided result
+    achievements: {},
+    stats: Player.newStats(),
+    run: { peak: big(CONFIG.START_WALLET), started: now },
+    leaderboard: [],
+    created: now,
   };
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const pad = n => String(n).padStart(2, '0');
-  function fmtTime(ms) {
-    const s = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    return h ? `${h}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+}
+// Merge a saved game over fresh defaults so new fields are always present.
+function merge(base, saved) {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return base;
+  for (const k of Object.keys(saved)) {
+    const b = base[k], s = saved[k];
+    const bObj = b && typeof b === 'object' && !Array.isArray(b);
+    const sObj = s && typeof s === 'object' && !Array.isArray(s);
+    if (bObj && sObj) base[k] = merge(b, s);
+    else if (s !== undefined) base[k] = s;
   }
+  return base;
+}
 
-  // Fair randomness from the browser's crypto generator when available.
-  const rbuf = new Uint32Array(1);
-  function rand() {
-    if (window.crypto && window.crypto.getRandomValues) {
-      window.crypto.getRandomValues(rbuf);
-      return rbuf[0] / 4294967296;
-    }
-    return Math.random();
+let state = defaults();
+Object.defineProperty(LC, 'state', { get: () => state });
+// Chips on the table right now (bet placed, round not finished).
+const inPlay = () => Object.values(state.pending || {}).reduce((a, b) => a + b, 0n);
+LC.inPlay = inPlay;
+
+// Load this account's save: the newer of this device's copy and the online copy.
+// `cloud` is { updatedAt, save } from Firestore, null if there is none, or undefined if we're offline.
+function load(user, cloud) {
+  account = { uid: user.uid, displayName: user.displayName, username: user.username };
+  saveKey = `luckyChips.v3.${user.uid}`;
+  let local = null;
+  try {
+    const raw = localStorage.getItem(saveKey);
+    if (raw) local = fromJSON(raw);
+  } catch (e) {
+    console.warn('Lucky Chips: could not read this device’s save.', e);
   }
-  const randInt = n => Math.floor(rand() * n);
-  function weighted(weights) {
-    const total = weights.reduce((a, b) => a + b, 0);
-    let r = rand() * total;
-    for (let i = 0; i < weights.length; i++) {
-      r -= weights[i];
-      if (r < 0) return i;
-    }
-    return weights.length - 1;
-  }
-
-  Object.assign(LC, { $, $$, fmt, fmtShort, esc, sleep, fmtTime, rand, randInt, weighted });
-
-  // ---------------------------------------------------------------- events
-  const listeners = {};
-  LC.on = (ev, fn) => (listeners[ev] = listeners[ev] || []).push(fn);
-  LC.emit = (ev, data) => (listeners[ev] || []).forEach(fn => {
-    try { fn(data); } catch (e) { console.error(e); }
-  });
-
-  // ----------------------------------------------------------------- state
-  const gameStats = () => ({ rounds: 0, wins: 0, losses: 0, pushes: 0, wagered: 0, won: 0, lost: 0, best: 0 });
-  function defaults() {
-    const now = Date.now();
-    return {
-      v: 1,
-      name: 'Player',
-      chips: CFG.startChips,
-      xp: 0,
-      level: 1,
-      muted: false,
-      lastRefill: 0,
-      daily: { last: null, streak: 0 },
-      slots: { theme: 'classic', bet: 10 },
-      blackjack: { bet: 25 },
-      roulette: { chip: 10 },
-      pending: {},
-      achievements: {},
-      stats: {
-        totalBet: 0, totalWon: 0, totalLost: 0,
-        biggestWin: 0, biggestWinGame: null,
-        peakChips: CFG.startChips,
-        bonusChips: 0, refills: 0,
-        spins: 0, jackpots: 0, bigWins: 0,
-        blackjacks: 0, doubleWins: 0, bjStreak: 0, bjBestStreak: 0,
-        straightWins: 0,
-        games: { slots: gameStats(), blackjack: gameStats(), roulette: gameStats() },
-      },
-      run: { peak: CFG.startChips, started: now },
-      leaderboard: [],
-      created: now,
-    };
-  }
-  // Merge a saved game over fresh defaults so new fields are always present.
-  function merge(base, saved) {
-    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return base;
-    for (const k of Object.keys(saved)) {
-      const b = base[k], s = saved[k];
-      const bObj = b && typeof b === 'object' && !Array.isArray(b);
-      const sObj = s && typeof s === 'object' && !Array.isArray(s);
-      if (bObj && sObj) base[k] = merge(b, s);
-      else if (s !== undefined) base[k] = s;
-    }
-    return base;
-  }
-
-  let state = defaults();
-  let inPlay = 0; // chips on the table right now (bet placed, round not settled)
-  let resetting = false;
-  Object.defineProperty(LC, 'state', { get: () => state });
-  LC.inPlay = () => inPlay;
-
-  function load() {
+  let chosen = local;
+  if (cloud && cloud.save) {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) state = merge(defaults(), JSON.parse(raw));
+      const remote = fromJSON(cloud.save);
+      if (!local || (Number(cloud.updatedAt) || 0) > (Number(local.updatedAt) || 0)) chosen = remote;
     } catch (e) {
-      console.warn('Lucky Chips: could not read save, starting fresh.', e);
-      state = defaults();
-    }
-    if (!Number.isFinite(state.chips) || state.chips < 0) state.chips = 0;
-    state.chips = Math.floor(state.chips);
-    if (!Number.isFinite(state.level) || state.level < 1) state.level = 1;
-    if (!Array.isArray(state.leaderboard)) state.leaderboard = [];
-  }
-  function save() {
-    if (resetting) return;
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { /* storage blocked or full */ }
-  }
-  LC.load = load;
-  LC.save = save;
-
-  // ------------------------------------------------------- XP and levels
-  const xpForBet = bet => Math.max(1, Math.round(bet / 4)); // 1 XP per 4 chips bet
-  const xpToNext = level => 100 + (level - 1) * 60;
-  const levelReward = level => level * 100;
-  LC.xpToNext = xpToNext;
-  LC.levelReward = levelReward;
-
-  function gainXP(amount) {
-    state.xp += amount;
-    while (state.xp >= xpToNext(state.level)) {
-      state.xp -= xpToNext(state.level);
-      state.level++;
-      const reward = levelReward(state.level);
-      state.chips += reward;
-      state.stats.bonusChips += reward;
-      announceLevel(state.level, reward);
+      console.warn('Lucky Chips: the online save could not be read, using this device’s copy.', e);
     }
   }
-  function announceLevel(level, reward) {
-    const themes = (LC.slotThemes || []).filter(t => t.level === level);
-    LC.audio.play('levelUp');
-    LC.fx.confetti({ count: 70 });
-    LC.toast({
-      icon: '⭐', kicker: 'Level up', title: `Level ${level}!`, kind: 'level', ms: 5500,
-      text: `+${fmt(reward)} bonus chips` + (themes.length ? ` · New slot theme: ${themes.map(t => t.name).join(', ')}` : ''),
-    });
-    LC.emit('level', level);
-  }
+  state = chosen ? merge(defaults(), chosen) : defaults();
+  state.name = account.displayName;
+  if (typeof state.muted === 'boolean') { state.settings.muted = state.muted; delete state.muted; }
+  if (typeof state.wallet !== 'bigint' || state.wallet < 0n) state.wallet = 0n;
+  if (typeof state.bank !== 'bigint' || state.bank < 0n) state.bank = 0n;
+  if (!Number.isFinite(state.level) || state.level < 1) state.level = 1;
+  if (!Array.isArray(state.leaderboard)) state.leaderboard = [];
+  if (!Array.isArray(state.recentBets)) state.recentBets = [];
+  // Old free-chip features are gone (no daily bonus, no refills).
+  delete state.daily; delete state.lastRefill;
+  if (!state.cosmetics || !state.cosmetics.owned) state.cosmetics = Shop.defaultCosmetics();
+  Ranks.ensureRank(state); // a save from before ranks gets its rank quietly
+  shownRank = null;
+  Sound.setSettings(state.settings);
+  lastSaved = toJSON(state);
+}
 
-  // ----------------------------------------------------------- achievements
-  const ACH = [
-    { id: 'first_win', icon: '🍀', name: "Beginner's Luck", desc: 'Win your first round in any game', reward: 100, test: s => s.stats.totalWon > 0 },
-    { id: 'first_jackpot', icon: '💰', name: 'First Jackpot', desc: 'Line up 3 jackpot symbols on the slots', reward: 1000, test: s => s.stats.jackpots >= 1 },
-    { id: 'hot_streak', icon: '🔥', name: 'Hot Streak', desc: 'Win 5 blackjack hands in a row', reward: 500, prog: s => [s.stats.bjBestStreak, 5] },
-    { id: 'high_roller', icon: '💸', name: 'High Roller', desc: 'Bet 10,000 total chips', reward: 500, prog: s => [s.stats.totalBet, 10000] },
-    { id: 'whale', icon: '🐋', name: 'Whale', desc: 'Bet 100,000 total chips', reward: 2500, prog: s => [s.stats.totalBet, 100000] },
-    { id: 'natural', icon: '🂡', name: 'Natural', desc: 'Get dealt a blackjack', reward: 150, test: s => s.stats.blackjacks >= 1 },
-    { id: 'double_trouble', icon: '✌️', name: 'Double Trouble', desc: 'Win a blackjack hand after doubling down', reward: 200, test: s => s.stats.doubleWins >= 1 },
-    { id: 'lucky_number', icon: '🎯', name: 'Lucky Number', desc: 'Hit a single number in roulette', reward: 300, test: s => s.stats.straightWins >= 1 },
-    { id: 'big_winner', icon: '🎉', name: 'Big Winner', desc: 'Land a Big Win (8× your bet or 5,000+ chips)', reward: 300, test: s => s.stats.bigWins >= 1 },
-    { id: 'spin_doctor', icon: '🎰', name: 'Spin Doctor', desc: 'Spin the slots 100 times', reward: 300, prog: s => [s.stats.spins, 100] },
-    { id: 'explorer', icon: '🧭', name: 'Explorer', desc: 'Play all three games', reward: 150, prog: s => [Object.values(s.stats.games).filter(g => g.rounds > 0).length, 3] },
-    { id: 'rising_star', icon: '⭐', name: 'Rising Star', desc: 'Reach level 5', reward: 500, prog: s => [s.level, 5] },
-    { id: 'regular', icon: '🌟', name: 'Casino Regular', desc: 'Reach level 10', reward: 1500, prog: s => [s.level, 10] },
-    { id: 'ten_grand', icon: '🤑', name: 'Ten Grand', desc: 'Hold 10,000 chips at once', reward: 500, prog: s => [s.stats.peakChips, 10000] },
-    { id: 'loyal', icon: '📅', name: 'Loyal Player', desc: 'Claim the daily bonus 7 days in a row', reward: 700, prog: s => [s.daily.streak, 7] },
-    { id: 'comeback', icon: '🔄', name: 'Comeback Kid', desc: 'Claim a free refill after going broke', reward: 100, test: s => s.stats.refills >= 1 },
-  ];
-  LC.achievements = ACH;
-
-  function achDone(a) {
-    if (a.test) return !!a.test(state);
-    const [cur, target] = a.prog(state);
-    return cur >= target;
-  }
-  function checkAchievements() {
-    let found = true;
-    while (found) {
-      found = false;
-      for (const a of ACH) {
-        if (state.achievements[a.id] || !achDone(a)) continue;
-        state.achievements[a.id] = Date.now();
-        if (a.reward) {
-          state.chips += a.reward;
-          state.stats.bonusChips += a.reward;
-        }
-        updateRun();
-        found = true;
-        setTimeout(() => LC.audio.play('achievement'), 450);
-        LC.toast({
-          icon: a.icon, kicker: 'Achievement unlocked', title: a.name, kind: 'achievement', ms: 5500,
-          text: a.reward ? `${a.desc} · +${fmt(a.reward)} chips` : a.desc,
-        });
-        LC.emit('achievement', a);
-      }
-    }
-  }
-
-  // --------------------------------------------------- leaderboard "runs"
-  // A run starts with chips in hand and ends when you go broke.
-  // The leaderboard ranks the highest chip total reached in each run.
-  function updateRun() {
-    const total = state.chips + inPlay;
-    if (total > state.stats.peakChips) state.stats.peakChips = total;
-    if (state.run) {
-      if (total > state.run.peak) state.run.peak = total;
-      if (total < CFG.minBet && inPlay === 0) {
-        state.leaderboard.push({ name: state.name, peak: state.run.peak, date: Date.now() });
-        state.leaderboard.sort((a, b) => b.peak - a.peak);
-        state.leaderboard = state.leaderboard.slice(0, 10);
-        state.run = null;
-      }
-    } else if (total >= CFG.minBet) {
-      state.run = { peak: total, started: Date.now() };
-    }
-  }
-  LC.getLeaderboard = function () {
-    const rows = state.leaderboard.map(r => ({ ...r, current: false }));
-    if (state.run) rows.push({ name: state.name, peak: state.run.peak, date: Date.now(), current: true });
-    rows.sort((a, b) => b.peak - a.peak);
-    return rows.slice(0, 10);
-  };
-  LC.setName = function (name) {
-    const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
-    state.name = clean;
-    save();
-    return clean;
-  };
-
-  // ---------------------------------------------------------- chips & bets
-  function afterChange() {
-    updateRun();
-    checkAchievements();
-    save();
-    renderHeader();
-    LC.emit('chips', state.chips);
-  }
-
-  // Take a bet from the player's chips. Every bet earns XP.
-  LC.placeBet = function (game, amount) {
-    amount = Math.floor(amount);
-    if (!(amount > 0) || amount > state.chips) return false;
-    state.chips -= amount;
-    inPlay += amount;
-    state.pending[game] = (state.pending[game] || 0) + amount;
-    state.stats.totalBet += amount;
-    state.stats.games[game].wagered += amount;
-    gainXP(xpForBet(amount));
-    afterChange();
-    return true;
-  };
-
-  // Finish a round: payout is the total returned to the player (stake included).
-  LC.settle = function (game, bet, payout, opts = {}) {
-    payout = Math.max(0, Math.floor(payout));
-    inPlay = Math.max(0, inPlay - bet);
-    state.pending[game] = Math.max(0, (state.pending[game] || 0) - bet);
-    if (!state.pending[game]) delete state.pending[game];
-
-    const st = state.stats;
-    const gs = st.games[game];
-    const net = payout - bet;
-    state.chips += payout;
-    gs.rounds++;
-    if (net > 0) {
-      gs.wins++;
-      gs.won += net;
-      st.totalWon += net;
-      if (net > gs.best) gs.best = net;
-      if (net > st.biggestWin) { st.biggestWin = net; st.biggestWinGame = game; }
-    } else if (net < 0) {
-      gs.losses++;
-      gs.lost -= net;
-      st.totalLost -= net;
-    } else {
-      gs.pushes++;
-    }
-    const ratio = bet > 0 ? net / bet : 0;
-    const big = net > 0 && (opts.jackpot || ratio >= 8 || net >= 5000);
-    if (big) st.bigWins++;
-    celebrate(net, ratio, opts);
-    afterChange();
-    return net;
-  };
-
-  function celebrate(net, ratio, opts) {
-    if (net > 0) {
-      if (opts.jackpot) {
-        LC.audio.play('jackpot');
-        LC.fx.bigWin('JACKPOT!', net, 'jackpot');
-        LC.fx.confetti({ count: 260 });
-        LC.fx.coins({ count: 150 });
-        LC.fx.shake();
-      } else if (ratio >= 20) {
-        LC.audio.play('bigWin');
-        LC.fx.bigWin('MEGA WIN!', net, 'mega');
-        LC.fx.confetti({ count: 200 });
-        LC.fx.coins({ count: 110 });
-      } else if (ratio >= 8 || net >= 5000) {
-        LC.audio.play('bigWin');
-        LC.fx.bigWin('BIG WIN!', net, 'big');
-        LC.fx.confetti({ count: 150 });
-        LC.fx.coins({ count: 70 });
-      } else if (ratio >= 2.5 || opts.celebrate) {
-        LC.audio.play('win');
-        LC.fx.confetti({ count: 60 });
-        LC.fx.coins({ count: 18 });
-      } else {
-        LC.audio.play('win');
-      }
-      LC.fx.floatChips('+' + fmt(net));
-    } else if (net < 0) {
-      LC.audio.play('lose');
-    }
-  }
-
-  function addBonus(amount) {
-    state.chips += amount;
-    state.stats.bonusChips += amount;
-    LC.audio.play('coin');
-    LC.fx.coins({ count: Math.min(80, 15 + Math.round(amount / 20)) });
-    LC.fx.floatChips('+' + fmt(amount));
-  }
-
-  // If the page was closed mid-round, give the chips on the table back.
-  function refundPending() {
-    const total = Object.values(state.pending || {}).reduce((a, b) => a + (Number(b) || 0), 0);
-    state.pending = {};
-    if (total > 0) {
-      state.chips += total;
-      setTimeout(() => LC.toast({ icon: '↩️', title: 'Unfinished round refunded', text: `${fmt(total)} chips returned to you.` }), 800);
-    }
-  }
-
-  // ------------------------------------------------------------ daily bonus
-  const dayKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  function yesterdayKey() {
-    const y = new Date();
-    y.setDate(y.getDate() - 1);
-    return dayKey(y);
-  }
-  function dailyInfo() {
-    const now = new Date();
-    const today = dayKey(now);
-    const { last, streak } = state.daily;
-    if (last === today) {
-      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      const nextDay = (streak % CFG.dailyDays) + 1;
-      return { available: false, streak, nextIn: tomorrow - now, nextDay, nextAmount: nextDay * CFG.dailyBase };
-    }
-    const continues = last === yesterdayKey();
-    const day = continues ? (streak % CFG.dailyDays) + 1 : 1;
-    return { available: true, day, amount: day * CFG.dailyBase, broken: !!last && !continues && streak > 0 };
-  }
-  LC.dailyInfo = dailyInfo;
-
-  function claimDaily() {
-    const info = dailyInfo();
-    if (!info.available) return 0;
-    state.daily = { last: dayKey(new Date()), streak: info.day };
-    addBonus(info.amount);
-    afterChange();
-    renderLobby();
-    return info.amount;
-  }
-
-  function showDailyModal() {
-    const info = dailyInfo();
-    const current = info.available ? info.day : state.daily.streak;
-    const days = [];
-    for (let d = 1; d <= CFG.dailyDays; d++) {
-      let cls = '';
-      if (d < current) cls = 'done';
-      else if (d === current) cls = info.available ? 'today' : 'done today';
-      days.push(`<div class="day ${cls}"><small>Day ${d}</small><span class="chip-icon"></span><b>${fmt(d * CFG.dailyBase)}</b></div>`);
-    }
-    const intro = info.available
-      ? `<p>Welcome back! Log in on days in a row and the bonus grows: 100, 200, 300… up to ${fmt(CFG.dailyDays * CFG.dailyBase)} on day ${CFG.dailyDays}, then it starts over.${info.broken ? ' <b>Your streak was reset</b> because you missed a day.' : ''}</p>`
-      : `<p>You've already claimed today's bonus. Come back tomorrow for <b>${fmt(info.nextAmount)}</b> chips (day ${info.nextDay}). Next bonus in <b>${fmtTime(info.nextIn)}</b>.</p>`;
-    LC.modal({
-      title: '🎁 Daily Login Bonus',
-      html: intro + `<div class="day-track">${days.join('')}</div>`,
-      buttons: info.available
-        ? [{ label: 'Later' }, { label: `Claim ${fmt(info.amount)} chips`, cls: 'btn-gold', onClick: claimDaily }]
-        : [{ label: 'Close', cls: 'btn-gold' }],
+// Save to this device right away, and queue the online save.
+// The save only gets a new "last updated" time when something actually changed, so an old
+// device that is just reloaded or hidden can never overwrite newer progress from another device.
+let lastSaved = null;
+let savingOff = false;
+function save(force = false) {
+  if (savingOff) return;
+  if (!force && toJSON(state) === lastSaved) return;
+  state.updatedAt = Date.now();
+  const text = toJSON(state);
+  lastSaved = text;
+  try { localStorage.setItem(saveKey, text); } catch (e) { /* storage blocked or full */ }
+  if (cloudQueue) {
+    const total = Player.totalChips(state);
+    cloudQueue({
+      username: account.username,
+      displayName: account.displayName,
+      updatedAt: state.updatedAt,
+      save: text,
+      wallet: state.wallet.toString(),
+      bank: state.bank.toString(),
+      totalApprox: Number(total),
     });
   }
-  LC.showDailyModal = showDailyModal;
+}
+LC.setCloudQueue = fn => { cloudQueue = fn; };
+LC.account = () => account;
+LC.stopSaving = () => { savingOff = true; cloudQueue = null; };
+LC.forgetThisDevice = () => {
+  LC.stopSaving();
+  try { localStorage.removeItem(saveKey); } catch (e) { /* ignore */ }
+};
+LC.load = load;
+LC.save = save;
 
-  // ----------------------------------------------------------------- refill
-  function refillInfo() {
-    const broke = state.chips + inPlay < CFG.minBet;
-    const remaining = Math.min(CFG.refillCooldown, Math.max(0, state.lastRefill + CFG.refillCooldown - Date.now()));
-    return { broke, remaining, ready: broke && inPlay === 0 && remaining === 0 };
+// ------------------------------------------------------------------ popup queue
+// Only one popup shows at a time. Celebrations, level ups, achievements and messages wait in line.
+const queue = [];
+let running = false;
+function enqueue(task, front = false) {
+  if (front) queue.unshift(task);
+  else queue.push(task);
+  if (!running) runQueue();
+}
+const modalClosed = () => new Promise(r => { const check = () => (LC.modalOpen() ? setTimeout(check, 150) : r()); check(); });
+async function runQueue() {
+  running = true;
+  while (queue.length) {
+    await modalClosed(); // a dialog the player opened goes first
+    const task = queue.shift();
+    try { await task(); } catch (e) { console.error(e); }
   }
-  LC.refillInfo = refillInfo;
+  running = false;
+}
+let closeCurrentNotice = null;
+LC.enqueue = enqueue;
+LC.queueIdle = () => !running && !queue.length;
 
-  function claimRefill() {
-    if (!refillInfo().ready) return false;
-    state.lastRefill = Date.now();
-    state.stats.refills++;
-    addBonus(CFG.refillAmount);
-    afterChange();
-    LC.toast({ icon: '🎁', title: 'Free refill!', text: `+${fmt(CFG.refillAmount)} chips. Good luck!` });
-    return true;
-  }
-
-  function updateRefillUI() {
-    const el = $('#refillBanner');
-    const info = refillInfo();
-    const show = info.broke && inPlay === 0;
-    el.classList.toggle('hidden', !show);
-    document.body.classList.toggle('broke', show);
-    if (!show) return;
-    el.classList.toggle('ready', info.ready);
-    $('#refillText').textContent = info.ready ? "You're out of chips!" : 'Out of chips. Free refill in';
-    $('#refillTimer').textContent = info.ready ? '' : fmtTime(info.remaining);
-    $('#refillBar').style.width = (100 * (1 - info.remaining / CFG.refillCooldown)).toFixed(1) + '%';
-    const btn = $('#refillBtn');
-    btn.disabled = !info.ready;
-    btn.textContent = info.ready ? `Claim ${fmt(CFG.refillAmount)} free chips` : 'Please wait';
-  }
-
-  // ------------------------------------------------------------------ header
-  let shownChips = null;
-  let chipRaf = null;
-  function animateChips(target) {
-    const el = $('#chipCount');
-    if (shownChips === null) {
-      shownChips = target;
-      el.textContent = fmt(target);
-      return;
-    }
-    if (shownChips === target) return;
-    const from = shownChips;
-    const pill = $('#chipPill');
-    pill.classList.remove('up', 'down');
-    void pill.offsetWidth;
-    pill.classList.add(target > from ? 'up' : 'down');
-    const start = performance.now();
-    const dur = Math.min(1200, 300 + Math.abs(target - from) / 8);
-    cancelAnimationFrame(chipRaf);
-    const step = now => {
-      const t = Math.min(1, (now - start) / dur);
-      const e = 1 - Math.pow(1 - t, 3);
-      shownChips = Math.round(from + (target - from) * e);
-      el.textContent = fmt(shownChips);
-      if (t < 1) chipRaf = requestAnimationFrame(step);
-    };
-    chipRaf = requestAnimationFrame(step);
-  }
-
-  function renderHeader() {
-    animateChips(state.chips);
-    const need = xpToNext(state.level);
-    $('#levelNum').textContent = state.level;
-    $('#xpFill').style.width = Math.min(100, (state.xp / need) * 100) + '%';
-    $('#levelPill').title = `Level ${state.level}: ${fmt(state.xp)} / ${fmt(need)} XP`;
-    $('#muteBtn').textContent = state.muted ? '🔇' : '🔊';
-    $('#muteBtn').setAttribute('aria-pressed', String(state.muted));
-    updateRefillUI();
-  }
-  LC.renderHeader = renderHeader;
-
-  // ------------------------------------------------------------------- lobby
-  function renderLobby() {
-    const info = dailyInfo();
-    const dc = $('#dailyCard');
-    dc.classList.toggle('ready', info.available);
-    if (info.available) {
-      dc.innerHTML = `<span class="dc-icon">🎁</span>
-        <span class="dc-text"><b>Daily bonus ready!</b><small>Day ${info.day} of ${CFG.dailyDays} · ${fmt(info.amount)} chips</small></span>
-        <button class="btn btn-gold btn-sm" data-action="daily">Claim</button>`;
-    } else {
-      dc.innerHTML = `<span class="dc-icon">📅</span>
-        <span class="dc-text"><b>Login streak: ${info.streak} day${info.streak === 1 ? '' : 's'}</b>
-        <small>Next bonus (${fmt(info.nextAmount)}) in <span id="dailyTimer">${fmtTime(info.nextIn)}</span></small></span>
-        <button class="btn btn-ghost btn-sm" data-action="daily">View</button>`;
-    }
-
-    const need = xpToNext(state.level);
-    const next = (LC.slotThemes || []).find(t => t.level > state.level);
-    $('#levelCard').innerHTML = `<span class="lv-num">${state.level}<small>LEVEL</small></span>
-      <span class="lv-info"><b>${fmt(state.xp)} / ${fmt(need)} XP</b>
-      <span class="xp-bar big"><span class="xp-fill" style="width:${Math.min(100, (state.xp / need) * 100)}%"></span></span>
-      <small>Next level: +${fmt(levelReward(state.level + 1))} chips${next ? ` · ${esc(next.name)} slots unlock at level ${next.level}` : ' · All slot themes unlocked!'}</small></span>`;
-
-    const unlocked = ACH.filter(a => state.achievements[a.id]).length;
-    $('#lkAch').textContent = `${unlocked} / ${ACH.length} unlocked`;
-    $('#lkStats').textContent = state.stats.biggestWin ? `Biggest win: ${fmt(state.stats.biggestWin)}` : 'Your records';
-    const top = LC.getLeaderboard()[0];
-    $('#lkLb').textContent = top ? `Best run: ${fmt(top.peak)} chips` : 'Top 10 runs';
-  }
-  LC.renderLobby = renderLobby;
-
-  // ------------------------------------------------------- toasts & modals
-  LC.toast = function ({ icon = '✨', title = '', text = '', kicker = '', kind = '', ms = 4000 } = {}) {
-    const wrap = $('#toasts');
-    const t = document.createElement('div');
-    t.className = 'toast ' + kind;
-    t.innerHTML = `<span class="t-icon">${icon}</span><span class="t-body">${kicker ? `<span class="t-kicker">${esc(kicker)}</span>` : ''}<b>${esc(title)}</b>${text ? `<small>${esc(text)}</small>` : ''}</span>`;
+// A notice card at the top (achievements, level ups, short messages).
+LC.notice = function ({ icon: ic = 'info', title = '', text = '', kicker = '', kind = '', ms = 1900, sound = null } = {}) {
+  enqueue(() => new Promise(resolve => {
+    const layer = $('#noticeLayer');
+    const n = document.createElement('div');
+    n.className = 'notice ' + kind;
+    n.innerHTML = `<span class="n-icon">${icon(ic)}</span><span class="n-body">${kicker ? `<span class="n-kicker">${esc(kicker)}</span>` : ''}<span class="n-title">${esc(title)}</span>${text ? `<span class="n-text">${esc(text)}</span>` : ''}</span>`;
+    layer.appendChild(n);
+    if (sound) Sound.play(sound);
+    let closed = false;
     const close = () => {
-      if (t.classList.contains('out')) return;
-      t.classList.add('out');
-      setTimeout(() => t.remove(), 350);
+      if (closed) return;
+      closed = true;
+      closeCurrentNotice = null;
+      n.classList.add('out');
+      setTimeout(() => { n.remove(); resolve(); }, 250);
     };
-    t.addEventListener('click', close);
-    wrap.appendChild(t);
-    while (wrap.children.length > 4) wrap.firstElementChild.remove();
+    closeCurrentNotice = close;
+    n.addEventListener('pointerdown', close);
     setTimeout(close, ms);
-  };
+  }));
+};
+LC.toast = ({ icon: ic, title, text, kicker, kind, ms } = {}) => LC.notice({ icon: ic || 'info', title, text, kicker, kind, ms });
 
-  let modalOnClose = null;
-  LC.modal = function ({ title = '', html = '', buttons = [{ label: 'OK', cls: 'btn-gold' }], onClose = null } = {}) {
+// Dialogs the player opens (number pad, "Leave this round?", delete account) show right away:
+// any notice or celebration on screen ends first, and the rest of the queue waits until it closes.
+let modalOnClose = null;
+LC.modal = function ({ title = '', html = '', buttons = [{ label: 'OK', cls: 'btn-primary' }], onClose = null } = {}) {
+  {
+    LC.fx.skipActive();
+    if (closeCurrentNotice) closeCurrentNotice();
     const bd = $('#modal');
     const body = $('#modalBody');
     body.innerHTML = `${title ? `<h2 class="modal-title">${title}</h2>` : ''}<div class="modal-content">${html}</div><div class="modal-actions"></div>`;
     const actions = body.querySelector('.modal-actions');
     buttons.forEach(b => {
       const btn = document.createElement('button');
-      btn.className = 'btn ' + (b.cls || 'btn-ghost');
+      btn.className = 'btn ' + (b.cls || 'btn-secondary');
       btn.textContent = b.label;
       btn.addEventListener('click', () => {
         if (b.onClick && b.onClick() === false) return;
@@ -548,132 +254,664 @@
     bd.classList.remove('hidden');
     const last = actions.lastElementChild;
     if (last) setTimeout(() => last.focus(), 60);
-  };
-  LC.closeModal = function () {
-    $('#modal').classList.add('hidden');
-    const fn = modalOnClose;
-    modalOnClose = null;
-    if (fn) fn();
-  };
-  LC.modalOpen = () => !$('#modal').classList.contains('hidden');
-
-  // ------------------------------------------------------------------ screens
-  const screens = {};
-  let current = null;
-  LC.registerScreen = (name, hooks) => { screens[name] = hooks; };
-  LC.currentScreen = () => current;
-
-  function show(name) {
-    if (!document.getElementById('screen-' + name)) name = 'lobby';
-    if (name === current) return;
-    const prev = current;
-    current = name;
-    $$('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + name));
-    $('#backBtn').classList.toggle('hidden', name === 'lobby');
-    document.body.dataset.screen = name;
-    if (prev && screens[prev] && screens[prev].onHide) screens[prev].onHide();
-    if (name === 'lobby') renderLobby();
-    if (screens[name] && screens[name].onShow) screens[name].onShow();
-    window.scrollTo(0, 0);
   }
-  LC.go = function (name) {
-    if (location.hash.slice(1) !== name) location.hash = name;
-    else show(name);
-  };
+};
+LC.closeModal = function () {
+  $('#modal').classList.add('hidden');
+  const fn = modalOnClose;
+  modalOnClose = null;
+  if (fn) fn();
+};
+LC.modalOpen = () => !$('#modal').classList.contains('hidden');
 
-  // A keyboard shortcut should only fire on its own screen, with no dialog open
-  // and no text field focused.
-  LC.keyAllowed = function (screen, e) {
-    if (current !== screen || LC.modalOpen()) return false;
-    const tag = (e.target && e.target.tagName) || '';
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return false;
-    if (e.metaKey || e.ctrlKey || e.altKey) return false;
-    return true;
-  };
+// ------------------------------------------------------- XP and levels
+LC.xpToNext = Player.xpToNext;
 
-  // -------------------------------------------------------------- reset all
-  LC.resetAll = function () {
-    resetting = true;
-    try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
-    location.hash = '';
-    location.reload();
-  };
+// Level ups: one animation for the final level and the total bonus, even if several happen together
+// (for example a big win plus an achievement). Then chests and the every-100-levels reward.
+let pendingLevel = null;
+const shortLevel = l => (l < 10000 ? num(l) : fmtShortPlain(BigInt(l)));
+const compactLevel = l => (l < 1000 ? String(l) : fmtShortPlain(BigInt(l)));
+LC.shortLevel = shortLevel;
+function announceLevel(result) {
+  if (!result || !result.levels) return;
+  if (pendingLevel) {
+    pendingLevel.to = result.to;
+    pendingLevel.bonus += result.bonus;
+  } else {
+    pendingLevel = { from: result.from, to: result.to, bonus: result.bonus };
+    enqueue(() => {
+      const p = pendingLevel;
+      pendingLevel = null;
+      const themes = (LC.slotThemes || []).filter(t => t.level > p.from && t.level <= p.to);
+      const badges = CONFIG.LEVEL_BADGES_EARLY.filter(l => l > p.from && l <= p.to);
+      const note = [themes.length ? `New slot theme: ${themes.map(t => t.name).join(', ')}` : '', badges.length ? `New badge: Level ${badges.join(', ')}` : ''].filter(Boolean).join(' · ');
+      return LC.fx.levelUp({ level: p.to, bonus: p.bonus, levels: p.to - p.from, note });
+    });
+  }
+  // Every 100 levels: a level badge and a cosmetic item.
+  for (const lv of Player.rewardLevels(result.to).filter(l => l > result.from)) {
+    const reward = Shop.grantLevelReward(state, CONFIG.LEVEL_REWARD_MIN_RARITY);
+    LC.notice({
+      icon: 'award', kicker: `Level ${num(lv)} reward`, title: `Level ${compactLevel(lv)} badge`, kind: 'level', ms: 2600, sound: 'rankup_division',
+      text: reward.item ? `+ ${reward.item.name} (${reward.item.rarity}) · find it in the Shop` : 'You already own every item!',
+    });
+  }
+  // Chests don't interrupt play: a short note, and a dot on the Me tab until they're opened in the Shop.
+  const chests = Shop.chestsForLevels(result.from, result.to);
+  if (chests > 0) {
+    state.cosmetics.chests += chests;
+    LC.notice({ icon: 'gift', kicker: 'Mystery chest', title: chests > 1 ? `${chests} mystery chests!` : 'Mystery chest!', text: 'Open it in Me → Shop', ms: 1800 });
+  }
+  LC.emit('level', result.to);
+}
 
-  // ------------------------------------------------------------------ start
-  function tick() {
-    updateRefillUI();
-    if (current === 'lobby') {
-      const info = dailyInfo();
-      const card = $('#dailyCard');
-      if (info.available !== card.classList.contains('ready')) renderLobby();
-      else if (!info.available) {
-        const t = $('#dailyTimer');
-        if (t) t.textContent = fmtTime(info.nextIn);
-      }
+// ----------------------------------------------------------- achievements
+const ACH_ICONS = {
+  first_win: 'clover', streak_5: 'flame', streak_10: 'flame', explorer: 'compass', big_winner: 'party-popper', mega_winner: 'sparkles',
+  first_allin_win: 'zap', fearless: 'zap', heartbreak: 'circle-x', first_jackpot: 'gem', spin_doctor: 'cherry',
+  natural: 'spade', double_trouble: 'copy', split_decision: 'copy-plus', lucky_number: 'target', zero_hero: 'circle-dot',
+  pachinko_pro: 'triangle', edge_lord: 'triangle-alert', gem_hunter: 'gem', minesweeper: 'bomb', to_the_moon: 'rocket', paper_hands: 'hand-coins',
+  high_roller: 'banknote', whale: 'fish', ten_grand: 'piggy-bank', millionaire: 'crown', safe_keeper: 'vault',
+  fashionista: 'shopping-bag', collector: 'award', busy_day: 'calendar-check', treasure: 'gift',
+  rising_star: 'star', regular: 'stars', veteran: 'medal', comeback: 'refresh-cw',
+  level_100: 'medal', level_500: 'medal', level_1000: 'crown', level_5000: 'crown', level_max: 'trophy',
+  rank_first: 'shield', bounce_back: 'rotate-ccw',
+  billionaire: 'crown', trillionaire: 'gem', quadrillionaire: 'sparkles', tycoon: 'banknote', marathon: 'clock',
+  mega_machine: 'sparkles', unstoppable: 'flame', dedicated: 'calendar-check', treasure_hunter: 'gift',
+};
+LC.achievements = Ach.ACHIEVEMENTS.map(a => ({ ...a, icon: ACH_ICONS[a.id] || 'award' }));
+// XP shown for a reward (big numbers get short: 1.2M XP).
+const xpNum = x => (x < 1e6 ? num(Math.max(1, Math.round(x))) : fmtShortPlain(BigInt(Math.round(x))));
+LC.xpNum = xpNum;
+LC.achievementXp = a => Ach.xpReward(a);
+LC.achDone = a => Ach.isDone(state, a);
+
+// ------------------------------------------------------------------ ranks (STEP 6)
+// Ranks update live after every change. Going up plays a rank-up animation (one for several ranks at once,
+// waiting in line behind other popups); going down shrinks the badge with a small gray note.
+LC.Ranks = Ranks;
+LC.rankBadge = rankBadge;
+LC.tierBadge = tierBadge;
+LC.tierColor = tierColor;
+let pendingRank = null;
+let shownRank = null;
+function checkRank() {
+  const r = Ranks.updateRank(state);
+  if (!r) return;
+  if (r.up) {
+    LC.emit('rankchange', r); // the shared leaderboard updates as soon as it may (STEP 9)
+    if (r.reward > 0n) {
+      const name = Ranks.rankAt(r.to).name;
+      const reward = r.reward;
+      enqueue(() => { LC.notice({ icon: 'gift', kicker: 'Rank reward', title: `+${fmtShort(reward)}`, text: `First time reaching ${name}`, kind: 'level', ms: 2400, sound: 'chip_collect' }); return null; });
+    }
+    if (pendingRank) return; // the queued animation reads the rank when it plays
+    pendingRank = { from: r.from };
+    enqueue(() => {
+      const from = pendingRank.from;
+      pendingRank = null;
+      const to = state.rank;
+      if (to <= from) return null; // dropped again before it could play
+      const a = Ranks.rankAt(from), b = Ranks.rankAt(to);
+      LC.emit('rankup', { from, to });
+      return LC.rankFx ? LC.rankFx.up({ from, to, ranks: to - from, newTier: b.tierIndex > a.tierIndex, radiantFirst: b.tier === 'Radiant' && a.tier !== 'Radiant' }) : null;
+    });
+  } else {
+    if (LC.rankFx) LC.rankFx.down({ from: r.from, to: r.to });
+    LC.notice({ icon: 'shield', kicker: 'Rank down', title: Ranks.rankAt(r.to).name, text: `Get back to ${fmtShort(Ranks.rankAt(r.from).chips)} total to climb again`, kind: 'derank', ms: 3000, sound: 'derank' });
+  }
+}
+
+// Several achievements at once show as one note.
+function checkAchievements() {
+  const unlocked = Ach.checkAll(state);
+  if (!unlocked.length) return;
+  const xp = unlocked.reduce((s, u) => s + u.xp, 0);
+  if (unlocked.length === 1) {
+    const a = unlocked[0].achievement;
+    LC.notice({ icon: ACH_ICONS[a.id] || 'award', kicker: 'Achievement unlocked', title: a.name, text: `${a.desc} · +${xpNum(xp)} XP`, ms: 2000, sound: 'rankup_division' });
+  } else {
+    LC.notice({ icon: 'award', kicker: `${unlocked.length} achievements unlocked`, title: unlocked.map(u => u.achievement.name).join(', '), text: `+${xpNum(xp)} XP`, ms: 2400, sound: 'rankup_division' });
+  }
+  unlocked.forEach(({ achievement: a, level }) => { announceLevel(level); LC.emit('achievement', a); });
+}
+
+// --------------------------------------------------- leaderboard "runs" (STEP 9 replaces this)
+function updateRun() {
+  const total = Player.totalChips(state) + inPlay();
+  if (total > state.stats.peakChips) state.stats.peakChips = total;
+  const min = big(CONFIG.MIN_BET);
+  if (state.run) {
+    if (total > state.run.peak) state.run.peak = total;
+    if (total < min && inPlay() === 0n) {
+      state.leaderboard.push({ name: state.name, peak: state.run.peak, date: Date.now(), rank: state.rank });
+      state.leaderboard.sort((a, b) => (b.peak > a.peak ? 1 : b.peak < a.peak ? -1 : 0));
+      state.leaderboard = state.leaderboard.slice(0, 10);
+      state.run = null;
+    }
+  } else if (total >= min) {
+    state.run = { peak: total, started: Date.now() };
+  }
+}
+LC.getLeaderboard = function () {
+  const rows = state.leaderboard.map(r => ({ ...r, current: false }));
+  if (state.run) rows.push({ name: state.name, peak: state.run.peak, date: Date.now(), current: true, rank: state.rank });
+  rows.sort((a, b) => (b.peak > a.peak ? 1 : b.peak < a.peak ? -1 : 0));
+  return rows.slice(0, 10);
+};
+
+// ---------------------------------------------------------- chips & bets
+function afterChange() {
+  updateRun();
+  checkRank();
+  checkAchievements();
+  checkRank(); // achievement XP can level up, and a level up can rank up
+  save();
+  renderHeader();
+  LC.emit('chips', state.wallet);
+}
+LC.afterChange = afterChange;
+
+// ------------------------------------------------------------------ rounds
+// Every round is saved BEFORE its result is shown, together with the already decided result.
+// If the page is refreshed or closed, the round finishes on the next load with that same result,
+// so a refresh can never undo a loss or repeat a win.
+let roundSeq = 0;
+const recoveries = {};
+LC.registerRecovery = (game, fn) => { recoveries[game] = fn; };
+LC.roundActive = game => !!(state.rounds && state.rounds[game]);
+LC.roundData = game => (state.rounds[game] ? state.rounds[game].data : null);
+
+// Start a round: take the bet and save the round in one step. Returns the round id, or null.
+LC.startRound = function (game, amount, data) {
+  if (LC.roundActive(game)) return null; // one round at a time per game (stops double taps)
+  const err = Player.placeBet(state, game, big(amount));
+  if (err) return null;
+  const id = `${Date.now()}-${++roundSeq}`;
+  state.rounds[game] = { id, data };
+  afterChange();
+  return id;
+};
+
+// Save new round details, optionally taking an extra bet (blackjack double/split). Returns true if it worked.
+LC.updateRound = function (game, data, extraBet = 0n) {
+  if (!LC.roundActive(game)) return false;
+  if (extraBet > 0n && Player.placeBet(state, game, big(extraBet))) return false;
+  state.rounds[game].data = data;
+  if (extraBet > 0n) afterChange();
+  else save();
+  return true;
+};
+
+// Finish the round and pay out. Returns the profit, or null if this round was already finished.
+// opts: { stage: element for the small-win glow, lostEls: bet chips to fade on a loss, jackpot, allIn, quiet }
+LC.finishRound = function (game, payout, opts = {}, id = null) {
+  const r = state.rounds[game];
+  if (!r || (id && r.id !== id)) return null;
+  delete state.rounds[game];
+  return settle(game, state.pending[game] || 0n, payout, opts);
+};
+
+// Finish rounds left over from a closed or refreshed page.
+function recoverRounds() {
+  for (const game of Object.keys(state.rounds || {})) {
+    const fn = recoveries[game];
+    let res = null;
+    try { res = fn ? fn(state.rounds[game].data) : null; } catch (e) { console.error(e); }
+    if (!res) continue;
+    const net = LC.finishRound(game, res.payout, { quiet: true });
+    const name = LC.GAMES[game] || game;
+    LC.notice({
+      icon: 'clock', title: `Your unfinished ${name} round finished`, ms: 4000,
+      text: `${res.text ? res.text + ' · ' : ''}${net > 0n ? 'Won +' + fmtShort(net) : net < 0n ? 'Lost ' + fmtShort(-net) : 'Bet returned'}`,
+    });
+  }
+  // Chips on the table without a saved round (only possible from an older version): give them back.
+  for (const game of Object.keys(state.pending || {})) {
+    if (state.rounds[game]) continue;
+    const amt = state.pending[game] || 0n;
+    delete state.pending[game];
+    if (amt > 0n) state.wallet += amt;
+  }
+}
+
+// Finish a round: payout is the total returned to the player (bet included).
+function settle(game, bet, payout, opts = {}) {
+  bet = big(bet);
+  payout = maxBig(0n, big(payout));
+  const before = state.wallet;
+  const result = Player.settleRound(state, game, bet, payout, { allIn: !!opts.allIn, xpBet: opts.xpBet });
+  const ratio = Player.returnRatio(bet, payout);
+  if (result.net > 0n && ratio >= CONFIG.BIG_WIN_AT) state.stats.bigWins++;
+  if (opts.allIn || LC.allIn.active()) LC.allIn.end(result.net > 0n);
+  // Daily missions
+  Missions.ensureToday(state, account.uid);
+  const done = Missions.record(state, { game, bet, payout, net: result.net, ratio, extra: opts.extra || {} });
+  done.forEach(({ def, level, xp }) => {
+    LC.notice({ icon: 'calendar-check', kicker: 'Mission complete', title: def.text, text: `+${xpNum(xp)} XP`, kind: 'level', ms: 2000, sound: 'rankup_division' });
+    announceLevel(level);
+  });
+  // Celebrate first; the wallet rolls up while it plays. Level ups and achievements wait in the queue.
+  if (!opts.quiet) {
+    if (result.net > 0n) {
+      enqueue(() => LC.fx.celebrate({ net: result.net, ratio, stage: opts.stage, jackpot: opts.jackpot, allIn: opts.allIn }));
+    } else if (result.net === 0n && payout > 0n) {
+      enqueue(() => LC.fx.push());
+    } else {
+      LC.fx.lossFade(opts.lostEls || []);
     }
   }
+  // Rank perks: cashback on a loss floats up in blue; the win bonus is already inside the win.
+  if (!opts.quiet && result.cashback > 0n) setTimeout(() => LC.fx.floatWin(`+${fmtShort(result.cashback)} cashback`, opts.stage, 'cashback'), 250);
+  walletRoll(before, state.wallet, result.net > 0n);
+  announceLevel(result.level);
+  afterChange();
+  checkBroke();
+  return result.net;
+}
 
-  LC.start = function () {
-    LC.audio.setMuted(state.muted);
-    refundPending();
-    updateRun();
-    checkAchievements();
+// ------------------------------------------------------------------ ALL IN
+// Every ALL IN: the music cuts out and a heartbeat plays; a drumroll takes over for the reveal.
+// A win plays the ALL IN WIN celebration (and earns 3x XP); a loss plays a glass shatter, then the music returns.
+let heart = null;
+let drum = null;
+LC.allIn = {
+  active: () => !!(heart || drum),
+  begin() {
+    LC.allIn.stopLoops();
+    Sound.cutMusic(true);
+    heart = Sound.loop('allin_heartbeat');
+  },
+  // The final moment (last reel, the ball dropping, the dealer's turn...)
+  reveal() {
+    if (heart) { heart.stop(); heart = null; }
+    if (!drum) drum = Sound.loop('allin_drumroll');
+  },
+  stopLoops() {
+    if (heart) { heart.stop(); heart = null; }
+    if (drum) { drum.stop(); drum = null; }
+  },
+  end(win) {
+    LC.allIn.stopLoops();
+    if (!win) Sound.play('allin_lose');
+    setTimeout(() => Sound.cutMusic(false), win ? 4200 : 700);
+  },
+};
+
+// ------------------------------------------------------------------ going broke
+// Wallet empty + bank has chips: offer a withdrawal. Both empty: a $100 gift.
+let brokeShown = false;
+function checkBroke() {
+  if (Object.keys(state.rounds || {}).length) return;
+  const b = Player.brokeState(state);
+  if (!b) { brokeShown = false; return; }
+  if (brokeShown) return;
+  brokeShown = true;
+  if (b === 'withdraw') {
+    enqueue(() => new Promise(resolve => {
+      LC.modal({
+        title: 'Out of chips!',
+        html: `<p>Your wallet is empty, but you have ${fmtShort(state.bank)} in your bank. Withdraw from your bank?</p>`,
+        buttons: [{ label: 'Not now', cls: 'btn-secondary' }, { label: 'Withdraw', cls: 'btn-main', onClick: () => { LC.go('bank'); setTimeout(() => LC.bankUI && LC.bankUI.open('withdraw'), 300); } }],
+        onClose: resolve,
+      });
+    }));
+  } else {
+    const gift = Player.giveBrokeGift(state);
+    afterChange();
+    enqueue(() => new Promise(resolve => {
+      Sound.play('chip_collect');
+      LC.modal({
+        title: `Here's ${fmtShort(gift)} to get back in the game!`,
+        html: '<p>Your wallet and bank were both empty, so here are some chips to keep playing.</p>',
+        buttons: [{ label: 'Thanks!', cls: 'btn-main' }],
+        onClose: resolve,
+      });
+    }));
+  }
+}
+LC.checkBroke = checkBroke;
+
+// ------------------------------------------------------------------ top bar
+// The wallet rolls up or down instead of jumping: 0.6 s for small changes, up to 2.5 s for huge wins.
+let shownWallet = null;
+let rollRaf = null;
+let rollTarget = null;
+function rollDuration(from, to) {
+  const diff = to > from ? to - from : from - to;
+  const base = from > 0n ? from : 1n;
+  const ratio = Number((diff * 1000n) / base) / 1000;
+  const t = Math.min(1, Math.log10(1 + ratio) / Math.log10(26));
+  return 600 + t * 1900;
+}
+function walletRoll(from, to, win) {
+  if (win && to > from) Sound.play('coin_count', { duration: rollDuration(from, to) / 1000 });
+}
+function animateWallet(target) {
+  const el = $('#tbAmount');
+  if (shownWallet === null) {
+    shownWallet = target;
+    el.textContent = fmtShort(target);
+    return;
+  }
+  if (target === rollTarget || target === shownWallet) return;
+  rollTarget = target;
+  const from = shownWallet;
+  el.classList.remove('up', 'down');
+  void el.offsetWidth;
+  el.classList.add(target > from ? 'up' : 'down');
+  const dur = rollDuration(from, target);
+  const start = performance.now();
+  const diff = target - from;
+  cancelAnimationFrame(rollRaf);
+  const step = now => {
+    const t = Math.min(1, (now - start) / dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    shownWallet = t >= 1 ? target : from + (diff * BigInt(Math.round(e * 1000))) / 1000n;
+    el.textContent = fmtShort(shownWallet);
+    if (t < 1) rollRaf = requestAnimationFrame(step);
+    else rollTarget = null;
+  };
+  rollRaf = requestAnimationFrame(step);
+}
+
+function renderHeader() {
+  animateWallet(state.wallet);
+  $('#tbWallet').title = `Wallet ${fmtFull(state.wallet)} · Bank ${fmtFull(state.bank)}`;
+  $('#tbBank').textContent = `Bank ${fmtShort(state.bank)}`;
+  $('#tbName').textContent = account.displayName;
+  const max = Player.isMaxLevel(state);
+  const need = Player.xpToNext(state.level);
+  const frac = max ? 1 : Math.min(1, state.xp / need);
+  $('#tbRing').style.strokeDashoffset = String(119.38 * (1 - frac));
+  $('#tbLevelNum').textContent = max ? 'MAX' : shortLevel(state.level);
+  $('#tbLevelNum').classList.toggle('long', !max && shortLevel(state.level).length > 3);
+  $('#tbLevel').classList.toggle('max', max);
+  const xpText = x => num(Math.floor(x));
+  $('#tbLevel').title = max ? 'Max level' : `Level ${num(state.level)}: ${xpText(state.xp)} / ${xpText(need)} XP`;
+  $('#tbLevel').dataset.full = max ? `Level ${num(CONFIG.LEVELS.MAX)} · MAX` : `Level ${num(state.level)} · ${xpText(state.xp)} / ${xpText(need)} XP`;
+  $('#tbAvatar').textContent = (account.displayName || '?')[0].toUpperCase();
+  if (shownRank !== state.rank) {
+    shownRank = state.rank;
+    $('#tbRank').innerHTML = `${rankBadge(state.rank, { size: 20 })}<small>${Ranks.rankAt(state.rank).name}</small>`;
+    $('#tbRank').title = Ranks.rankAt(state.rank).name;
+    $('#tbAvatarRank').innerHTML = rankBadge(state.rank, { size: 20 }); // phones: on the avatar (the name is hidden)
+  }
+  const chestsWaiting = (state.cosmetics && state.cosmetics.chests) || 0;
+  $('.tab[data-tab="me"]').classList.toggle('has-dot', chestsWaiting > 0);
+  const shopBtn = $('.me-btn[data-nav="shop"] small');
+  if (shopBtn) shopBtn.textContent = chestsWaiting > 0 ? `${chestsWaiting} chest${chestsWaiting === 1 ? '' : 's'} to open` : 'Cosmetics';
+  // Cash Out: off during a round or with an empty wallet.
+  $$('[data-cashout]').forEach(b => {
+    const game = b.closest('.game-screen').dataset.game;
+    b.disabled = LC.roundActive(game) || state.wallet <= 0n;
+    b.title = b.disabled ? (LC.roundActive(game) ? 'Finish your round first' : 'Your wallet is empty') : 'Move your whole wallet into the bank';
+  });
+}
+
+// ------------------------------------------------------------------ cosmetics
+// Equipped shop items show in every game.
+LC.applyCosmetics = function () {
+  const eq = state.cosmetics.equipped;
+  const root = document.documentElement.style;
+  const felt = Shop.item(eq.felt) || Shop.item('felt_green');
+  root.setProperty('--felt-a', felt.look.a);
+  root.setProperty('--felt-b', felt.look.b);
+  root.setProperty('--felt-c', felt.look.c);
+  root.setProperty('--felt-rim', felt.look.rim);
+  const back = Shop.item(eq.cardback) || Shop.item('back_purple');
+  root.setProperty('--back-a', back.look.a);
+  root.setProperty('--back-b', back.look.b);
+  root.setProperty('--back-dot', back.look.dot);
+  document.body.dataset.chips = (Shop.item(eq.chips) || {}).look?.style || 'classic';
+  document.body.dataset.frame = (Shop.item(eq.frame) || {}).look?.style || 'none';
+  document.body.dataset.effect = (Shop.item(eq.effect) || {}).look?.style || 'coins';
+};
+
+// ------------------------------------------------------------------ Cash Out
+// Moves the entire wallet into the bank, then goes back to the Play tab.
+function cashOut(btn) {
+  const game = btn.closest('.game-screen').dataset.game;
+  const res = Player.cashOut(state, LC.roundActive(game));
+  if (typeof res === 'string') { Sound.play('error'); return; }
+  Sound.play('cashout');
+  LC.fx.flyCoins(btn, $('#tbBank'), 14);
+  afterChange();
+  setTimeout(() => LC.go('play'), 700);
+}
+LC.renderHeader = renderHeader;
+
+// ------------------------------------------------------------------ the full-number bubble
+// Tapping any short amount shows the full number.
+let bubbleTimer = null;
+function showBubble(el) {
+  const full = el.dataset.full;
+  if (!full) return;
+  const b = $('#bubble');
+  const r = el.getBoundingClientRect();
+  b.textContent = full;
+  b.style.left = r.left + r.width / 2 + 'px';
+  b.style.top = r.top + 'px';
+  b.classList.remove('hidden');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => b.classList.add('hidden'), 2200);
+}
+
+// ------------------------------------------------------------------ Play tab
+let tileRenderer = null;
+LC.setTileRenderer = fn => { tileRenderer = fn; };
+function renderPlay() {
+  $('#hello').textContent = `Hey, ${account.displayName}`;
+  renderMissions();
+  if (tileRenderer) tileRenderer($('#tileGrid'), state);
+}
+
+// Today's 3 missions, as a card at the top of the Play tab.
+function renderMissions() {
+  Missions.ensureToday(state, account.uid);
+  const card = $('#missionsCard');
+  const list = state.missions.list.map(m => {
+    const def = Missions.missionDef(m.id);
+    if (!def) return '';
+    const p = Math.min(100, (m.progress / def.target) * 100);
+    return `<div class="mission${m.done ? ' done' : ''}">
+      <span class="m-check">${icon(m.done ? 'check' : 'target', { size: 18 })}</span>
+      <span class="m-body"><b>${esc(def.text)}</b><span class="progress"><i style="width:${p}%"></i></span></span>
+      <span class="m-xp">${m.done ? 'Done' : `${num(m.progress)}/${num(def.target)}`}<small>+${xpNum(Missions.xpFor(def))} XP</small></span>
+    </div>`;
+  }).join('');
+  const now = new Date();
+  const left = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
+  card.innerHTML = `<div class="card-head"><h2 class="card-title">Daily missions</h2><small class="muted">New in ${fmtTime(left).replace(/:\d\d$/, '')}</small></div>${list}`;
+}
+
+function renderMe() {
+  const rank = Ranks.rankAt(state.rank);
+  $('#meTitle').innerHTML = `${esc(account.displayName)} <span class="me-rank" data-nav="ranks" role="button" title="${rank.name}">${rankBadge(state.rank, { size: 30 })}<small>${rank.name}</small></span>`;
+  // Rank badges: one for every tier ever reached (dropping a rank never takes one away).
+  const reached = Ranks.tiersReached(state);
+  const rankRow = Ranks.TIERS.map(t => reached.includes(t)
+    ? `<span class="tier-badge" title="${t}">${tierBadge(t, { size: 44 })}<small>${t}</small></span>`
+    : `<span class="tier-badge locked" title="Reach ${t}">${tierBadge(t, { size: 44, title: false })}<small>${t}</small></span>`).join('');
+  // Level badges: level 10, 25, 50, then one every 100 levels, plus the next one to earn.
+  const earned = Player.levelBadges(state);
+  const next = [...CONFIG.LEVEL_BADGES_EARLY, (Math.floor(state.level / CONFIG.LEVEL_REWARD_EVERY) + 1) * CONFIG.LEVEL_REWARD_EVERY].find(l => l > state.level);
+  const tier = b => (b >= 10000 ? 4 : b >= 1000 ? 3 : 0); // bronze, silver from 1,000, gold at 10,000
+  $('#meBadges').innerHTML = `<div class="card-head"><h2 class="card-title">Rank badges</h2><small class="muted">${reached.length} / ${Ranks.TIERS.length}</small></div>
+    <div class="badge-row tier-row">${rankRow}</div>
+    <div class="card-head"><h2 class="card-title">Level badges</h2><small class="muted">Level 10, 25, 50, then every ${CONFIG.LEVEL_REWARD_EVERY}</small></div>
+    <div class="badge-row">${earned.map(b => `<span class="lvl-badge t${tier(b)}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`).join('')}
+    ${next && next <= CONFIG.LEVELS.MAX ? `<span class="lvl-badge locked" title="Reach level ${num(next)}">${icon('lock', { size: 16 })}<small>${compactLevel(next)}</small></span>` : ''}</div>`;
+  // Game medals: bronze at 100 rounds, silver at 1,000, gold at 10,000 in each game.
+  const M = CONFIG.GAME_MEDALS;
+  const medalRow = Object.entries(LC.GAMES).map(([g, label]) => {
+    const n = (state.stats.games[g] || {}).rounds || 0;
+    const lvl = M.filter(x => n >= x).length; // 0 none, 1 bronze, 2 silver, 3 gold
+    const nextAt = M[lvl];
+    return `<span class="medal m${lvl}" title="${label}: ${num(n)} rounds${nextAt ? ` · next medal at ${num(nextAt)}` : ''}">
+      <i>${icon({ slots: 'cherry', blackjack: 'spade', roulette: 'circle-dot', plinko: 'triangle', mines: 'bomb', crash: 'rocket' }[g] || 'star', { size: 22 })}</i><small>${label}</small></span>`;
+  }).join('');
+  $('#meBadges').insertAdjacentHTML('beforeend', `<div class="card-head"><h2 class="card-title">Game medals</h2><small class="muted">${num(M[0])}, ${num(M[1])} and ${num(M[2])} rounds in each game</small></div>
+    <div class="badge-row">${medalRow}</div>`);
+  const unlocked = LC.achievements.filter(a => state.achievements[a.id]).length;
+  $('#meAch').textContent = `${unlocked} / ${LC.achievements.length} unlocked`;
+  $('#meStats').textContent = state.stats.biggestWin > 0n ? `Biggest win ${fmtShort(state.stats.biggestWin)}` : 'Your records';
+}
+LC.addXP = n => { announceLevel(Player.addXP(state, n)); afterChange(); };
+LC.renderBank = () => renderBank();
+function renderBank() {
+  $('#bankWallet').textContent = fmtShort(state.wallet);
+  $('#bankWallet').dataset.full = fmtFull(state.wallet);
+  $('#bankBank').textContent = fmtShort(state.bank);
+  $('#bankBank').dataset.full = fmtFull(state.bank);
+}
+
+// ------------------------------------------------------------------ screens
+const screens = {};
+let current = null;
+LC.registerScreen = (name, hooks) => { screens[name] = hooks; };
+LC.currentScreen = () => current;
+const isGame = name => GAME_SCREENS.includes(name);
+
+function show(name) {
+  if (name === 'lobby' || name === '') name = 'play';
+  if (!document.getElementById('screen-' + name)) name = 'play';
+  if (name === current) return;
+  const prev = current;
+  // Leaving a game in the middle of a round (for example with the browser's back button):
+  // the round finishes on its own with its already decided result.
+  if (prev && screens[prev] && screens[prev].finishNow && LC.roundActive(prev)) screens[prev].finishNow();
+  current = name;
+  const el = document.getElementById('screen-' + name);
+  $$('.screen').forEach(s => s.classList.toggle('active', s === el));
+  document.body.dataset.screen = name;
+  document.body.classList.toggle('in-game', isGame(name));
+  const tab = el.dataset.tab || (isGame(name) ? 'play' : name);
+  $$('.tab').forEach(t => t.classList.toggle('current', t.dataset.tab === tab));
+  if (isGame(name)) {
+    state.lastGame = name;
     save();
-    renderHeader();
+  }
+  if (prev) Sound.play('screen_swoosh');
+  Sound.music(isGame(name) ? 'game' : 'lobby', LC.themes ? LC.themes.current() : 'classic');
+  if (prev && screens[prev] && screens[prev].onHide) screens[prev].onHide();
+  if (name === 'play') renderPlay();
+  // Opening a game with an empty wallet: offer a withdrawal (or the $100 gift).
+  if (isGame(name)) { brokeShown = false; checkBroke(); }
+  if (name === 'me') renderMe();
+  if (name === 'bank') renderBank();
+  if (screens[name] && screens[name].onShow) screens[name].onShow();
+  window.scrollTo(0, 0);
+}
+LC.go = function (name) {
+  if (location.hash.slice(1) !== name) location.hash = name;
+  else show(name);
+};
 
-    $('#muteBtn').addEventListener('click', () => {
-      state.muted = !state.muted;
-      LC.audio.setMuted(state.muted);
-      save();
-      renderHeader();
-      LC.audio.play('click');
-    });
-    $('#refillBtn').addEventListener('click', claimRefill);
+// A keyboard shortcut should only fire on its own screen, with no dialog open and no text field focused.
+LC.keyAllowed = function (screen, e) {
+  if (current !== screen || LC.modalOpen()) return false;
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return false;
+  if (e.metaKey || e.ctrlKey || e.altKey) return false;
+  return true;
+};
 
-    document.addEventListener('click', e => {
-      const nav = e.target.closest('[data-nav]');
-      if (nav) {
-        e.preventDefault();
-        LC.audio.play('click');
-        LC.go(nav.dataset.nav);
+// ------------------------------------------------------------------ start
+// Every minute: new missions at midnight.
+function tick() {
+  if (Missions.ensureToday(state, account.uid)) { save(); if (current === 'play') renderMissions(); }
+}
+
+// Every tap: the bounce animation and the bubble pop sound (chips play their own clack).
+const TAPPABLE = '.btn, .icon-btn, .tab, .tile, .me-btn, .theme-btn, .tb-wallet, .bcell, .mtile, .pw-eye';
+function onTap(e) {
+  const el = e.target.closest(TAPPABLE);
+  if (!el || el.disabled) return;
+  el.classList.remove('tap');
+  void el.offsetWidth;
+  el.classList.add('tap');
+  setTimeout(() => el.classList.remove('tap'), 320);
+  if (!el.matches('.bcell, .mtile, [data-nav]')) Sound.play('button_tap');
+}
+
+LC.start = function () {
+  Sound.setSettings(state.settings);
+  if (!state.rounds) state.rounds = {};
+  recoverRounds();
+  updateRun();
+  checkAchievements();
+  save();
+  renderHeader();
+
+  document.addEventListener('pointerdown', onTap, true);
+  LC.applyCosmetics();
+  Missions.ensureToday(state, account.uid);
+  document.addEventListener('click', e => {
+    const full = e.target.closest('[data-full]');
+    if (full && full.dataset.full) showBubble(full);
+    const nav = e.target.closest('[data-nav]');
+    if (nav) {
+      e.preventDefault();
+      const target = nav.dataset.nav;
+      // The only confirmation popup besides Delete account: leaving a game mid-round.
+      const hooks = screens[current];
+      const warning = target !== current && hooks && hooks.leaveWarning && LC.roundActive(current) ? hooks.leaveWarning() : null;
+      if (warning) {
+        LC.modal({
+          title: 'Leave this round?',
+          html: `<p>${warning}</p>`,
+          buttons: [{ label: 'Stay', cls: 'btn-secondary' }, { label: 'Leave', cls: 'btn-primary', onClick: () => { hooks.finishNow(); LC.go(target); } }],
+        });
         return;
       }
-      const act = e.target.closest('[data-action]');
-      if (act && act.dataset.action === 'daily') showDailyModal();
-    });
-    $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') LC.closeModal(); });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') {
-        if (LC.modalOpen()) LC.closeModal();
-        else LC.fx.hideBigWin();
-      }
-    });
-    window.addEventListener('hashchange', () => show(location.hash.slice(1) || 'lobby'));
-    // Keep progress safe when the tab is hidden or closed.
-    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+      LC.go(target);
+      return;
+    }
+    const co = e.target.closest('[data-cashout]');
+    if (co && !co.disabled) cashOut(co);
+  });
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') LC.closeModal(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (LC.modalOpen()) LC.closeModal();
+      else LC.fx.skipActive();
+    }
+  });
+  window.addEventListener('hashchange', () => show(location.hash.slice(1) || 'play'));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
-    show(location.hash.slice(1) || 'lobby');
-    setInterval(tick, 1000);
+  show(location.hash.slice(1) || 'play');
+  setInterval(tick, 60000);
+  checkBroke();
+};
 
-    if (dailyInfo().available) setTimeout(showDailyModal, 650);
-  };
-
-  // ------------------------------------------------- console test helpers
-  // Open the browser console and type e.g.  LC.debug.addChips(5000)
-  LC.debug = {
-    addChips(n = 10000) { state.chips += Math.floor(n); afterChange(); return state.chips; },
-    setChips(n) { state.chips = Math.max(0, Math.floor(n)); afterChange(); return state.chips; },
-    goBroke() { state.chips = 0; afterChange(); return 'You are broke: the refill banner should appear.'; },
-    skipRefillTimer() { state.lastRefill = 0; save(); updateRefillUI(); return 'Refill cooldown cleared.'; },
-    nextDay() {
-      if (!state.daily.last) return 'Claim a daily bonus first.';
-      state.daily.last = yesterdayKey();
-      save();
-      renderLobby();
-      showDailyModal();
-      return `Pretending your last claim was yesterday (streak ${state.daily.streak}).`;
-    },
-    addXP(n = 500) { gainXP(Math.floor(n)); afterChange(); return `Level ${state.level}, ${state.xp} XP`; },
-    reset() { LC.resetAll(); },
-  };
-})();
+// ------------------------------------------------- console test helpers
+// Only on this computer (http://localhost). On the live site LC.debug does not exist.
+// Open the browser console and type e.g.  LC.debug.addChips(5000)
+LC.debug = !IS_LOCAL ? null : {
+  addChips(n = 10000) { state.wallet += big(n); afterChange(); return fmtFull(state.wallet); },
+  setChips(n) { state.wallet = maxBig(0n, big(n)); afterChange(); return fmtFull(state.wallet); },
+  goBroke() { state.wallet = 0n; brokeShown = false; afterChange(); checkBroke(); return 'Wallet emptied.'; },
+  setBank(n) { state.bank = maxBig(0n, big(n)); afterChange(); return fmtFull(state.bank); },
+  addChest(n = 1) { state.cosmetics.chests += n; save(); LC.chest.offer(); return `${state.cosmetics.chests} chests`; },
+  nextDay() { state.missions = null; Missions.ensureToday(state, account.uid, 'test-' + Date.now()); save(); renderMissions(); return 'New missions.'; },
+  // Jump to a rank for testing, for example LC.debug.rank('Gold 1') (raises level and chips if needed).
+  rank(name = 'Bronze 1') {
+    const r = Ranks.RANKS.find(x => x.name.toLowerCase() === String(name).toLowerCase());
+    if (!r) return 'Unknown rank. Try "Silver 3" or "Radiant 1".';
+    state.level = Math.max(state.level, r.level);
+    state.xp = 0;
+    const total = state.wallet + state.bank;
+    if (total < r.chips) state.wallet += r.chips - total;
+    afterChange();
+    return r.name;
+  },
+  addXP(n = 500) { announceLevel(Player.addXP(state, Number(n))); afterChange(); return `Level ${state.level}, ${Math.floor(state.xp)} XP`; },
+  celebrate(kind = 'big') {
+    const ratio = { small: 2, big: 8, mega: 40, jackpot: 200 }[kind] || 8;
+    enqueue(() => LC.fx.celebrate({ net: 12345n, ratio, jackpot: kind === 'jackpot', allIn: kind === 'allin', stage: document.querySelector('.screen.active .game-stage') }));
+    return `Showing a ${kind} celebration.`;
+  },
+};

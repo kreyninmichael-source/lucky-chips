@@ -1,0 +1,137 @@
+// 3D Blackjack table (STEP 7): green felt, a padded rail, a card shoe, glossy cards.
+// Cards are thin boxes: the front face shows rank and suit, the back is purple.
+
+const SUITS = { S: '♠', H: '♥', D: '♦', C: '♣' };
+
+export function create(THREE, api) {
+  const scene = new THREE.Scene();
+  scene.environment = api.envMap();
+  // felt with the table text printed on it
+  const feltTex = (() => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+    const x = c.getContext('2d');
+    const gr = x.createRadialGradient(512, 300, 40, 512, 320, 620); gr.addColorStop(0, '#1f8a4c'); gr.addColorStop(1, '#0c4a28');
+    x.fillStyle = gr; x.fillRect(0, 0, 1024, 640);
+    // (the table text stays in the 2D layer on top, so it always matches config.js)
+    x.strokeStyle = 'rgba(255, 255, 255, 0.35)'; x.lineWidth = 4; x.beginPath(); x.arc(512, 1150, 700, Math.PI * 1.22, Math.PI * 1.78); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  })();
+  const felt = new THREE.Mesh(new THREE.PlaneGeometry(10, 6.25), new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.95 }));
+  felt.position.z = -0.05;
+  scene.add(felt);
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 16, 96), new THREE.MeshPhysicalMaterial({ color: 0x3a1d0c, roughness: 0.4, clearcoat: 1 }));
+  rail.scale.set(5.2, 3.4, 1); rail.position.z = 0.02;
+  scene.add(rail);
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.5), new THREE.MeshPhysicalMaterial({ color: 0x1a1a22, roughness: 0.3, clearcoat: 1 }));
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  const HOME = new THREE.Vector3(0, -3.2, 8);
+  camera.position.copy(HOME);
+  camera.lookAt(0, 0, 0);
+  const ambient = new THREE.AmbientLight(0xffffff, 1.4);
+  const key = new THREE.DirectionalLight(0xffffff, 1.8);
+  key.position.set(1, -2, 7);
+  scene.add(ambient, key);
+
+  const SHOE = new THREE.Vector3(3.2, 2.2, 0.3);
+  shoe.position.set(SHOE.x + 0.1, SHOE.y + 0.1, 0.25); shoe.rotation.z = -0.2;
+  scene.add(shoe);
+  const geo = new THREE.BoxGeometry(0.9, 1.26, 0.02);
+  const backMat = new THREE.MeshPhysicalMaterial({ color: 0x5b3fd6, roughness: 0.45, clearcoat: 0.6 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6 });
+  const faceCache = new Map();
+  function faceMat(card) {
+    const id = card.rank + card.suit;
+    if (!faceCache.has(id)) {
+      const red = card.suit === 'H' || card.suit === 'D';
+      faceCache.set(id, new THREE.MeshStandardMaterial({ map: api.textTexture({ text: card.rank + SUITS[card.suit], bg: '#fbfaf5', color: red ? '#c62828' : '#1a1a1a', w: 160, h: 224, font: "52px 'Lilita One', sans-serif" }), roughness: 0.5 }));
+    }
+    return faceCache.get(id);
+  }
+  // Box faces: +x, -x, +y, -y, +z (front), -z (back)
+  const makeCard = card => new THREE.Mesh(geo, [edgeMat, edgeMat, edgeMat, edgeMat, faceMat(card), backMat]);
+
+  let dealer = []; // meshes
+  let hands = [[]]; // player hands of meshes
+  let activeHand = -1;
+  const dealerPos = i => new THREE.Vector3(-0.5 + i * 0.62, 1.6, 0.01 * i);
+  function handPos(h, i) {
+    const n = hands.length;
+    const x0 = (h - (n - 1) / 2) * (n > 2 ? 1.9 : 2.4);
+    return new THREE.Vector3(x0 - 0.3 + i * 0.45, -1.3 + i * 0.12, 0.01 * i);
+  }
+  function relayout(ms = 250) {
+    const jobs = [];
+    hands.forEach((cards, h) => cards.forEach((m, i) => {
+      const from = m.position.clone();
+      const to = handPos(h, i);
+      jobs.push(api.tween({ ms, ease: 'out', update: k => m.position.lerpVectors(from, to, k) }));
+    }));
+    return Promise.all(jobs);
+  }
+
+  async function deal({ seat, hand, index, card, faceDown }) {
+    const m = makeCard(card);
+    m.position.copy(SHOE);
+    m.rotation.y = Math.PI; // back up while it slides
+    scene.add(m);
+    let to;
+    if (seat === 'dealer') { dealer[index] = m; to = dealerPos(index); } else { while (hands.length <= hand) hands.push([]); hands[hand][index] = m; to = handPos(hand, index); }
+    const from = m.position.clone();
+    await api.tween({ ms: 320, ease: 'out', update: k => { m.position.lerpVectors(from, to, k); m.position.z += Math.sin(k * Math.PI) * 0.4; } });
+    if (!faceDown) await api.tween({ ms: 200, ease: 'out', update: k => { m.rotation.y = Math.PI * (1 - k); } });
+  }
+
+  async function flip({ index, cinematic }) {
+    const m = dealer[index];
+    if (!m) return;
+    if (cinematic) {
+      const p0 = camera.position.clone();
+      const to = m.position.clone().add(new THREE.Vector3(0, -1.2, 2.2));
+      await api.tween({ ms: api.time('--t3d-camera'), ease: 'inOut', real: true, update: k => { camera.position.lerpVectors(p0, to, k); camera.lookAt(m.position); } });
+      // The corner lifts slowly...
+      await api.tween({ ms: 900, ease: 'inOut', update: k => { m.rotation.x = -0.35 * k; m.position.z = 0.15 * k; } });
+      api.slowmo(api.config.CINEMATIC.SLOWMO);
+    }
+    await api.tween({ ms: cinematic ? 600 : 300, ease: 'out', update: k => { m.rotation.y = Math.PI * (1 - k); } });
+    m.rotation.set(0, 0, 0);
+    m.position.z = 0.01 * index;
+    if (cinematic) {
+      api.slowmo(1);
+      await api.wait(400);
+      const p0 = camera.position.clone();
+      await api.tween({ ms: api.time('--t3d-camera'), ease: 'inOut', real: true, update: k => { camera.position.lerpVectors(p0, HOME, k); camera.lookAt(0, 0, 0); } });
+    }
+  }
+
+  async function split(h) {
+    const moved = hands[h].pop();
+    hands.splice(h + 1, 0, moved ? [moved] : []);
+    await relayout();
+  }
+
+  async function clear() {
+    const all = [...dealer, ...hands.flat()].filter(Boolean);
+    await Promise.all(all.map(m => {
+      const from = m.position.clone();
+      return api.tween({ ms: 260, ease: 'in', update: k => m.position.lerpVectors(from, SHOE, k) });
+    }));
+    all.forEach(m => scene.remove(m));
+    dealer = [];
+    hands = [[]];
+    activeHand = -1;
+  }
+
+  return {
+    scene, camera, deal, flip, split, clear,
+    setActiveHand(h) { activeHand = h; },
+    update() {
+      hands.forEach((cards, h) => cards.forEach(m => { if (m) m.material[4].emissive && m.material[4].emissive.setRGB(h === activeHand ? 0.12 : 0, h === activeHand ? 0.09 : 0, 0); }));
+    },
+    resize(w, h) { camera.position.z = HOME.z = w / h < 1 ? 11 : 8; },
+    setDramatic(on) { ambient.intensity = on ? 0.35 : 1.4; },
+    dispose() {
+      geo.dispose(); backMat.dispose(); edgeMat.dispose();
+      faceCache.forEach(m => { m.map.dispose(); m.dispose(); });
+    },
+  };
+}

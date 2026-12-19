@@ -1,1 +1,18 @@
+# macOS
 .DS_Store
+
+# Never commit secrets: private keys, service account files, env files, tokens
+.env
+.env.*
+*.pem
+*.key
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+credentials*.json
+
+# Tools (not used by the game, but never commit them if they appear)
+node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log
