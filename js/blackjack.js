@@ -228,6 +228,7 @@ import { createBetPanel } from './betpanel.js';
       return;
     }
     panel.remember();
+    if (allInRound) LC.allIn.begin();
     roundId = id;
     round = next;
     phase = 'dealing';
@@ -290,6 +291,7 @@ import { createBetPanel } from './betpanel.js';
       if (move === 'double') msg('Doubled! One card only…');
     }
     if (round.phase !== 'player') phase = 'dealer';
+    if (round.phase !== 'player' && allInRound) LC.allIn.reveal();
     await animate(events);
     await afterMove();
   }
@@ -314,6 +316,7 @@ import { createBetPanel } from './betpanel.js';
     }
     if (outcomes.includes('blackjack')) st.blackjacks++;
     if (round.hands.some((h, i) => h.doubled && (outcomes[i] === 'win'))) st.doubleWins++;
+    if (round.hands.length > 1 && outcomes.some(o => o === 'win')) st.splitWins = (st.splitWins || 0) + 1;
 
     // Mark each hand and show the dealer's hole card.
     round.hands.forEach((h, i) => {

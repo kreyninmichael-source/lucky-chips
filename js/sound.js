@@ -13,6 +13,7 @@ let ZZ = null; // the ZzFX module, loaded after the first tap
 let sounds = {};
 let loops = {};
 let ducked = false;
+let cut = false; // ALL IN: the music cuts out completely
 let unlocking = null;
 const sampleCache = new Map();
 const files = new Map(); // name -> 'missing' | 'present' | AudioBuffer
@@ -184,6 +185,11 @@ export function duck(on) {
   ducked = !!on;
   Music.applyVolume();
 }
+// ALL IN: the music cuts out, and fades back in afterwards.
+export function cutMusic(on) {
+  cut = !!on;
+  Music.fadeTo(Music.level(), on ? 200 : 1000);
+}
 
 // ------------------------------------------------------------------ music
 const MUSIC_FADE_MS = 1000;
@@ -196,8 +202,20 @@ const Music = {
   probedOnce: false,
   fadeRaf: null,
   level() {
-    if (settings.muted) return 0;
+    if (settings.muted || cut) return 0;
     return ducked ? Math.min(settings.music, 0.2) : settings.music;
+  },
+  fadeTo(target, ms) {
+    const el = this.els[this.current];
+    if (!el || !this.playing || this.fadeRaf) { this.applyVolume(); return; }
+    const from = el.volume;
+    const start = performance.now();
+    const step = now => {
+      const t = Math.min(1, (now - start) / ms);
+      el.volume = from + (target - from) * t;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   },
   applyVolume() {
     const el = this.els[this.current];

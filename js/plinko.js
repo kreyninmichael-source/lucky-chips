@@ -195,6 +195,10 @@ import { createBetPanel } from './betpanel.js';
     const id = LC.startRound('plinko', bet, { path: d.path, slot: d.slot, payout });
     if (!id) { allInRound = false; return; }
     panel.remember();
+    if (allInRound) {
+      LC.allIn.begin();
+      setTimeout(() => LC.allIn.reveal(), 1300);
+    }
     busy = true;
     litSlot = -1;
     renderButtons();
@@ -204,7 +208,8 @@ import { createBetPanel } from './betpanel.js';
     draw();
     const m = Plinko.multiplierFor(d.slot);
     LC.sound.play('plinko_land', { multiplier: m });
-    const net = LC.finishRound('plinko', payout, { stage: els.stage, allIn: allInRound }, id);
+    if (m >= 1000) LC.state.stats.plinkoEdge = (LC.state.stats.plinkoEdge || 0) + 1;
+    const net = LC.finishRound('plinko', payout, { stage: els.stage, allIn: allInRound, extra: { multiplier: m } }, id);
     allInRound = false;
     // Wins get a short line; losses get no text.
     msg(net !== null && net > 0n ? `${m}×` : '', net > 0n ? 'good' : '');

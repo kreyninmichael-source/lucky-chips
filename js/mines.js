@@ -71,6 +71,7 @@ import { createBetPanel } from './betpanel.js';
     const id = LC.startRound('mines', bet, save(next));
     if (!id) { allInRound = false; return; }
     panel.remember();
+    if (allInRound) LC.allIn.begin();
     round = next;
     roundId = id;
     resetTiles();
@@ -90,7 +91,8 @@ import { createBetPanel } from './betpanel.js';
       LC.sound.play('mines_boom');
       LC.fx.flashRed();
       revealAll();
-      LC.finishRound('mines', 0n, { stage: els.stage, allIn: allInRound }, roundId);
+      noteGems(round.revealed.length - 1, false);
+      LC.finishRound('mines', 0n, { stage: els.stage, allIn: allInRound, extra: { gems: round.revealed.length - 1 } }, roundId);
       allInRound = false;
       msg('');
       render();
@@ -109,6 +111,13 @@ import { createBetPanel } from './betpanel.js';
     render();
   }
 
+  // For achievements: most gems in one round, and rounds where every gem was found.
+  function noteGems(gems, cleared) {
+    const st = LC.state.stats;
+    st.maxGemsRound = Math.max(st.maxGemsRound || 0, gems);
+    if (cleared) st.minesClears = (st.minesClears || 0) + 1;
+  }
+
   function cashOut() {
     if (!playing() || !Mines.canCashOut(round)) return;
     const found = round.revealed.length;
@@ -116,7 +125,8 @@ import { createBetPanel } from './betpanel.js';
     if (payout === null) return;
     revealAll();
     LC.sound.play('cashout');
-    const net = LC.finishRound('mines', payout, { stage: els.stage, allIn: allInRound }, roundId);
+    noteGems(found, found === Mines.safeTilesTotal(round));
+    const net = LC.finishRound('mines', payout, { stage: els.stage, allIn: allInRound, extra: { gems: found } }, roundId);
     allInRound = false;
     if (net !== null) msg(`Cashed out after ${found} gem${found === 1 ? '' : 's'}`, 'good');
     render();

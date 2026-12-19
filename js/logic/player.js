@@ -16,6 +16,14 @@ export function newStats() {
     spins: 0, jackpots: 0, bigWins: 0,
     blackjacks: 0, doubleWins: 0, bjStreak: 0, bjBestStreak: 0,
     straightWins: 0,
+    // all games together
+    winStreak: 0, bestWinStreak: 0, megaWins: 0,
+    allInWins: 0, allInLosses: 0, biggestAllInWin: 0n,
+    // game details (for achievements)
+    splitWins: 0, zeroWins: 0, plinkoEdge: 0, maxGemsRound: 0, minesClears: 0,
+    crashBest: 0, paperHands: 0,
+    // bank, shop, missions, chests, broke gifts
+    deposits: 0, purchases: 0, missionDays: 0, chestsOpened: 0, brokeGifts: 0,
     games: Object.fromEntries(GAMES.map(g => [g, gameStats()])),
   };
 }
@@ -95,8 +103,9 @@ export function placeBet(state, game, amount) {
 }
 
 // Finish a round. `bet` = everything bet this round, `payout` = everything returned (bet included).
+// opts: { allIn: true for an ALL IN round (a win then earns ALL_IN_WIN_XP_MULT x XP) }
 // Returns { net, xp, level } where level is the result of addXP.
-export function settleRound(state, game, bet, payout) {
+export function settleRound(state, game, bet, payout, opts = {}) {
   const st = state.stats;
   const gs = st.games[game];
   state.pending[game] = maxBig(0n, (state.pending[game] || 0n) - bet);
@@ -118,11 +127,21 @@ export function settleRound(state, game, bet, payout) {
   } else {
     gs.pushes++;
   }
+  // Win streaks across all games (a push doesn't break or extend a streak).
+  if (net > 0n) { st.winStreak = (st.winStreak || 0) + 1; st.bestWinStreak = Math.max(st.bestWinStreak || 0, st.winStreak); }
+  else if (net < 0n) st.winStreak = 0;
+  if (net > 0n && returnRatio(bet, payout) >= CONFIG.MEGA_WIN_AT) st.megaWins = (st.megaWins || 0) + 1;
+  if (opts.allIn) {
+    if (net > 0n) {
+      st.allInWins = (st.allInWins || 0) + 1;
+      if (net > (st.biggestAllInWin || 0n)) st.biggestAllInWin = net;
+    } else if (net < 0n) st.allInLosses = (st.allInLosses || 0) + 1;
+  }
 
   // Remember recent bet sizes (for the level-up bonus cap).
   state.recentBets = [...(state.recentBets || []), bet].slice(-CONFIG.LEVEL_BONUS.AVG_BET_ROUNDS);
 
-  const xp = xpForRound(bet, net);
+  const xp = xpForRound(bet, net) * (opts.allIn && net > 0n ? CONFIG.ALL_IN_WIN_XP_MULT : 1);
   const level = addXP(state, xp);
   const total = totalChips(state);
   if (total > st.peakChips) st.peakChips = total;
@@ -133,4 +152,46 @@ export function settleRound(state, game, bet, payout) {
 export function returnRatio(bet, payout) {
   if (bet <= 0n) return 0;
   return Number((payout * 1000n) / bet) / 1000;
+}
+
+// ------------------------------------------------------------- bank
+// Moving chips between the wallet and the bank. Not allowed during a round.
+// Returns an error message or null.
+export function deposit(state, amount, roundActive = false) {
+  if (roundActive) return 'Finish your round first.';
+  if (typeof amount !== 'bigint' || amount <= 0n) return 'Pick an amount above $0.';
+  if (amount > state.wallet) return 'That is more than your wallet.';
+  state.wallet -= amount;
+  state.bank += amount;
+  state.stats.deposits = (state.stats.deposits || 0) + 1;
+  return null;
+}
+export function withdraw(state, amount, roundActive = false) {
+  if (roundActive) return 'Finish your round first.';
+  if (typeof amount !== 'bigint' || amount <= 0n) return 'Pick an amount above $0.';
+  if (amount > state.bank) return 'That is more than your bank.';
+  state.bank -= amount;
+  state.wallet += amount;
+  return null;
+}
+// Cash Out: the whole wallet goes into the bank. Returns the amount moved, or an error message.
+export function cashOut(state, roundActive = false) {
+  const amount = state.wallet;
+  const err = deposit(state, amount, roundActive);
+  return err || amount;
+}
+
+// ------------------------------------------------------------- going broke
+// 'withdraw' = the wallet is empty but the bank has chips; 'gift' = both are empty; null = fine.
+export function brokeState(state) {
+  if (state.wallet >= big(CONFIG.MIN_BET)) return null;
+  return state.bank > 0n ? 'withdraw' : 'gift';
+}
+export function giveBrokeGift(state) {
+  if (brokeState(state) !== 'gift') return 0n;
+  const gift = big(CONFIG.BROKE_GIFT);
+  state.wallet += gift;
+  state.stats.bonusChips += gift;
+  state.stats.brokeGifts = (state.stats.brokeGifts || 0) + 1;
+  return gift;
 }

@@ -173,6 +173,7 @@ import { createBetPanel } from './betpanel.js';
     const id = LC.startRound('crash', bet, { bet, point: next.point, startedAt });
     if (!id) { allInRound = false; return; }
     panel.remember();
+    if (allInRound) LC.allIn.begin();
     round = next;
     roundId = id;
     flight = { startedAt, fastFrom: null };
@@ -191,7 +192,10 @@ import { createBetPanel } from './betpanel.js';
     if (payout === null) return; // too early (1.00x) or too late: the loop shows the crash
     stopEngine();
     LC.sound.play('cashout');
-    const net = LC.finishRound('crash', payout, { stage: els.stage, allIn: allInRound }, roundId);
+    const st = LC.state.stats;
+    st.crashBest = Math.max(st.crashBest || 0, m);
+    if (m < 110) st.paperHands = (st.paperHands || 0) + 1;
+    const net = LC.finishRound('crash', payout, { stage: els.stage, allIn: allInRound, extra: { cashedAt: m } }, roundId);
     allInRound = false;
     setMult(m, 'cashed');
     if (net !== null) msg(`Cashed out at ${fmtX(m)}`, 'good');

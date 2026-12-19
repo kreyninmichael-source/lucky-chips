@@ -12,6 +12,8 @@ import * as Mines from '../logic/mines.js';
 import * as Crash from '../logic/crash.js';
 import * as Player from '../logic/player.js';
 import * as Account from '../logic/account.js';
+import * as Shop from '../logic/shop.js';
+import * as Missions from '../logic/missions.js';
 
 const pct = x => (x * 100).toFixed(2) + '%';
 const yieldNow = () => new Promise(r => setTimeout(r, 0));
@@ -22,7 +24,7 @@ const SHORT = 10000;
 function newState(wallet = 1000) {
   return {
     wallet: big(wallet), bank: 0n, xp: 0, level: 1, recentBets: [], pending: {},
-    achievements: {}, stats: Player.newStats(),
+    achievements: {}, stats: Player.newStats(), cosmetics: Shop.defaultCosmetics(), missions: null,
   };
 }
 
@@ -358,6 +360,100 @@ export const TESTS = [
       const weak = Account.passwordStrength('password');
       const strong = Account.passwordStrength('Purple-Tiger-42!');
       return { pass: !!short && !!mismatch && ok === null && weak.score <= 1 && strong.score === 4, detail: `"password" = ${weak.label}, "Purple-Tiger-42!" = ${strong.label}` };
+    },
+  },
+
+  // ---------------- bank, broke, ALL IN
+  {
+    group: 'Bank', name: 'Deposit and withdraw move chips; not more than you have; not during a round',
+    run: () => {
+      const s = newState(1000);
+      const e1 = Player.deposit(s, 400n);
+      const e2 = Player.withdraw(s, 100n);
+      const tooMuch = Player.deposit(s, 10000n);
+      const midRound = Player.deposit(s, 1n, true);
+      return { pass: !e1 && !e2 && !!tooMuch && !!midRound && s.wallet === 700n && s.bank === 300n, detail: `Wallet ${fmtFull(s.wallet)}, bank ${fmtFull(s.bank)}` };
+    },
+  },
+  {
+    group: 'Bank', name: 'Cash Out moves the whole wallet into the bank',
+    run: () => {
+      const s = newState(1234);
+      const moved = Player.cashOut(s);
+      return { pass: moved === 1234n && s.wallet === 0n && s.bank === 1234n, detail: `Moved ${fmtFull(moved)}` };
+    },
+  },
+  {
+    group: 'Bank', name: 'Going broke: offer a withdrawal if the bank has chips, otherwise a $100 gift (once)',
+    run: () => {
+      const a = newState(0); a.bank = 500n;
+      const b = newState(0);
+      const offer = Player.brokeState(a);
+      const gift = Player.giveBrokeGift(b);
+      const again = Player.giveBrokeGift(b);
+      return { pass: offer === 'withdraw' && gift === 100n && again === 0n && b.wallet === 100n, detail: `Bank case: ${offer}. Empty case: +${fmtFull(gift)}` };
+    },
+  },
+  {
+    group: 'ALL IN', name: 'A winning ALL IN earns 3x XP and is counted in the stats',
+    run: () => {
+      const a = newState(1000);
+      Player.placeBet(a, 'slots', 1000n);
+      const r1 = Player.settleRound(a, 'slots', 1000n, 2000n, { allIn: true });
+      const b = newState(1000);
+      Player.placeBet(b, 'slots', 1000n);
+      const r2 = Player.settleRound(b, 'slots', 1000n, 2000n);
+      return { pass: Math.abs(r1.xp - r2.xp * 3) < 1e-9 && a.stats.allInWins === 1 && a.stats.biggestAllInWin === 1000n, detail: `ALL IN XP ${r1.xp.toFixed(1)} vs normal ${r2.xp.toFixed(1)}` };
+    },
+  },
+
+  // ---------------- shop, chests, missions
+  {
+    group: 'Shop', name: 'Prices by rarity; buying takes wallet chips; can equip only owned items',
+    run: () => {
+      const s = newState(60000);
+      const notOwned = Shop.equip(s, 'felt_blue');
+      const e = Shop.buy(s, 'felt_purple'); // rare, $50,000
+      const twice = Shop.buy(s, 'felt_purple');
+      const poor = Shop.buy(s, 'felt_gold'); // epic, $1M
+      const eq = Shop.equip(s, 'felt_purple');
+      return { pass: !!notOwned && !e && !!twice && !!poor && !eq && s.wallet === 10000n && s.cosmetics.equipped.felt === 'felt_purple', detail: `Wallet after a Rare item: ${fmtFull(s.wallet)}` };
+    },
+  },
+  {
+    group: 'Shop', name: 'Mystery chest odds are about 60 / 28 / 10 / 2',
+    run: () => {
+      const rng = createRng(77);
+      const counts = { common: 0, rare: 0, epic: 0, legendary: 0 };
+      const n = 20000;
+      for (let i = 0; i < n; i++) {
+        const s = newState(0);
+        s.cosmetics.chests = 1;
+        counts[Shop.openChest(s, rng).rarity]++;
+      }
+      const p = k => counts[k] / n;
+      const ok = Math.abs(p('common') - 0.6) < 0.015 && Math.abs(p('rare') - 0.28) < 0.015 && Math.abs(p('epic') - 0.1) < 0.01 && Math.abs(p('legendary') - 0.02) < 0.005;
+      return { pass: ok, detail: Object.keys(counts).map(k => `${k} ${pct(p(k))}`).join(' · ') };
+    },
+  },
+  {
+    group: 'Shop', name: 'A chest every 10 levels',
+    run: () => ({ pass: Shop.chestsForLevels(9, 10) === 1 && Shop.chestsForLevels(10, 19) === 0 && Shop.chestsForLevels(5, 31) === 3, detail: 'Level 9→10: 1 chest · 5→31: 3 chests' }),
+  },
+  {
+    group: 'Missions', name: '3 missions a day, the same all day, new ones the next day; they give XP only',
+    run: () => {
+      const a = newState(1000);
+      Missions.ensureToday(a, 'u1', '2026-12-18');
+      const b = newState(1000);
+      Missions.ensureToday(b, 'u1', '2026-12-18');
+      const same = a.missions.list.map(m => m.id).join() === b.missions.list.map(m => m.id).join();
+      const newDay = Missions.ensureToday(a, 'u1', '2026-12-19');
+      const s = newState(1000);
+      s.missions = { day: 'x', list: [{ id: 'play20', progress: 19, done: false, seen: [] }], allDone: false };
+      const walletBefore = s.wallet;
+      const done = Missions.record(s, { game: 'slots', bet: 1n, payout: 0n, net: -1n, ratio: 0, extra: {} });
+      return { pass: same && newDay && a.missions.list.length === 3 && done.length === 1 && s.wallet - walletBefore === done[0].level.bonus, detail: `Today: ${b.missions.list.map(m => m.id).join(', ')}` };
     },
   },
 

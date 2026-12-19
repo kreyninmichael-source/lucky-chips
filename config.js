@@ -37,10 +37,39 @@ export const CONFIG = {
 
   // XP each achievement gives (achievements never give chips).
   ACHIEVEMENT_XP: {
-    first_win: 25, first_jackpot: 150, hot_streak: 100, high_roller: 100, whale: 200,
-    natural: 30, double_trouble: 40, lucky_number: 60, big_winner: 60, spin_doctor: 60,
-    explorer: 50, rising_star: 100, regular: 200, ten_grand: 100, loyal: 100, comeback: 20,
+    first_win: 25, streak_5: 100, streak_10: 300, explorer: 60, big_winner: 60, mega_winner: 200,
+    first_allin_win: 150, fearless: 400, heartbreak: 30, first_jackpot: 250, spin_doctor: 80,
+    natural: 40, double_trouble: 50, split_decision: 60, lucky_number: 80, zero_hero: 150,
+    pachinko_pro: 80, edge_lord: 500, gem_hunter: 120, minesweeper: 400, to_the_moon: 250, paper_hands: 30,
+    high_roller: 100, whale: 300, ten_grand: 100, millionaire: 400, safe_keeper: 40, fashionista: 60,
+    collector: 300, busy_day: 150, treasure: 80, rising_star: 100, regular: 200, veteran: 500, comeback: 20,
   },
+
+  // ALL IN: XP for a winning ALL IN round is multiplied by this.
+  ALL_IN_WIN_XP_MULT: 3,
+
+  // Going broke: if the wallet AND the bank are both $0, the player gets this many chips.
+  BROKE_GIFT: 100,
+
+  // ------------------------------------------------------------ shop (cosmetics only)
+  // Prices by rarity. Every shop item uses the price of its rarity.
+  SHOP_PRICES: {
+    common: 5000,
+    rare: 50000,
+    epic: 1000000,
+    legendary: 100000000,
+  },
+
+  // ------------------------------------------------------------ mystery chests
+  CHEST_EVERY_LEVELS: 10, // a chest every 10 levels
+  // Chance (percent) of each rarity when a chest opens.
+  CHEST_ODDS: { common: 60, rare: 28, epic: 10, legendary: 2 },
+  // If every item is already owned, a chest gives this much XP instead.
+  CHEST_DUPLICATE_XP: 300,
+
+  // ------------------------------------------------------------ daily missions (XP only)
+  MISSIONS_PER_DAY: 3,
+  MISSION_XP: { easy: 120, medium: 250, hard: 500 },
 
   // Win celebration sizes, by how many times the bet came back.
   BIG_WIN_AT: 5, // 5x to 24x = Big win

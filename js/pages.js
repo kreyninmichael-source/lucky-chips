@@ -44,7 +44,7 @@
         ${card('Overall win rate', pct(wins, rounds) + '%', '', `${num(wins)} wins in ${num(rounds)} rounds`)}
         ${card('Total bet', m(st.totalBet), '', 'every chip you have wagered')}
         ${card('Peak chips', m(st.peakChips), '', 'most chips held at once')}
-        ${card('Bonus chips', m(st.bonusChips), '', 'daily, refills and level ups')}
+        ${card('Bonus chips', m(st.bonusChips), '', 'level ups and the broke gift')}
       </div>
 
       <h3 class="section-h">Win rate per game</h3>
@@ -63,8 +63,10 @@
         ${card('Best blackjack streak', num(st.bjBestStreak))}
         ${card('Roulette numbers hit', num(st.straightWins))}
         ${card('Big wins', num(st.bigWins))}
-        ${card('Login streak', `${s.daily.streak} / 7`)}
-        ${card('Refills claimed', num(st.refills || 0))}
+        ${card('ALL IN wins', num(st.allInWins || 0), st.allInWins ? 'pos' : '')}
+        ${card('ALL IN losses', num(st.allInLosses || 0))}
+        ${card('Biggest ALL IN win', m(st.biggestAllInWin || 0n), 'gold')}
+        ${card('Best win streak', num(st.bestWinStreak || 0))}
       </div>`;
   }
 
@@ -81,6 +83,13 @@
         const [cur, target] = a.prog(s);
         const p = Math.min(100, (cur / target) * 100);
         extra = `<div class="progress"><i style="width:${p}%"></i></div><small class="muted">${num(Math.min(cur, target))} / ${num(target)}</small>`;
+      }
+      if (a.hidden && !when) {
+        return `<div class="ach secret">
+        <div class="ach-icon">${LC.icon('lock')}</div>
+        <div class="ach-text"><b>???</b><span>A secret achievement. Keep playing to find it.</span></div>
+        ${a.xp ? `<div class="ach-reward">+${num(a.xp)} XP</div>` : ''}
+      </div>`;
       }
       return `<div class="ach${when ? ' got' : ''}">
         <div class="ach-icon">${LC.icon(a.icon)}</div>

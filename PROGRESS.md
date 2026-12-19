@@ -36,7 +36,7 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - The API key is locked to: kreyninmichael-source.github.io, lucky-chips-31c6e.firebaseapp.com, localhost:8765 and 127.0.0.1:8765. Checked: another website gets "Permission denied", your addresses work.
   - Tested against the real project with throwaway accounts (all deleted afterwards): account creation, login with different capitals, wrong password, duplicate username, the password warning, saving online, two devices (newest wins), staying logged in, log out, delete account (wrong and right password), and 9 security checks (another player can't read, change or delete your data, can't use your name, the 30-second limit, nothing else writable).
 
-- **STEP 3: New look, navigation and sound (built and tested, waiting for your review)**
+- **STEP 3: New look, navigation and sound**
   - `theme.css` holds every color, font, size and timing as variables. Lilita One + Nunito fonts, Lucide icons (`js/icons.js`, SVGs in `assets/icons/lucide/`), no emoji icons in menus.
   - Top bar (name, wallet rolling 0.6–2.5 s, "Bank $X", level ring), 5 tabs (bottom on phones, top on laptops), Play tab with Continue button and SVG game tiles (NEW/HOT tags), Me tab (Stats, Achievements, Shop, Settings). Bank, Ranks and Shop pages are placeholders until STEPS 4 and 6.
   - Shared bet panel in all 6 games (`js/betpanel.js`): chips with the spec colors, Clear, Undo, Rebet, Double, 10/25/50%, number pad, main button + ALL IN (basic: bets the whole wallet; STEP 4 adds the heartbeat, drumroll and 3x XP). Roulette chips go on the last tapped table spot; the table clears after each spin and Rebet puts the bets back.
@@ -44,7 +44,19 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Win celebrations per the spec (small glow + float, BIG WIN, MEGA WIN, JACKPOT / ALL IN WIN, PUSH, skip after 1 s); losses fade quietly with no text. One popup at a time (queue).
   - Sound manager (`js/sound.js`) + every spec sound generated with ZzFX (`js/sounds.js`), file override from `assets/sounds/`, music from `assets/music/` with 1 s crossfades and ducking. Settings: music/effects sliders, mute, Sound test page.
   - Browser check passed (laptop + phone): tabs, every game, bet panel buttons, number pad, roulette spots, ALL IN, celebrations, no console errors.
-  - Not yet done: I haven't looked through the final screenshots for visual polish, and the sounds need your ears (Settings → Sound test).
+
+- **STEP 4: Wallet, bank, chips, ALL IN and shop** (plus a polish pass you asked for)
+  - Bank tab: wallet and bank cards, Deposit / Withdraw with 10%, 25%, 50%, All and a typed amount; coins fly between the cards with bank_deposit / bank_withdraw. Locked during a round.
+  - Cash Out in every game: whole wallet into the bank, cashout sound, coins fly to the top bar, back to Play. Off during a round or with an empty wallet.
+  - Going broke: empty wallet + chips in the bank -> "Out of chips! Withdraw from your bank?" (shown after a losing round or when opening a game, not right after a Cash Out). Both empty -> automatic $100 gift with a popup.
+  - Daily bonus and free refills removed. The only free chips: the $100 broke gift and level-up bonuses.
+  - ALL IN: music cuts out, heartbeat, drumroll for the final moment (last reel, ball drop, dealer's turn, last Plinko rows); win = ALL IN WIN celebration + 3x XP; loss = glass shatter, music fades back. Stats: ALL IN wins, losses, biggest ALL IN win (+ achievements). The full cinematic comes in STEP 7.
+  - Shop (Me tab): 29 cosmetics in 5 groups (felts, card backs, chip designs, avatar frames, win effects), prices by rarity from config.js, "Bought!" glow, Equip; equipped items show in every game.
+  - Mystery chest every 10 levels (odds 60/28/10/2 in config.js): shakes, glows, bursts, item flies out on a light beam. Duplicates impossible; if you own everything you get XP.
+  - 3 daily missions (one easy, one medium, one hard) on the Play tab, XP only, new at midnight.
+  - 35 achievements (6 secret ones show "???"). Rank-tier achievements get added in STEP 6.
+  - Polish: glowing background with a dot pattern, deeper panels, avatar in the top bar, wallet pill, greeting on the Play tab, one-line tile text, disabled buttons no longer drop out of line.
+  - Tested: logic tests for bank, broke gift, ALL IN XP, shop, chest odds, missions; browser check on laptop and phone, no console errors.
 
 - **Tuning (your request after STEP 2)**: Plinko, Mines and Crash are riskier with bigger rewards for risk; Slots pays a bit more. All are still inside 95–98% (see Decisions).
 
@@ -64,6 +76,8 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - Players can still change their own save in the browser's developer tools; no browser game can fully stop that. The leaderboard security rule in STEP 9 blocks impossible jumps.
 - When a new file is added, add it to the PRECACHE list in `sw.js` so it works offline.
 - Old slot themes (unlocked by level) are kept for now.
+- Shop items are paid from the wallet only (like ALL IN). Chips in the bank must be withdrawn first.
+- The "Out of chips" popup waits until you open a game or lose a round, instead of appearing right after a deliberate Cash Out.
 - Payout tests: "10,000 rounds" is shown for information (it swings a few percent by luck). Pass/fail uses the exact math and a 1,000,000-round run.
 - Minimum bet is $1 in every game.
 
@@ -71,7 +85,7 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - **Economy (STEP 5 and 12):** each level-up can pay up to 20x the average bet, but while levels are cheap a level costs much less than that in losses. So a player with lots of chips gains money just by playing a lot (see the WARN test). STEP 5 and STEP 12 must fix it with the level curve, XP rate or the 20x cap.
 
 ## Next
-- Review STEP 3 (look, sounds). Then **STEP 4: wallet, bank, chips, ALL IN and shop**.
+- **STEP 5: XP and levels** (the long 10,000-level curve, the full level-up animation, a reward every 100 levels). This is also where the economy warning from STEP 1 gets looked at again.
 
 ## Things to know
 - Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.

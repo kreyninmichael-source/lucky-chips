@@ -465,6 +465,10 @@ import { createBetPanel } from './betpanel.js';
     if (!roundId) { allInRound = false; return; }
     forced = null;
     adapter.remember();
+    if (allInRound) {
+      LC.allIn.begin();
+      setTimeout(() => LC.allIn.reveal(), 2100);
+    }
 
     spinning = true;
     renderBets();
@@ -476,6 +480,7 @@ import { createBetPanel } from './betpanel.js';
     await animateSpin(result);
 
     if (winners.some(k => k.startsWith('straight:'))) LC.state.stats.straightWins++;
+    if (result === 0 && winners.length) LC.state.stats.zeroWins = (LC.state.stats.zeroWins || 0) + 1;
 
     results.unshift(result);
     results = results.slice(0, 50);
@@ -491,7 +496,7 @@ import { createBetPanel } from './betpanel.js';
     // Losing chips fade away; winning chips stay lit. Then the table clears (Rebet puts the same bets back).
     const losing = [...spinBets.keys()].filter(k => !winners.includes(k))
       .map(k => els.board.querySelector(`[data-bet="${k}"] .bet-chip`));
-    const net = LC.finishRound('roulette', payout, { stage: els.stage, allIn: allInRound, lostEls: losing }, roundId);
+    const net = LC.finishRound('roulette', payout, { stage: els.stage, allIn: allInRound, lostEls: losing, extra: { result } }, roundId);
     allInRound = false;
     if (net === null) { spinning = false; renderButtons(); return; }
     if (net > 0n) msg(describe(result), 'good');

@@ -78,6 +78,17 @@
         ctx.scale(1, Math.cos(p.tilt));
         ctx.fillStyle = p.color;
         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      } else if (p.kind === 'star') {
+        ctx.rotate(p.spin);
+        drawStar(p.r, p.color);
+      } else if (p.kind === 'gem') {
+        ctx.rotate(Math.sin(p.spin) * 0.4);
+        drawGem(p.r, p.color);
+      } else if (p.kind === 'spark') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         ctx.scale(Math.max(0.12, Math.abs(Math.cos(p.spin))), 1);
         ctx.drawImage(coinSprite, -p.r, -p.r, p.r * 2, p.r * 2);
@@ -105,9 +116,50 @@
     start();
   }
 
-  // Coins rain down for `seconds`. `fill` makes it a downpour that fills the screen.
+  function drawStar(r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? r * 0.45 : r;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+  function drawGem(r, color) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * 0.8, -r * 0.2); ctx.lineTo(0, r); ctx.lineTo(-r * 0.8, -r * 0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(0, -r); ctx.lineTo(r * 0.35, -r * 0.2); ctx.lineTo(-r * 0.35, -r * 0.2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // A firework: a burst of sparks from one point.
+  function firework(x, y) {
+    const color = CHIP_COLORS[1 + Math.floor(Math.random() * (CHIP_COLORS.length - 1))];
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const sp = rnd(2.5, 6);
+      parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.06, drag: 0.97, r: rnd(2, 3.5), color, spin: 0, vs: 0, life: 0, max: rnd(50, 80) });
+    }
+    start();
+  }
+
+  // The win effect equipped in the shop rains down for `seconds`. `fill` makes it a downpour.
   function coins({ seconds = 1.5, fill = false } = {}) {
     if (!ctx) return;
+    const style = document.body.dataset.effect || 'coins';
+    if (style === 'confetti') { confetti({ count: fill ? 320 : 160, colors: ['#FF3B3B', '#FF9F1C', '#FFE31A', '#3DDC4A', '#1E9BFF', '#7B4DFF', '#FF4FD8'] }); return; }
+    if (style === 'fireworks') {
+      const bursts = Math.round(seconds * (fill ? 5 : 3));
+      for (let i = 0; i < bursts; i++) setTimeout(() => firework(rnd(W * 0.15, W * 0.85), rnd(H * 0.15, H * 0.5)), i * 260);
+      return;
+    }
     const perFrame = reduced ? 0.3 : fill ? 4 : 1.4;
     const frames = Math.round(seconds * 60);
     let f = 0;
@@ -116,12 +168,45 @@
       acc += perFrame;
       while (acc >= 1) {
         acc--;
-        parts.push({ kind: 'coin', x: rnd(0, W), y: rnd(-60, -20), vx: rnd(-1.2, 1.2), vy: rnd(2, 6), g: 0.22, drag: 0.996, r: rnd(10, 18), spin: rnd(0, 6.28), vs: rnd(0.1, 0.28), life: 0, max: 400 });
+        const p = { kind: 'coin', x: rnd(0, W), y: rnd(-60, -20), vx: rnd(-1.2, 1.2), vy: rnd(2, 6), g: 0.22, drag: 0.996, r: rnd(10, 18), spin: rnd(0, 6.28), vs: rnd(0.1, 0.28), life: 0, max: 400 };
+        if (style === 'stars') { p.kind = 'star'; p.color = Math.random() < 0.7 ? '#FFC83D' : '#ffffff'; p.vs = rnd(-0.12, 0.12); }
+        if (style === 'gems') { p.kind = 'gem'; p.color = ['#4FA8FF', '#2EE59D', '#FF4FD8', '#9B5CFF', '#FFC83D'][Math.floor(Math.random() * 5)]; }
+        parts.push(p);
       }
       start();
       if (++f < frames) requestAnimationFrame(spawn);
     };
     spawn();
+  }
+
+  // Coins fly from one element to another (bank moves, Cash Out).
+  function flyCoins(fromEl, toEl, count = 10) {
+    if (!fromEl || !toEl) return;
+    const a = fromEl.getBoundingClientRect();
+    const b = toEl.getBoundingClientRect();
+    for (let i = 0; i < count; i++) {
+      const c = document.createElement('span');
+      c.className = 'fly-coin';
+      const sx = a.left + a.width / 2 + rnd(-a.width * 0.25, a.width * 0.25);
+      const sy = a.top + a.height / 2 + rnd(-10, 10);
+      c.style.left = sx + 'px';
+      c.style.top = sy + 'px';
+      document.body.appendChild(c);
+      const dx = b.left + b.width / 2 - sx;
+      const dy = b.top + b.height / 2 - sy;
+      const lift = -60 - Math.random() * 60;
+      const anim = c.animate([
+        { transform: 'translate(-50%, -50%) scale(0.6)', opacity: 0 },
+        { transform: `translate(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 + lift}px)) scale(1.1)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0.7)`, opacity: 0.9 },
+      ], { duration: 650 + Math.random() * 200, delay: i * 45, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'backwards' });
+      anim.onfinish = () => c.remove();
+    }
+    setTimeout(() => {
+      toEl.classList.remove('receive');
+      void toEl.offsetWidth;
+      toEl.classList.add('receive');
+    }, 600);
   }
 
   function shake(level = 'big') {
@@ -266,6 +351,6 @@
       window.addEventListener('resize', resize);
       void css;
     },
-    confetti, coins, shake, flashRed, floatWin, glow, celebrate, push, lossFade, skipActive,
+    confetti, coins, flyCoins, shake, flashRed, floatWin, glow, celebrate, push, lossFade, skipActive,
   };
 }

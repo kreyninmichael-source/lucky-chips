@@ -31,10 +31,10 @@
   <!-- ===== Top bar (always visible) ===== -->
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="tb-user">
-        <span class="rank-slot" id="tbRank" aria-hidden="true"></span>
-        <span class="tb-name" id="tbName">Player</span>
-      </div>
+      <button class="tb-user" data-nav="me" aria-label="Your profile">
+        <span class="avatar" id="tbAvatarWrap"><span id="tbAvatar">P</span></span>
+        <span class="tb-name-wrap"><span class="tb-name" id="tbName">Player</span><span class="rank-slot" id="tbRank" aria-hidden="true"></span></span>
+      </button>
       <button class="tb-wallet" id="tbWallet" data-nav="bank" aria-label="Wallet and bank. Open the bank.">
         <span class="tb-wallet-row"><span class="chip-mini" aria-hidden="true"></span><span class="tb-amount" id="tbAmount">$1K</span></span>
         <span class="tb-bank" id="tbBank">Bank $0</span>
@@ -61,20 +61,41 @@
   <main id="app">
     <!-- ===== PLAY TAB ===== -->
     <section class="screen" id="screen-play" data-tab="play">
+      <div class="hello-row"><h1 class="hello" id="hello">Hey!</h1><span class="muted">Pick a game and good luck</span></div>
       <button class="btn btn-main continue-btn hidden" id="continueBtn"><i data-icon="play"></i><span id="continueLabel">Continue</span></button>
-      <div class="panel daily-card hidden" id="dailyCard"></div>
+      <div class="panel missions-card" id="missionsCard"></div>
+      <h2 class="section-title">Games</h2>
       <div class="tile-grid" id="tileGrid"></div>
       <p class="fine-print">Fake chips only. No real money, nothing to buy, no prizes.</p>
     </section>
 
-    <!-- ===== BANK TAB (deposit and withdraw come in STEP 4) ===== -->
+    <!-- ===== BANK TAB ===== -->
     <section class="screen" id="screen-bank" data-tab="bank">
       <h1 class="page-title">Bank</h1>
       <div class="bank-cards">
-        <div class="panel bank-card"><small>Wallet</small><b class="money gold" id="bankWallet" data-full="">$0</b><span>Chips you can bet</span></div>
-        <div class="panel bank-card"><small>Bank</small><b class="money blue" id="bankBank" data-full="">$0</b><span>Safe: can't be bet or lost</span></div>
+        <div class="panel bank-card wallet-card" id="bankWalletCard"><span class="bc-icon"><i data-icon="wallet"></i></span><small>Wallet</small><b class="money gold" id="bankWallet" data-full="">$0</b><span>Chips you can bet</span></div>
+        <div class="panel bank-card vault-card" id="bankVaultCard"><span class="bc-icon"><i data-icon="vault"></i></span><small>Bank</small><b class="money blue" id="bankBank" data-full="">$0</b><span>Safe: can't be bet or lost</span></div>
       </div>
-      <p class="panel soon-note">Moving chips between your wallet and the bank arrives in STEP 4.</p>
+      <div class="bank-actions">
+        <button class="btn btn-primary" id="depositBtn"><i data-icon="vault"></i><span>Deposit</span></button>
+        <button class="btn btn-bank" id="withdrawBtn"><i data-icon="wallet"></i><span>Withdraw</span></button>
+      </div>
+      <div class="panel bank-move hidden" id="bankMove">
+        <h2 class="card-title" id="bankMoveTitle">Deposit</h2>
+        <p class="muted" id="bankMoveHint"></p>
+        <div class="bank-quick">
+          <button class="btn btn-secondary" data-pct="10">10%</button>
+          <button class="btn btn-secondary" data-pct="25">25%</button>
+          <button class="btn btn-secondary" data-pct="50">50%</button>
+          <button class="btn btn-secondary" data-pct="100">All</button>
+        </div>
+        <div class="bank-custom">
+          <input class="auth-input" id="bankAmount" inputmode="numeric" placeholder="Type an amount" aria-label="Amount">
+          <button class="btn btn-main" id="bankGo">Move</button>
+        </div>
+        <p class="auth-error" id="bankErr" role="alert"></p>
+      </div>
+      <p class="muted bank-note" id="bankLock"></p>
     </section>
 
     <!-- ===== RANKS TAB (STEP 6) ===== -->
@@ -111,7 +132,9 @@
     </section>
     <section class="screen sub-screen" id="screen-shop" data-tab="me">
       <div class="sub-top"><button class="icon-btn" data-nav="me" aria-label="Back"><i data-icon="arrow-left"></i></button><h1 class="page-title">Shop</h1></div>
-      <p class="panel soon-note">The shop (table felts, card backs, chip designs, frames and win effects) arrives in STEP 4.</p>
+      <div class="panel chest-bar hidden" id="chestBar"></div>
+      <div class="shop-tabs" id="shopTabs"></div>
+      <div class="shop-grid" id="shopGrid"></div>
     </section>
     <section class="screen sub-screen" id="screen-settings" data-tab="me">
       <div class="sub-top"><button class="icon-btn" data-nav="me" aria-label="Back"><i data-icon="arrow-left"></i></button><h1 class="page-title">Settings</h1></div>
@@ -284,18 +307,9 @@
     </section>
   </main>
 
-  <!-- ===== Old free-chip refill (removed in STEP 4) ===== -->
-  <div class="refill-banner hidden" id="refillBanner">
-    <i data-icon="hourglass"></i>
-    <div class="rb-text">
-      <b id="refillText">Out of chips</b> <span id="refillTimer"></span>
-      <div class="rb-bar"><span id="refillBar"></span></div>
-    </div>
-    <button class="btn btn-main btn-sm" id="refillBtn">Claim</button>
-  </div>
-
   <!-- ===== Overlays ===== -->
   <div class="celebrate" id="celebrate" aria-live="assertive"></div>
+  <div class="chest-overlay hidden" id="chestOverlay" role="dialog" aria-modal="true" aria-label="Mystery chest"></div>
   <canvas id="fxCanvas" aria-hidden="true"></canvas>
   <div class="notice-layer" id="noticeLayer" aria-live="polite"></div>
   <div class="modal-backdrop hidden" id="modal">

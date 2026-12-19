@@ -147,6 +147,7 @@ import { createBetPanel } from './betpanel.js';
     }
     forced = null;
     panel.remember();
+    if (allInRound) LC.allIn.begin();
 
     spinning = true;
     renderBet();
@@ -162,6 +163,7 @@ import { createBetPanel } from './betpanel.js';
     let stopped = 0;
     await Promise.all(times.map((ms, r) => spinReel(r, result[r], ms).then(() => {
       stopped++;
+      if (stopped === 2 && allInRound) LC.allIn.reveal();
       if (stopped === 2 && tease) {
         els.reels[2].classList.add('tease');
         LC.sound.play('slots_tension');
