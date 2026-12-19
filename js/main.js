@@ -83,6 +83,29 @@ import * as Cloud from './cloud.js';
 
   // Offline play and "Add to Home Screen" (only works when served over http/https).
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker not registered', e)));
+    // When a new version is ready, a small banner offers to refresh (tap = switch to it and reload).
+    const showUpdate = worker => {
+      if (document.getElementById('updateBanner')) return;
+      const b = document.createElement('button');
+      b.id = 'updateBanner';
+      b.className = 'update-banner';
+      b.innerHTML = '<b>New update available</b><span>Tap to refresh</span>';
+      b.addEventListener('click', () => { b.disabled = true; askedToUpdate = true; worker.postMessage('skipWaiting'); });
+      document.body.appendChild(b);
+    };
+    // Reload only after the player tapped the banner (the very first visit also changes the controller).
+    let askedToUpdate = false;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (askedToUpdate && !reloading) { reloading = true; location.reload(); } });
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        if (!w) return;
+        w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w); });
+      });
+      // Check for a new version now and then while the game stays open.
+      setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+    }).catch(e => console.warn('Service worker not registered', e)));
   }
 }

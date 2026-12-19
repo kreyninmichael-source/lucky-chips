@@ -184,9 +184,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Sounds with a random pitch were rebuilt on every play: they now reuse a few prebuilt versions. At most 28 sounds at once, and the same sound twice within 25 ms plays once, so fast taps don't distort.
   - Fuller sound: a soft room echo, a round "pop" for buttons, more weight on chip taps, a crystal sparkle on Mines gems, softer Plinko pegs.
 
+- **FINISH (release)**
+  - "New update available, tap to refresh" banner when a new version is ready (checks every 30 minutes while open; it only reloads after you tap it). Cache version bumped to v3-big-update so phones download the new files.
+  - All logic tests pass; the 24-step browser check passes; the banner was tested with a pretend new version.
+  - Merged big_update into main and pushed to GitHub: the live site updates about a minute later.
+
 ## Next
 - **STEP 11: skipped (your choice).**
-- **FINISH:** final navigation pass, tests.html, cache version + "New update available" banner, then merge to main and push (with your OK).
+- **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.
 - 3D tip: Settings → Graphics. Auto picks Medium on phones and High on laptops; Low is the 2D version. On localhost, `LC.debug.cinematic()` makes the next round cinematic.
 
 ## Things to know

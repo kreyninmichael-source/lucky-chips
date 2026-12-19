@@ -1330,3 +1330,11 @@ body[data-screen="play"] [data-theme="summer"] #themeDeco::after { inset: auto 0
 .medal.m1 i { --mc: #CD7F32; }
 .medal.m2 i { --mc: #C0C7D1; color: #2a2a35; }
 .medal.m3 i { --mc: #FFC83D; color: #3a2600; box-shadow: 0 0 0 3px #fff1b0, 0 0 16px rgba(255, 200, 61, 0.7), 0 4px 0 rgba(0, 0, 0, 0.3); }
+
+/* "New update available" banner (FINISH) */
+.update-banner { position: fixed; left: 50%; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px); translate: -50% 0; z-index: 80;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 22px; border-radius: 16px; color: #0e3b2a; background: var(--win);
+  box-shadow: 0 6px 0 #1a9b69, 0 14px 30px rgba(0, 0, 0, 0.45); animation: noticeIn2 360ms var(--ease-spring); cursor: pointer; }
+.update-banner b { font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; }
+.update-banner span { font-size: 0.8rem; font-weight: var(--weight-bold); }
+@media (min-width: 900px) { .update-banner { bottom: 24px; } }
