@@ -69,6 +69,9 @@ function makeRng(nextUint32) {
 // The shared generator every game uses.
 export const rng = makeRng(cryptoUint32);
 
+// A yes/no roll with probability p (for example whether a round is cinematic). Rolled separately, before the result.
+export const chance = (p, r = rng) => r.float() < p;
+
 // A separate repeatable generator (for tests and balance.html only).
 export function createRng(seed) {
   return makeRng(seededUint32(seed));

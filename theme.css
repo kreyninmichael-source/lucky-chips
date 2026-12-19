@@ -125,6 +125,16 @@
   --t-rank-radiant: 6s; /* Radiant 1, the biggest animation */
   --t-rank-down: 0.8s; /* derank: the badge shrinks */
 
+  /* ---------- 3D games (STEP 7) ---------- */
+  --stage3d-h: 360px; /* height of a 3D game scene on laptops */
+  --stage3d-h-phone: 290px;
+  --t-cine-bars: 0.45s; /* cinematic black bars sliding in and out */
+  --cine-bar-h: 9vh;
+  --cine-blur: 3px; /* how much the page around the game blurs in a cinematic */
+  --t3d-slots-reels: 1.1s 1.5s 1.9s; /* when each reel stops (normal spin) */
+  --t3d-slots-tease: 1.3s; /* extra time on reel 3 when two high symbols land */
+  --t3d-camera: 0.9s; /* camera moves in cinematics */
+
   /* ---------- Overlays ---------- */
   --dim: rgba(8, 6, 24, 0.5);
   --tutorial-dim: rgba(8, 6, 24, 0.7);

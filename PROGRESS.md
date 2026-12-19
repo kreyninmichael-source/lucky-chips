@@ -112,7 +112,7 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - **Economy (STEP 12):** each level up can pay up to 20x the average bet (1% of total chips). Together with the 102% odds, chips grow fast: the WARN test shows +$4.9M after 10,000 spins of $400 from $1M. STEP 12's simulator will measure this for real players and tune only config numbers (rank chip goals, the XP curve, XP_RATE and the 20x cap).
 
 ## Next
-- **STEP 7: 3D game animations** (you asked me to keep going through the next steps while you're away).
+- **STEP 7: 3D game animations. Split (your decision):** Claude Code builds the skeleton (3D engine, cinematic rounds, graphics settings, and the calls from each game); another AI (ChatGPT) writes the rendering (what each 3D scene looks like). `HANDOFF-3D.md` is the guide for the other AI, including the exact functions each scene file must have. The package to upload: `~/Desktop/lucky-chips-for-chatgpt.zip`. Started: `CINEMATIC` numbers in config.js, a separate yes/no roll in rng.js (`chance`), 3D timings in theme.css.
 
 ## Things to know
 - Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.

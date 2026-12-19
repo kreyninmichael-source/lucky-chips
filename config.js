@@ -105,6 +105,16 @@ export const CONFIG = {
   MISSIONS_PER_DAY: 3,
   MISSION_XP: { easy: 120, medium: 250, hard: 500 },
 
+  // ------------------------------------------------------------ 3D and cinematic rounds (STEP 7)
+  // Every ALL IN is cinematic. Other rounds are cinematic about 1 in 8 times, decided by a separate
+  // random roll BEFORE the result (so it never gives away a win). Players can turn the random ones off.
+  CINEMATIC: {
+    CHANCE: 0.125,
+    SLOWMO: 0.3, // slow motion speed for the final moment (0.3 = 30% speed)
+    EXTREME_SLOWMO: 0.1, // the very last moment (roulette's last bounce)
+    SKIP_AFTER_SECONDS: 1, // tap to skip after this long
+  },
+
   // Win celebration sizes, by how many times the bet came back.
   BIG_WIN_AT: 5, // 5x to 24x = Big win
   MEGA_WIN_AT: 25, // 25x and up = Mega win
