@@ -90,6 +90,7 @@ import { createBetPanel } from './betpanel.js';
       tile.textContent = '💥';
       LC.sound.play('mines_boom');
       LC.fx.flashRed();
+      LC.fx.shake('big');
       revealAll();
       noteGems(round.revealed.length - 1, false);
       LC.finishRound('mines', 0n, { stage: els.stage, allIn: allInRound, extra: { gems: round.revealed.length - 1 } }, roundId);
@@ -101,6 +102,7 @@ import { createBetPanel } from './betpanel.js';
     tile.classList.add('gem');
     tile.textContent = '💎';
     LC.sound.play('mines_safe', { safeCount: round.revealed.length });
+    { const r = tile.getBoundingClientRect(); LC.fx.sparkleBurst(r.left + r.width / 2, r.top + r.height / 2); }
     LC.updateRound('mines', save(round));
     if (round.phase === 'cleared') {
       msg('You found every gem!', 'good');

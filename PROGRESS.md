@@ -117,6 +117,7 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Fixed: the Roulette wheel was blank on phones when the page was opened straight on the Roulette screen (it now redraws whenever its box changes size). Plinko and Crash redraw the same way.
   - Look: glass panels with thin edges, a slowly drifting background light, a glossier top bar and tab bar (a gold pill marks the current tab), shiny buttons with a light sweep across the main button, gold gradient bet amount and celebration titles, tiles that lift with a shine on hover.
   - Feel: everything you press shrinks a little right away, chips pop when added, screens come into focus with a short blur, cards and tiles come in one after another, a win gives the game a small punch and a sweep of light, mines tiles flip over, progress bars shine. Phones that support it vibrate slightly on taps and more on wins (`js/feel.js`; only while sound effects are on). All movement stops with the system's "reduce motion" setting.
+  - Second round: new login screen (big gold logo that flips, floating chips behind the card), the Crash number warms from white to gold to red and grows as it climbs (and shakes when it crashes), Mines gems burst into sparkles and a mine shakes the screen.
   - Moved the Slots paytable into the game area. No game rules, odds or numbers changed.
   - Tests: all logic tests pass; the 24-step browser check, the ranks check and a play-through of all six games on three screen sizes pass with no console errors.
 

@@ -116,6 +116,8 @@ import { createBetPanel } from './betpanel.js';
   function setMult(h, cls = '') {
     els.mult.textContent = fmtX(h);
     els.mult.className = 'crash-mult' + (cls ? ' ' + cls : '');
+    // "Heat" from 0 at 1x to 1 at 20x: the number warms from white to gold to red and grows (theme in polish.css).
+    els.mult.style.setProperty('--heat', Math.min(1, Math.max(0, Math.log10(h / 100) / Math.log10(20))).toFixed(3));
   }
 
   function renderHistory() {
@@ -132,6 +134,7 @@ import { createBetPanel } from './betpanel.js';
       const lost = round.phase !== 'cashed';
       stopEngine();
       LC.sound.play('crash_explode');
+      if (round.phase !== 'cashed') LC.fx.shake('big');
       if (round.phase === 'flying') {
         Crash.crash(round);
         LC.finishRound('crash', 0n, { stage: els.stage, allIn: allInRound }, roundId);
