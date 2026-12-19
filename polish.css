@@ -306,3 +306,12 @@ html { background: radial-gradient(120% 90% at 50% 30%, var(--bg-bottom), var(--
 .auth-deco .chip:nth-child(6) { right: 38%; bottom: 4%; --chip-size: 52px; filter: blur(1px); animation-delay: -5s; }
 @keyframes chipFloat { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-26px) rotate(24deg); } }
 @media (prefers-reduced-motion: reduce) { .auth-deco .chip, .auth-brand .logo-chip { animation: none; } }
+
+/* =================================================================== Slots: a win lights the machine up */
+.slot-machine { transition: box-shadow 300ms var(--ease-out); }
+.slot-machine.won .payline { opacity: 1; height: 5px; animation: paylineWin 0.5s ease-in-out infinite alternate; }
+@keyframes paylineWin { from { box-shadow: 0 0 10px var(--t2); } to { box-shadow: 0 0 26px var(--t1), 0 0 4px #fff; filter: brightness(1.4); } }
+.slot-machine.won .slot-marquee::before, .slot-machine.won .slot-marquee::after { animation-duration: 0.18s; }
+.slot-machine.won .slot-marquee span { animation: marqueeWin 0.4s var(--ease-spring) 2 alternate; display: inline-block; }
+@keyframes marqueeWin { to { scale: 1.08; filter: brightness(1.3); } }
+.card.deal { animation-timing-function: var(--ease-out); }
