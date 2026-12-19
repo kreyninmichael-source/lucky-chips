@@ -114,39 +114,10 @@
       <div class="ach-grid">${items}</div>`;
   }
 
-  function renderLeaderboard() {
-    const rows = LC.getLeaderboard();
-    const crown = c => `<span style="color:${c};display:inline-flex">${LC.icon('crown')}</span>`;
-    const medals = [crown('#FFC83D'), crown('#C0C7D1'), crown('#CD7F32')];
-    const body = [];
-    for (let i = 0; i < 10; i++) {
-      const r = rows[i];
-      if (!r) {
-        body.push(`<tr><td>${medals[i] || i + 1}</td><td class="muted">—</td><td class="muted">—</td><td class="muted">—</td></tr>`);
-        continue;
-      }
-      body.push(`<tr class="${r.current ? 'current' : ''}">
-        <td>${medals[i] || i + 1}</td>
-        <td><span class="lb-name">${typeof r.rank === 'number' ? LC.rankBadge(r.rank, { size: 22 }) : ''}${esc(r.name)}</span>${r.current ? '<span class="tag">current run</span>' : ''}</td>
-        <td class="peak">${money(r.peak)}</td>
-        <td>${r.current ? 'In progress' : new Date(r.date).toLocaleDateString()}</td>
-      </tr>`);
-    }
-    LC.$('#lbBody').innerHTML = `
-      <p class="panel soon-note">Your best runs on this device. The shared leaderboard with your friends arrives in STEP 9.</p>
-      <div class="panel table-wrap">
-        <table class="lb-table">
-          <thead><tr><th>#</th><th>Player</th><th>Highest chips</th><th>Date</th></tr></thead>
-          <tbody>${body.join('')}</tbody>
-        </table>
-      </div>`;
-  }
-
   LC.pages = {
     init() {
       LC.registerScreen('stats', { onShow: renderStats });
       LC.registerScreen('achievements', { onShow: renderAchievements });
-      LC.registerScreen('leaderboard', { onShow: renderLeaderboard });
       // Refresh an open page when something changes.
       LC.on('chips', () => {
         const cur = LC.currentScreen();

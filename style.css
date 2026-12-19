@@ -1186,3 +1186,39 @@ body[data-cine="crash"] .game-screen.active > .bet-panel { filter: none; }
 .hotcold { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .hotcold::-webkit-scrollbar { display: none; }
 .hotcold .hist { width: 26px; height: 26px; font-size: 0.8rem; }
+
+/* ================= STEP 9: shared leaderboard ================= */
+.lb-tabs { margin-bottom: 12px; }
+.lb-tabs .seg-btn { font-size: 0.92rem; }
+@media (max-width: 420px) { .lb-tabs .seg-btn { font-size: 0.78rem; } }
+.lb-list { padding: 6px; max-height: 60vh; overflow-y: auto; scrollbar-width: thin; }
+.lb-row {
+  width: 100%; display: grid; grid-template-columns: 40px 34px 1fr auto auto; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 14px; text-align: left; border: 2px solid transparent;
+  transition: background-color var(--t-hover) ease, scale var(--t-press) var(--ease-out);
+}
+.lb-row + .lb-row { margin-top: 2px; }
+@media (hover: hover) { .lb-row:hover { background: rgba(255, 255, 255, 0.05); } }
+.lb-row:active { scale: 0.98; }
+.lb-row.top { background: linear-gradient(90deg, rgba(255, 200, 61, 0.08), transparent 60%); }
+.lb-row.mine { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 12%, transparent); box-shadow: 0 0 18px -6px var(--gold); }
+.lb-place { display: flex; justify-content: center; }
+.lb-crown .icon { width: 26px; height: 26px; filter: drop-shadow(0 0 6px currentColor); }
+.lb-pos { font-family: var(--font-display); font-size: 1.1rem; color: var(--text-2); }
+.lb-who { display: flex; flex-direction: column; min-width: 0; }
+.lb-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-who small { color: var(--text-2); font-size: 0.75rem; }
+.lb-val { color: var(--gold); font-size: 1.15rem; text-align: right; }
+.lb-lvl { color: var(--text-2); font-size: 0.8rem; font-weight: var(--weight-bold); min-width: 52px; text-align: right; }
+@media (max-width: 420px) { .lb-lvl { display: none; } .lb-row { grid-template-columns: 34px 30px 1fr auto; gap: 8px; } }
+.lb-me { margin-top: 12px; }
+.lb-me-label { font-size: 0.75rem; font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-2); margin: 0 4px 6px; }
+.lb-me .lb-row { background: var(--glass); }
+.lb-loading, .lb-empty { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 30px; color: var(--text-2); }
+/* Player stats card */
+.player-card .pc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.player-card h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.7rem; margin: 0; }
+.pc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pc-stat { padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); display: flex; flex-direction: column; gap: 2px; }
+.pc-stat small { color: var(--text-2); font-size: 0.72rem; font-weight: var(--weight-bold); text-transform: uppercase; letter-spacing: 0.06em; }
+.pc-stat b { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; }

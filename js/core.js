@@ -340,6 +340,7 @@ function checkRank() {
   const r = Ranks.updateRank(state);
   if (!r) return;
   if (r.up) {
+    LC.emit('rankchange', r); // the shared leaderboard updates as soon as it may (STEP 9)
     if (pendingRank) return; // the queued animation reads the rank when it plays
     pendingRank = { from: r.from };
     enqueue(() => {

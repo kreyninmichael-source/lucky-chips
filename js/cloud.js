@@ -10,7 +10,10 @@ import {
   getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut,
   updateProfile, EmailAuthProvider, reauthenticateWithCredential, deleteUser,
 } from '../lib/firebase/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, serverTimestamp } from '../lib/firebase/firebase-firestore.js';
+import {
+  getFirestore, doc, getDoc, setDoc, deleteDoc, serverTimestamp,
+  collection, query, orderBy, limit, where, getDocs, getCountFromServer,
+} from '../lib/firebase/firebase-firestore.js';
 
 const SYNC_EVERY_MS = 30 * 1000;
 const LOAD_TIMEOUT_MS = 6000;
@@ -138,10 +141,79 @@ export async function createLeaderboardEntry(uid, displayName, totalChips) {
     username: normalizeUsername(displayName),
     displayName: String(displayName).trim(),
     level: 1,
+    rank: 'Wood 1',
+    rankIndex: 0,
     total: String(totalChips),
     totalApprox: Number(totalChips),
+    biggestWin: '0',
+    biggestWinApprox: 0,
     serverTime: serverTimestamp(),
   });
+  lbLast = Date.now(); // the rules allow the next update 30 seconds from now
+}
+
+// ------------------------------------------------------------------ shared leaderboard (STEP 9)
+// The rules allow one update every 30 seconds. Normal changes wait for the next free moment;
+// a rank up is sent the moment the 30 seconds allow it.
+const LB_EVERY_MS = 31 * 1000; // one second of margin over the rule
+let lbLast = 0; // when our last leaderboard write was accepted
+let lbTimer = null;
+let lbMake = null; // builds the newest entry when it is time to send
+let lbUid = null;
+async function lbSend() {
+  lbTimer = null;
+  if (!lbMake || !lbUid) return;
+  const entry = lbMake();
+  try {
+    await setDoc(doc(db, 'leaderboard', lbUid), { ...entry, serverTime: serverTimestamp() });
+    lbLast = Date.now();
+  } catch (e) {
+    // Too soon (another device wrote) or offline: try again after the next 30 seconds.
+    // permission-denied here almost always means "less than 30 seconds since the last update".
+    if (e.code !== 'permission-denied') console.warn('Leaderboard update will retry.', e.code || e);
+    lbLast = Date.now();
+    lbTimer = setTimeout(lbSend, LB_EVERY_MS);
+  }
+}
+export function queueLeaderboard(uid, makeEntry, { urgent = false } = {}) {
+  if (!isConfigured()) return;
+  lbUid = uid;
+  lbMake = makeEntry;
+  if (lbTimer && !urgent) return; // already waiting to send the newest entry
+  clearTimeout(lbTimer);
+  const wait = Math.max(0, lbLast + LB_EVERY_MS - Date.now());
+  lbTimer = setTimeout(lbSend, urgent ? wait : Math.max(wait, 2000));
+}
+
+// The four boards. Rank sorts by rank first, then total chips.
+const BOARD_FIELD = { total: 'totalApprox', level: 'level', rank: 'rankIndex', biggest: 'biggestWinApprox' };
+export async function fetchBoard(kind, size = 50) {
+  init();
+  const field = BOARD_FIELD[kind];
+  // Rank: fetch a few more and break ties by total chips here (no extra database index needed).
+  const snap = await getDocs(query(collection(db, 'leaderboard'), orderBy(field, 'desc'), limit(kind === 'rank' ? size * 2 : size)));
+  let rows = snap.docs.map(d => ({ uid: d.id, ...d.data() }));
+  if (kind === 'rank') rows.sort((a, b) => (b.rankIndex || 0) - (a.rankIndex || 0) || (b.totalApprox || 0) - (a.totalApprox || 0));
+  return rows.slice(0, size);
+}
+// Your place on a board (1 = first), counted on the server.
+export async function myPosition(kind, me) {
+  init();
+  const col = collection(db, 'leaderboard');
+  const field = BOARD_FIELD[kind];
+  const above = await getCountFromServer(query(col, where(field, '>', me[field] || 0)));
+  let n = above.data().count;
+  if (kind === 'rank') {
+    // same rank, more chips
+    const same = await getDocs(query(col, where('rankIndex', '==', me.rankIndex || 0)));
+    n += same.docs.filter(d => (d.data().totalApprox || 0) > (me.totalApprox || 0)).length;
+  }
+  return n + 1;
+}
+export async function fetchEntry(uid) {
+  init();
+  const d = await getDoc(doc(db, 'leaderboard', uid));
+  return d.exists() ? { uid, ...d.data() } : null;
 }
 
 // ------------------------------------------------------------------ delete account

@@ -138,8 +138,24 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Other games in 3D: Slots is a lacquered cabinet with gold trim, chasing bulbs, white reel drums, glass and a glowing payline (bulbs race while spinning and flash on a win). Plinko has a framed backboard, silver pegs that flash gold when hit, glowing slot boxes. Mines has glossy tiles, a spinning emerald or a bomb on open tiles. Crash flies over a glowing planet with a lit engine, fins and parallax stars. Blackjack has a felt table with a rail and a card shoe.
   - Tests: logic tests pass; all six games in 3D (normal + cinematic) with no console errors and 60 fps on a laptop; the ball lands in the right pocket; the 24-step check passes on Low.
 
+- **STEP 9: Shared leaderboard**
+  - Leaderboard tab with 4 boards: Total Chips, Level, Rank (rank first, then total chips) and Biggest Win. Top 50, gold/silver/bronze crowns for the top 3, your own row with a gold border, and "Your place" always at the bottom (counted on the server when you're not in the top 50).
+  - Each row: place, rank badge, username, total chips (or biggest win on that board), level.
+  - Tap any row: that player's stats card (username, rank, level, wallet, bank, total chips, biggest win, total won, total lost, win rate, total bets, ALL IN wins and losses, favorite game, games played, achievements).
+  - Your entry updates at most once every 30 seconds, and after a rank up as soon as the 30 seconds allow. New accounts show on all four boards right away.
+  - No Firebase changes were needed: the rules published in STEP 0 already allow these fields. No new database index is needed either.
+  - **The leaderboard rules in simple words:**
+    1. Only logged-in players can see the leaderboard.
+    2. You can only change your own entry, and only under your own username.
+    3. You can update it at most once every 30 seconds.
+    4. Only clearly impossible jumps are blocked: your total chips can't grow by more than 10,000 times your old total plus $10,000 in one update. Example: from $1,000 you can jump up to $10,010,000 in one update, so a real lucky streak is never blocked.
+    5. A brand new entry can't start above $10,010,000.
+    6. The check uses a rounded copy of your total (the exact amount is saved as text, because the rules can't do math on text numbers).
+    7. Nobody can delete or change anyone else's entry. Your entry is removed only when you delete your own account.
+  - Tests: all four boards, your place, the stats card, the 30-second update arriving online with every field, phone and laptop, no console errors; logic tests and the 24-step check pass.
+
 ## Next
-- **STEP 9: Shared leaderboard.** Then STEP 10 (themes), STEP 11 (tutorial), STEP 12 (balance check, needs your OK), FINISH.
+- **STEP 10: Themes.** Then STEP 11 (tutorial), STEP 12 (balance check, needs your OK), FINISH.
 - 3D tip: Settings → Graphics. Auto picks Medium on phones and High on laptops; Low is the 2D version. On localhost, `LC.debug.cinematic()` makes the next round cinematic.
 
 ## Things to know
