@@ -97,3 +97,16 @@ export function payout(bets, result) {
 // Which spots won (for highlighting).
 export const winningKeys = (bets, result) =>
   [...bets.keys()].filter(k => SPOTS.has(k) && SPOTS.get(k).numbers.includes(result));
+
+// The money really at risk in a set of bets: the average size of the win or loss over all 37 pockets.
+// Betting $100 on red is $100 at risk; $100 on red plus $100 on black is only about $5 at risk
+// (it's a push except on 0). XP and the level-up bonus cap use this, so covering both sides can't farm XP.
+export function riskOf(bets) {
+  const total = totalBet(bets);
+  let sum = 0n;
+  for (let n = 0; n < POCKETS; n++) {
+    const net = payout(bets, n) - total;
+    sum += net < 0n ? -net : net;
+  }
+  return sum / BigInt(POCKETS);
+}

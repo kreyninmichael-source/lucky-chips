@@ -69,6 +69,17 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Every 100 levels: a level badge (shown on the Me tab) and a cosmetic item, Rare or better (notice + it's in your Shop). Tap the level circle to see your XP.
   - Tests: level curve always rising, milestone times, several levels at once, max level, the every-100 reward.
 
+- **Leveling made way easier (your requests after STEP 5):**
+  - XP RATE 4 (4x XP every round).
+  - Max level **1 billion**. Total XP to reach level L = 0.469 x (L^1.195 - 1) / 1.195: one $10 spin (even a loss) reaches about level 7, about 10 minutes of play reaches level 1,000, and level 1 billion would take a lifetime (levels just keep coming, about 10 per spin late in the game).
+  - Level-up bonus: now every 100 levels (1% of total chips, capped at 20x the average bet). Paying every level would be endless free chips at this speed.
+  - Chests at level 10, 25, 50, 100, 250, 500, 1,000 ... (25 in total, about the size of the shop). Earning one shows a short note and a dot on the Me tab; you open it in the Shop (no pop-up interrupting play).
+  - Level badges + a free Rare-or-better item at level 100, 1K, 10K ... 1B (8 badges).
+  - The big LEVEL UP animation plays at most every 15 seconds (or with a bonus or a new slot theme); in between, the level circle bursts and "+N levels" floats up. It never blocks taps.
+  - Big levels show short in the circle (123.4K). Level achievements moved to level 1,000, 100,000 and 10 million.
+  - Roulette XP counts the money really at risk, so betting both red and black can't farm XP (that exploit came back with the higher XP rate).
+- **Ranks (for STEP 6, your request):** make ranks much harder, with the top ranks in the **quadrillions** of chips (instead of the prompt's $10 trillion for Radiant 10), and spread the rank level requirements over the new 1-billion level range.
+
 ## Decisions
 - Steps run in this order: 1, 2, 0, 3, 4 … 12, Finish (accounts come after the bug fixes so they save the final BigInt format).
 - Blackjack (now): pays 2:1, dealer stands on soft 17, double any two cards, double after split, split up to 4 hands, split aces get one card. About 101.6% with perfect play. (Before: 6:5 and hits soft 17, about 97.8%.)
@@ -98,7 +109,7 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - **Economy (STEP 12):** with the new curve, levels come every ~15–30 rounds, and each can pay up to 20x the average bet (1% of total chips). Together with the 102% odds, chips grow fast: the WARN test shows +$4.9M after 10,000 spins of $400 from $1M. STEP 12's simulator will measure this for real players and tune only config numbers (rank chip goals, the XP curve, XP_RATE and the 20x cap).
 
 ## Next
-- **STEP 6: Ranks** (60 ranks from Wood to Radiant, badges, the Ranks tab, rank up and derank animations, rank-tier achievements).
+- **STEP 6: Ranks** (60 ranks from Wood to Radiant, top ranks in the quadrillions, badges, the Ranks tab, rank up and derank animations, rank-tier achievements).
 
 ## Things to know
 - Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.

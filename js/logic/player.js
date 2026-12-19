@@ -41,23 +41,30 @@ export function xpForRound(bet, profit) {
   return x.RATE * (x.BET_SHARE * size(bet) + x.WIN_SHARE * size(maxBig(0n, profit)));
 }
 
-export function xpToNext(level) {
-  const l = CONFIG.LEVELS;
-  return Math.round(l.BASE + l.LINEAR * level + l.SQUARE * level * level);
-}
-
-// Total XP needed to get from level 1 to `level`.
+// Total XP needed to get from level 1 to `level` (a smooth formula, so huge levels are instant to work out).
 export function totalXpTo(level) {
-  let t = 0;
-  for (let l = 1; l < level; l++) t += xpToNext(l);
-  return t;
+  const { BASE, POWER } = CONFIG.LEVELS;
+  return (BASE * (Math.pow(level, POWER + 1) - 1)) / (POWER + 1);
+}
+export const xpToNext = level => totalXpTo(level + 1) - totalXpTo(level);
+
+// The level reached with this much total XP.
+export function levelForXp(total) {
+  const { BASE, POWER, MAX } = CONFIG.LEVELS;
+  let L = Math.floor(Math.pow((total * (POWER + 1)) / BASE + 1, 1 / (POWER + 1)));
+  L = Math.max(1, Math.min(MAX, L));
+  while (L < MAX && totalXpTo(L + 1) <= total) L++;
+  while (L > 1 && totalXpTo(L) > total) L--;
+  return L;
 }
 
-// Level badges earned so far: one every LEVEL_REWARD_EVERY levels (100, 200, ...).
-export const levelBadges = state => {
-  const every = CONFIG.LEVEL_REWARD_EVERY;
-  return Array.from({ length: Math.floor(state.level / every) }, (_, i) => (i + 1) * every);
-};
+// Level badges earned so far: at level 100, 1,000, 10,000 ... up to 1 billion.
+export function rewardLevels(upTo = CONFIG.LEVELS.MAX) {
+  const out = [];
+  for (let l = CONFIG.LEVEL_REWARD_FROM; l <= Math.min(upTo, CONFIG.LEVELS.MAX); l *= 10) out.push(l);
+  return out;
+}
+export const levelBadges = state => rewardLevels(state.level);
 
 export const isMaxLevel = state => state.level >= CONFIG.LEVELS.MAX;
 
@@ -76,23 +83,35 @@ export function levelBonus(state) {
   return maxBig(big(b.MIN), minBig(pct, cap));
 }
 
-// Add XP. Level ups add their bonus to the wallet.
+// Add XP. Every LEVEL_BONUS.EVERY levels, a level-up bonus goes into the wallet.
 // Returns { levels, bonus, from, to } (levels = how many levels were gained).
 export function addXP(state, amount) {
   const from = state.level;
   let bonus = 0n;
   if (!(amount > 0) || isMaxLevel(state)) return { levels: 0, bonus, from, to: from };
-  state.xp += amount;
-  while (!isMaxLevel(state) && state.xp >= xpToNext(state.level)) {
-    state.xp -= xpToNext(state.level);
-    state.level++;
+  const total = totalXpTo(state.level) + state.xp + amount;
+  const to = levelForXp(total);
+  state.level = to;
+  state.xp = isMaxLevel(state) ? 0 : total - totalXpTo(to);
+  const every = CONFIG.LEVEL_BONUS.EVERY;
+  let events = Math.floor(to / every) - Math.floor(from / every);
+  while (events > 0) {
     const b = levelBonus(state);
+    const cap = averageRecentBet(state) * BigInt(CONFIG.LEVEL_BONUS.AVG_BET_CAP);
+    // Once the bonus hits its cap (or is the $1 minimum), every remaining bonus is the same: pay them all at once.
+    if (cap === 0n || b >= cap) {
+      const all = b * BigInt(events);
+      state.wallet += all;
+      state.stats.bonusChips += all;
+      bonus += all;
+      break;
+    }
     state.wallet += b;
     state.stats.bonusChips += b;
     bonus += b;
+    events--;
   }
-  if (isMaxLevel(state)) state.xp = 0;
-  return { levels: state.level - from, bonus, from, to: state.level };
+  return { levels: to - from, bonus, from, to };
 }
 
 // ------------------------------------------------------------- bets
@@ -116,7 +135,8 @@ export function placeBet(state, game, amount) {
 }
 
 // Finish a round. `bet` = everything bet this round, `payout` = everything returned (bet included).
-// opts: { allIn: true for an ALL IN round (a win then earns ALL_IN_WIN_XP_MULT x XP) }
+// opts: { allIn: true for an ALL IN round (a win then earns ALL_IN_WIN_XP_MULT x XP),
+//         xpBet: the money really at risk, if less than the bet (Roulette with bets on both sides) }
 // Returns { net, xp, level } where level is the result of addXP.
 export function settleRound(state, game, bet, payout, opts = {}) {
   const st = state.stats;
@@ -151,10 +171,11 @@ export function settleRound(state, game, bet, payout, opts = {}) {
     } else if (net < 0n) st.allInLosses = (st.allInLosses || 0) + 1;
   }
 
-  // Remember recent bet sizes (for the level-up bonus cap).
-  state.recentBets = [...(state.recentBets || []), bet].slice(-CONFIG.LEVEL_BONUS.AVG_BET_ROUNDS);
+  // Remember recent bet sizes (for the level-up bonus cap). Hedged bets count only what was really at risk.
+  const xpBet = typeof opts.xpBet === 'bigint' && opts.xpBet < bet ? opts.xpBet : bet;
+  state.recentBets = [...(state.recentBets || []), xpBet].slice(-CONFIG.LEVEL_BONUS.AVG_BET_ROUNDS);
 
-  const xp = xpForRound(bet, net) * (opts.allIn && net > 0n ? CONFIG.ALL_IN_WIN_XP_MULT : 1);
+  const xp = xpForRound(xpBet, net) * (opts.allIn && net > 0n ? CONFIG.ALL_IN_WIN_XP_MULT : 1);
   const level = addXP(state, xp);
   const total = totalChips(state);
   if (total > st.peakChips) st.peakChips = total;

@@ -347,7 +347,7 @@
       el.innerHTML = `<div class="cel-content">
         <div class="lv-kicker">${levels > 1 ? `+${levels} levels` : ''}</div>
         <div class="cel-title">LEVEL UP</div>
-        <div class="lv-circle"><span>${Number(level).toLocaleString('en-US')}</span></div>
+        <div class="lv-circle"><span class="${LC.shortLevel(level).length > 4 ? 'long' : ''}">${LC.shortLevel(level)}</span></div>
         <div class="lv-bonus">+${LC.money(bonus)}</div>
         ${note ? `<div class="lv-note">${note}</div>` : ''}
       </div>`;
@@ -361,11 +361,32 @@
         active = null;
         resolve();
       };
-      el.addEventListener('pointerdown', finish);
       active = { finish };
       setTimeout(finish, note ? 2300 : 1500);
     });
   }
+  // A small level up (between the big ones): the level circle bursts and "+N levels" floats up from it.
+  function levelTick({ levels = 1 }) {
+    const ring = document.getElementById('tbLevel');
+    if (ring) {
+      ring.classList.remove('burst');
+      void ring.offsetWidth;
+      ring.classList.add('burst');
+      const r = ring.getBoundingClientRect();
+      sparkleBurst(r.left + r.width / 2, r.top + r.height / 2);
+      const t = document.createElement('div');
+      t.className = 'float-level';
+      t.textContent = `+${Number(levels).toLocaleString('en-US')} level${levels === 1 ? '' : 's'}`;
+      t.style.left = r.left + r.width / 2 + 'px';
+      t.style.top = r.bottom + 4 + 'px';
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 1300);
+      setTimeout(() => ring.classList.remove('burst'), 900);
+    }
+    LC.sound.play('rankup_division');
+    return Promise.resolve();
+  }
+
   // Gold and white sparkles bursting out from a point.
   function sparkleBurst(x, y) {
     if (!ctx) return;
@@ -400,6 +421,6 @@
       window.addEventListener('resize', resize);
       void css;
     },
-    confetti, coins, flyCoins, shake, flashRed, floatWin, glow, celebrate, push, levelUp, lossFade, skipActive,
+    confetti, coins, flyCoins, shake, flashRed, floatWin, glow, celebrate, push, levelUp, levelTick, lossFade, skipActive,
   };
 }

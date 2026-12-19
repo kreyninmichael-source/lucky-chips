@@ -86,11 +86,19 @@ export function equip(state, id) {
   return null;
 }
 
-// Chests earned when reaching a level: one every CHEST_EVERY_LEVELS levels.
-export function chestsForLevels(from, to) {
-  const n = CONFIG.CHEST_EVERY_LEVELS;
-  return Math.floor(to / n) - Math.floor(from / n);
+// Chest levels: 10, 25, 50, 100, 250, 500, 1,000 ... (CHEST_STEPS in every power of ten, up to the max level).
+export function chestLevels() {
+  const out = [];
+  for (let p = 10; p <= CONFIG.LEVELS.MAX; p *= 10) {
+    for (const s of CONFIG.CHEST_STEPS) {
+      const l = Math.round(p * s);
+      if (l <= CONFIG.LEVELS.MAX) out.push(l);
+    }
+  }
+  return out;
 }
+// Chests earned going from level `from` to level `to`.
+export const chestsForLevels = (from, to) => chestLevels().filter(l => l > from && l <= to).length;
 
 // The reward every 100 levels: a random item the player doesn't own, at least `minRarity`
 // (chest odds among the allowed rarities). Returns { item, xp } (xp if everything is owned).

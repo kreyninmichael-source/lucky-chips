@@ -496,7 +496,7 @@ import { createBetPanel } from './betpanel.js';
     // Losing chips fade away; winning chips stay lit. Then the table clears (Rebet puts the same bets back).
     const losing = [...spinBets.keys()].filter(k => !winners.includes(k))
       .map(k => els.board.querySelector(`[data-bet="${k}"] .bet-chip`));
-    const net = LC.finishRound('roulette', payout, { stage: els.stage, allIn: allInRound, lostEls: losing, extra: { result } }, roundId);
+    const net = LC.finishRound('roulette', payout, { stage: els.stage, allIn: allInRound, lostEls: losing, extra: { result }, xpBet: R.riskOf(spinBets) }, roundId);
     allInRound = false;
     if (net === null) { spinning = false; renderButtons(); return; }
     if (net > 0n) msg(describe(result), 'good');

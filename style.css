@@ -984,3 +984,17 @@ body::before {
 .lvl-badge.locked { --bc: #3B3478; color: var(--text-2); text-shadow: none; }
 .lvl-badge.locked small { font-size: 0.75rem; }
 .cel-level { background: radial-gradient(circle at 50% 45%, rgba(8, 6, 24, 0.72) 0, rgba(8, 6, 24, 0.45) 28%, transparent 55%); animation: fadeIn 0.2s ease; }
+
+/* Level ups come often: the animation never blocks taps on the game */
+.celebrate.cel-level { pointer-events: none; }
+
+.tb-level-num.long { font-size: 0.78rem; letter-spacing: -0.02em; }
+.lv-circle span.long { font-size: 1.9rem; }
+.float-level { position: fixed; z-index: 67; pointer-events: none; translate: -50% 0; font-family: var(--font-display); font-size: 1rem; color: var(--win); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); white-space: nowrap; animation: floatDown 1.2s ease-out forwards; }
+@keyframes floatDown { 0% { opacity: 0; translate: -50% -4px; } 20% { opacity: 1; } 100% { opacity: 0; translate: -50% 26px; } }
+@media (max-width: 560px) { .float-level { left: auto !important; right: 8px; translate: 0 0; } }
+
+/* A dot on the Me tab when mystery chests are waiting */
+.tab { position: relative; }
+.tab.has-dot::after { content: ""; position: absolute; top: 10px; left: calc(50% + 10px); width: 10px; height: 10px; border-radius: 50%; background: var(--loss); box-shadow: 0 0 0 2px var(--panel); }
+@media (min-width: 900px) { .tab.has-dot::after { top: 12px; left: auto; right: 8px; } }

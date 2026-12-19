@@ -11,30 +11,31 @@ export const CONFIG = {
   // Round XP = RATE x (BET_SHARE x size(amount bet) + WIN_SHARE x size(profit))
   // size(x) = log10(x + 1) x SIZE_SCALE
   XP: {
-    RATE: 1,
+    RATE: 4, // 4x = levels come 4 times faster (your choice: "way easier to level up")
     BET_SHARE: 0.1,
     WIN_SHARE: 0.9,
     SIZE_SCALE: 10,
   },
 
   // ------------------------------------------------------------ levels
-  // XP needed to go from level L to L+1 = BASE + LINEAR x L + SQUARE x L x L (rounded).
-  // Tuned for a regular player (about 1 hour a day): level 10 in ~30 minutes, level 50 on day one,
-  // level 100 in ~5 days, level 1,000 in ~2 months, level 10,000 takes years.
+  // Total XP to reach level L = BASE x (L^(POWER + 1) - 1) / (POWER + 1). Each level costs a bit more than the last.
+  // With XP RATE 4: one spin takes a new player to about level 7, ~10 minutes of play to level 1,000.
+  // Max level is 1 billion (it would take a lifetime: levels just keep coming).
   LEVELS: {
-    MAX: 10000,
-    BASE: 137,
-    LINEAR: 0.245,
-    SQUARE: 0.00009,
+    MAX: 1000000000,
+    BASE: 0.469,
+    POWER: 0.195,
   },
 
-  // Every LEVEL_REWARD_EVERY levels: a cosmetic item (at least this rarity) and a level badge.
-  LEVEL_REWARD_EVERY: 100,
+  // Level badges and a free cosmetic item (at least this rarity) at level 100, 1,000, 10,000 ... 1 billion.
+  LEVEL_REWARD_FROM: 100,
   LEVEL_REWARD_MIN_RARITY: 'rare',
 
-  // Each level up pays PERCENT_OF_TOTAL % of (wallet + bank), at least MIN,
+  // Every EVERY levels, a level-up bonus pays PERCENT_OF_TOTAL % of (wallet + bank), at least MIN,
   // but never more than AVG_BET_CAP x the average bet of the last AVG_BET_ROUNDS rounds.
+  // (Every level used to pay; with levels this fast that would be endless free chips.)
   LEVEL_BONUS: {
+    EVERY: 100,
     PERCENT_OF_TOTAL: 1,
     MIN: 1,
     AVG_BET_CAP: 20,
@@ -67,7 +68,8 @@ export const CONFIG = {
   },
 
   // ------------------------------------------------------------ mystery chests
-  CHEST_EVERY_LEVELS: 10, // a chest every 10 levels
+  // A chest at level 10, 25, 50, 100, 250, 500, 1,000, 2,500 ... (these steps in every power of ten).
+  CHEST_STEPS: [1, 2.5, 5],
   // Chance (percent) of each rarity when a chest opens.
   CHEST_ODDS: { common: 60, rare: 28, epic: 10, legendary: 2 },
   // If every item is already owned, a chest gives this much XP instead.

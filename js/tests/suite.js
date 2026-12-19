@@ -220,6 +220,14 @@ export const TESTS = [
     },
   },
   {
+    group: 'Roulette', name: 'XP counts the money really at risk: $100 on red = $100, $100 on red + $100 on black = about $5',
+    run: () => {
+      const one = Roulette.riskOf(rouletteBets([['red', 100]]));
+      const both = Roulette.riskOf(rouletteBets([['red', 100], ['black', 100]]));
+      return { pass: one === 100n && both <= 6n, detail: `Red only: ${fmtFull(one)} at risk · red + black: ${fmtFull(both)} at risk` };
+    },
+  },
+  {
     group: 'Economy', name: 'Warning for STEP 5 and STEP 12: playing $400 a spin for 10,000 spins with a $1M wallet (level-up bonuses included)',
     run: async () => {
       const rng = createRng(4242);
@@ -245,10 +253,11 @@ export const TESTS = [
       const rng = createRng(99);
       const s = newState(1000);
       const bets = rouletteBets([['red', 1], ['black', 1]]);
+      const xpBet = Roulette.riskOf(bets); // what the game uses for XP: the money really at risk
       for (let i = 0; i < 20000; i++) {
         if (s.wallet < 2n) break;
         Player.placeBet(s, 'roulette', 2n);
-        Player.settleRound(s, 'roulette', 2n, Roulette.payout(bets, Roulette.spin(rng)));
+        Player.settleRound(s, 'roulette', 2n, Roulette.payout(bets, Roulette.spin(rng)), { xpBet });
       }
       return { pass: s.wallet < 1000n, detail: `Started with $1,000, ended with ${fmtFull(s.wallet)} at level ${s.level}` };
     },
@@ -368,52 +377,59 @@ export const TESTS = [
 
   // ---------------- levels
   {
-    group: 'Levels', name: 'Every level needs more XP than the last, up to level 10,000',
+    group: 'Levels', name: 'Every level needs a bit more XP than the last, up to level 1 billion',
     run: () => {
       let ok = true;
-      for (let l = 1; l < CONFIG.LEVELS.MAX; l++) if (Player.xpToNext(l + 1) < Player.xpToNext(l)) ok = false;
-      return { pass: ok, detail: `Level 1→2: ${Player.xpToNext(1)} XP · 100→101: ${Player.xpToNext(100)} XP · 9,999→10,000: ${Player.xpToNext(9999).toLocaleString()} XP` };
+      let prev = 0;
+      for (let l = 1; l < CONFIG.LEVELS.MAX; l = l < 1000 ? l + 1 : Math.floor(l * 1.07)) {
+        const x = Player.xpToNext(l);
+        if (!(x > prev)) ok = false;
+        prev = x;
+      }
+      return { pass: ok && CONFIG.LEVELS.MAX === 1000000000, detail: `Level 1→2: ${Player.xpToNext(1).toFixed(2)} XP · 1,000: ${Player.xpToNext(1000).toFixed(2)} XP · 1 billion: ${Player.xpToNext(CONFIG.LEVELS.MAX - 1).toFixed(1)} XP` };
     },
   },
   {
-    group: 'Levels', name: 'Time to reach levels 10, 50, 100, 1,000 and 10,000 (regular player estimate)',
+    group: 'Levels', name: 'One $10 spin (even a loss) reaches level 7; about 10 minutes of play reaches level 1,000',
     run: () => {
-      // a regular player earns about 3,000 XP an hour at first, a bit more as their bets grow (STEP 12 measures this properly)
-      const rate = h => 3000 * (1 + Math.log10(1 + h / 5));
-      const hoursFor = xp => { let h = 0, t = 0; while (t < xp && h < 1e5) { t += rate(h) * 0.1; h += 0.1; } return h; };
-      const rows = [10, 50, 100, 1000, 10000].map(l => [l, Player.totalXpTo(l), hoursFor(Player.totalXpTo(l))]);
-      const [h10, h50, h100, h1000, h10000] = rows.map(r => r[2]);
-      const ok = h10 <= 0.75 && h50 <= 3 && h100 >= 3 && h100 <= 7 && h1000 >= 40 && h1000 <= 90 && h10000 > 1500;
-      return { pass: ok, detail: rows.map(([l, x, h]) => `L${l.toLocaleString()}: ${x.toLocaleString()} XP ≈ ${h < 10 ? h.toFixed(1) : Math.round(h).toLocaleString()} h`).join(' · ') };
+      const lost = Player.xpForRound(10n, -10n);
+      const s = newState(1000);
+      Player.addXP(s, lost);
+      // about 120 spins in 10 minutes at ~$10 bets, winning ~30% of them (a typical 2x win)
+      const perSpin = 0.7 * Player.xpForRound(10n, -10n) + 0.3 * Player.xpForRound(10n, 10n);
+      const after10min = Player.levelForXp(perSpin * 120);
+      return { pass: s.level >= 7 && after10min >= 900 && after10min <= 1400, detail: `One lost spin: level ${s.level} · 10 minutes: level ${after10min.toLocaleString()} · level 1 billion needs ${Player.totalXpTo(CONFIG.LEVELS.MAX).toExponential(2)} XP` };
     },
   },
   {
-    group: 'Levels', name: 'Several level ups at once add up into one result; max level stops at 10,000',
+    group: 'Levels', name: 'Big jumps are instant; max level stops at 1 billion; level-up bonus every 100 levels',
     run: () => {
       const s = newState(100000);
       s.recentBets = Array(50).fill(1000n);
-      const r = Player.addXP(s, Player.totalXpTo(6));
+      const r = Player.addXP(s, Player.totalXpTo(350)); // to level 350: bonuses at 100, 200, 300
       const m = newState(0);
-      m.level = 9999;
-      const top = Player.addXP(m, 1e12);
+      m.level = CONFIG.LEVELS.MAX - 5;
+      const t0 = Date.now();
+      Player.addXP(m, 1e15);
+      const fast = Date.now() - t0 < 200;
       const after = Player.addXP(m, 1e6);
-      return { pass: r.levels === 5 && r.to === 6 && r.bonus > 0n && m.level === 10000 && m.xp === 0 && after.levels === 0, detail: `+5 levels at once, bonus ${fmtFull(r.bonus)} · max level ${m.level}` };
+      return { pass: r.to === 350 && r.bonus > 0n && m.level === CONFIG.LEVELS.MAX && m.xp === 0 && after.levels === 0 && fast, detail: `+349 levels at once: bonus ${fmtFull(r.bonus)} (3 bonuses) · max level ${m.level.toLocaleString()}` };
     },
   },
   {
-    group: 'Levels', name: 'Every 100 levels: a level badge and a cosmetic item (Rare or better)',
+    group: 'Levels', name: 'Level badges + a cosmetic item at 100, 1K, 10K ... 1B; chests at 10, 25, 50, 100, 250 ...',
     run: () => {
       const s = newState(0);
-      s.level = 250;
+      s.level = 25000;
       const badges = Player.levelBadges(s);
       const rng = createRng(3);
       let allRareUp = true;
       for (let i = 0; i < 10; i++) {
-        const t = newState(0);
-        const g = Shop.grantLevelReward(t, 'rare', rng);
+        const g = Shop.grantLevelReward(newState(0), 'rare', rng);
         if (!g.item || g.item.rarity === 'common') allRareUp = false;
       }
-      return { pass: badges.join() === '100,200' && allRareUp, detail: `Level 250 has badges ${badges.join(', ')}` };
+      const chests = Shop.chestLevels();
+      return { pass: badges.join() === '100,1000,10000' && allRareUp && Shop.chestsForLevels(1, 1000) === 7 && chests.length <= 30, detail: `Level 25,000 badges: ${badges.join(', ')} · ${chests.length} chest levels in total: ${chests.slice(0, 8).join(', ')}...` };
     },
   },
 
@@ -489,10 +505,6 @@ export const TESTS = [
       const ok = Math.abs(p('common') - 0.6) < 0.015 && Math.abs(p('rare') - 0.28) < 0.015 && Math.abs(p('epic') - 0.1) < 0.01 && Math.abs(p('legendary') - 0.02) < 0.005;
       return { pass: ok, detail: Object.keys(counts).map(k => `${k} ${pct(p(k))}`).join(' · ') };
     },
-  },
-  {
-    group: 'Shop', name: 'A chest every 10 levels',
-    run: () => ({ pass: Shop.chestsForLevels(9, 10) === 1 && Shop.chestsForLevels(10, 19) === 0 && Shop.chestsForLevels(5, 31) === 3, detail: 'Level 9→10: 1 chest · 5→31: 3 chests' }),
   },
   {
     group: 'Missions', name: '3 missions a day, the same all day, new ones the next day; they give XP only',

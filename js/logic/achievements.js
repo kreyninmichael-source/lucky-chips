@@ -53,9 +53,9 @@ export const ACHIEVEMENTS = [
   { id: 'busy_day', name: 'Busy Day', desc: 'Finish all 3 daily missions in one day', test: s => (st(s).missionDays || 0) >= 1 },
   { id: 'treasure', name: 'Treasure!', desc: 'Open a mystery chest', test: s => (st(s).chestsOpened || 0) >= 1 },
   // levels
-  { id: 'rising_star', name: 'Rising Star', desc: 'Reach level 5', prog: s => [s.level, 5] },
-  { id: 'regular', name: 'Casino Regular', desc: 'Reach level 10', prog: s => [s.level, 10] },
-  { id: 'veteran', name: 'Veteran', desc: 'Reach level 50', prog: s => [s.level, 50] },
+  { id: 'rising_star', name: 'Rising Star', desc: 'Reach level 1,000', prog: s => [s.level, 1000] },
+  { id: 'regular', name: 'Casino Regular', desc: 'Reach level 100,000', prog: s => [s.level, 100000] },
+  { id: 'veteran', name: 'Veteran', desc: 'Reach level 10 million', prog: s => [s.level, 10000000] },
   { id: 'comeback', name: 'Comeback Kid', desc: 'Go broke and get back in the game', hidden: true, test: s => (st(s).brokeGifts || 0) >= 1 },
 ];
 
