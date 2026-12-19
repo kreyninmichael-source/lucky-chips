@@ -167,7 +167,8 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Tests: every theme on phone and laptop, Effects Off, Winter lighting in 3D, no console errors; logic tests and the 24-step check pass.
 
 ## Next
-- **STEP 11: Tutorial.** Then STEP 12 (balance check, needs your OK), FINISH.
+- **STEP 11: skipped (your choice).**
+- **STEP 12: balance check.** balance.html + js/balance/sim.js are done (not linked from the game). The proposed config.js changes (rank table, level-up bonus 1% → 0.3%) are waiting for your OK. Then FINISH.
 - 3D tip: Settings → Graphics. Auto picks Medium on phones and High on laptops; Low is the 2D version. On localhost, `LC.debug.cinematic()` makes the next round cinematic.
 
 ## Things to know
