@@ -26,6 +26,21 @@ import { SOUND_LIST, FILE_ONLY } from './sounds.js';
     saveTimer = setTimeout(() => LC.save(), 400);
   }
 
+  // ------------------------------------------------------------ graphics (STEP 7)
+  const GFX_NAMES = { low: 'Low (2D)', medium: 'Medium', high: 'High' };
+  function renderGraphics() {
+    const set = S().graphics || 'auto';
+    LC.$$('#gfxSeg [data-gfx]').forEach(b => {
+      const on = b.dataset.gfx === set;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    });
+    LC.$('#gfxNote').textContent = set === 'auto'
+      ? `Auto picked ${GFX_NAMES[LC.three3d.quality()]} for this device. Low is the simple 2D version of each game.`
+      : 'Low is the simple 2D version of each game. Medium runs well on phones, High looks best on laptops.';
+    LC.$('#cineToggle').checked = S().cinematic !== false;
+  }
+
   // ------------------------------------------------------------ sound test
   // Some sounds need a value (chip size, row, ...): these demos show them off.
   const DEMOS = {
@@ -145,7 +160,22 @@ import { SOUND_LIST, FILE_ONLY } from './sounds.js';
       LC.$('#sfxVol').addEventListener('input', e => { S().sfx = Number(e.target.value) / 100; changed(); });
       LC.$('#sfxVol').addEventListener('change', () => LC.sound.play('chip_place', { value: 25 }));
       LC.$('#muteBtn').addEventListener('click', () => { S().muted = !S().muted; changed(); });
-      LC.registerScreen('settings', { onShow: render });
+      // Graphics quality and cinematic moments (STEP 7)
+      LC.$('#gfxSeg').addEventListener('click', e => {
+        const b = e.target.closest('[data-gfx]');
+        if (!b || S().graphics === b.dataset.gfx) return;
+        S().graphics = b.dataset.gfx;
+        LC.three3d.reset(); // the next game you open uses the new quality
+        renderGraphics();
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => LC.save(), 400);
+      });
+      LC.$('#cineToggle').addEventListener('change', e => {
+        S().cinematic = e.target.checked;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => LC.save(), 400);
+      });
+      LC.registerScreen('settings', { onShow() { render(); renderGraphics(); } });
       LC.registerScreen('sounds', { onShow: renderSoundList });
       render();
     },

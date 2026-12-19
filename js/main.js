@@ -3,6 +3,8 @@
 import './effects.js';
 import './feel.js';
 import './core.js';
+import './three3d/engine.js'; // after core.js: it uses window.LC
+import './three3d/cine.js';
 import './slots.js';
 import './blackjack.js';
 import './roulette.js';

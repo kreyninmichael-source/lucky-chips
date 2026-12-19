@@ -153,6 +153,20 @@
         </div>
       </div>
       <div class="panel settings-card">
+        <h2 class="card-title">Graphics</h2>
+        <div class="seg" id="gfxSeg" role="radiogroup" aria-label="Graphics quality">
+          <button class="seg-btn" role="radio" data-gfx="auto">Auto</button>
+          <button class="seg-btn" role="radio" data-gfx="low">Low</button>
+          <button class="seg-btn" role="radio" data-gfx="medium">Medium</button>
+          <button class="seg-btn" role="radio" data-gfx="high">High</button>
+        </div>
+        <p class="muted" id="gfxNote">Low is the simple 2D version of each game.</p>
+        <label class="toggle-row" for="cineToggle">
+          <span><b>Cinematic moments</b><small>Off: only ALL IN rounds are cinematic</small></span>
+          <input type="checkbox" id="cineToggle" class="switch">
+        </label>
+      </div>
+      <div class="panel settings-card">
         <h2 class="card-title">Account</h2>
         <div class="settings-row"><span class="muted">Logged in as</span><b id="setUser">Player</b></div>
         <p class="muted">Your progress is saved online, so you can log in on any phone or computer.</p>
@@ -179,6 +193,7 @@
       </div>
       <div class="game-stage" id="slotsStage">
         <div class="theme-picker" id="themePicker"></div>
+        <div class="three-host"></div>
         <div class="slot-machine" id="slotMachine" data-theme="classic">
           <div class="slot-marquee"><span id="slotThemeName">Classic Fruits</span></div>
           <div class="reels" id="reels">
@@ -240,6 +255,7 @@
       <div class="game-stage roulette-layout" id="rouletteStage">
         <div class="wheel-col">
           <div class="history-strip" id="rHistory"></div>
+          <div class="three-host"></div>
           <div class="wheel-wrap" id="wheelWrap">
             <canvas id="wheelCanvas" aria-label="Roulette wheel"></canvas>
             <div class="wheel-result hidden" id="wheelResult"><b></b><small></small></div>
@@ -287,6 +303,7 @@
           </div>
           <div class="mines-stats"><span>Next gem <b id="mnNext">1.13×</b></span><span>Cash out <b id="mnValue">$0</b></span></div>
         </div>
+        <div class="three-host"></div>
         <div class="mines-grid" id="mnGrid"></div>
         <div class="game-msg" id="mnMsg" aria-live="polite"></div>
       </div>
@@ -303,6 +320,7 @@
       <div class="game-stage" id="crashStage">
         <div class="history-strip" id="crHistory"></div>
         <div class="panel crash-wrap">
+          <div class="three-host"></div>
           <canvas id="crashCanvas" aria-label="Crash graph"></canvas>
           <div class="crash-mult" id="crMult">1.00×</div>
         </div>

@@ -96,6 +96,7 @@ import { createBetPanel } from './betpanel.js';
     renderReels();
     renderThemes();
     renderPaytable();
+    sync3d();
     if (!silent) setMsg(`${t.name}. Good luck!`);
   }
 
@@ -127,6 +128,28 @@ import { createBetPanel } from './betpanel.js';
     });
   }
 
+  // ---- 3D (STEP 7): the scene shows the current theme's symbols and the reels at rest.
+  function sync3d() {
+    if (!LC.three3d.active('slots')) return;
+    LC.three3d.call('slots', 'setSymbols', theme.symbols);
+    LC.three3d.call('slots', 'show', reelSyms);
+  }
+  // The 3D spin. Each reel that stops updates the 2D state too, so switching to Low later shows the same line.
+  async function spin3d(result, times, tease, cinematic, onStop) {
+    const done = new Set();
+    const onReelStop = r => {
+      if (done.has(r)) return;
+      done.add(r);
+      reelSyms[r] = [pick(), result[r], pick()];
+      renderReel(r);
+      LC.sound.play('slots_stop');
+      onStop(r);
+    };
+    const run = () => LC.three3d.call('slots', 'spin', { result, stops: times, tease, cinematic, onReelStop }, 20000);
+    await (cinematic ? LC.cine.run('slots', els.stage, run) : run());
+    [0, 1, 2].forEach(onReelStop); // any reel the scene didn't report
+  }
+
   async function spin() {
     if (spinning) return;
     const bet = panel.get();
@@ -136,6 +159,8 @@ import { createBetPanel } from './betpanel.js';
       allInRound = false;
       return;
     }
+    // Cinematic or not is rolled first, on its own, so it never hints at the result.
+    const cinematic = LC.cine.roll('slots', { allIn: allInRound });
     // The result is decided first and saved with the bet, then the reels land on it.
     const result = forced || Slots.spin();
     const outcome = Slots.evaluate(result, bet);
@@ -161,7 +186,7 @@ import { createBetPanel } from './betpanel.js';
 
     const ticker = LC.sound.loop('slots_spin');
     let stopped = 0;
-    await Promise.all(times.map((ms, r) => spinReel(r, result[r], ms).then(() => {
+    const onStop = () => {
       stopped++;
       if (stopped === 2 && allInRound) LC.allIn.reveal();
       if (stopped === 2 && tease) {
@@ -169,7 +194,9 @@ import { createBetPanel } from './betpanel.js';
         LC.sound.play('slots_tension');
       }
       if (stopped === 3) ticker.stop();
-    })));
+    };
+    if (LC.three3d.active('slots')) await spin3d(result, times, tease, cinematic, onStop);
+    else await Promise.all(times.map((ms, r) => spinReel(r, result[r], ms).then(onStop)));
     ticker.stop();
     els.reels[2].classList.remove('tease');
 
@@ -179,6 +206,7 @@ import { createBetPanel } from './betpanel.js';
     if (kind === 'jackpot') LC.state.stats.jackpots++;
     winners.forEach(r => els.strips[r].children[1].classList.add('win'));
     if (mult) els.machine.classList.add('won');
+    if (winners.length) LC.three3d.call('slots', 'highlight', winners);
 
     const g = theme.symbols[a];
     const net = LC.finishRound('slots', payout, { jackpot: kind === 'jackpot', stage: els.stage, allIn: allInRound }, roundId);
@@ -230,7 +258,13 @@ import { createBetPanel } from './betpanel.js';
         }
       });
       LC.on('level', renderThemes);
-      LC.registerScreen('slots', { onShow: renderThemes });
+      LC.registerScreen('slots', {
+        onShow() {
+          renderThemes();
+          LC.three3d.mount('slots', els.stage).then(s => { if (s) sync3d(); });
+        },
+        onHide() { LC.three3d.unmount('slots'); },
+      });
 
       // A spin left unfinished by a closed page pays its saved result.
       LC.registerRecovery('slots', data => {

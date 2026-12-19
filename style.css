@@ -1100,3 +1100,54 @@ body::before {
 .avatar-rank.rank-down .rank-badge { animation: rankDown var(--t-rank-down) ease; }
 /* Level badges on the Me tab: a bit smaller, there can be over 100 */
 .badges-card .lvl-badge { width: 50px; height: 50px; font-size: 0.85rem; }
+
+/* ================= STEP 7: 3D scenes and cinematic rounds ================= */
+/* Graphics Low: .three-host stays hidden and the 2D picture shows. Medium/High: the stage gets .use-3d. */
+.three-host { display: none; position: relative; width: 100%; }
+.three-host .three-canvas { display: block; touch-action: manipulation; }
+.use-3d .three-host { display: block; }
+/* The 2D picture each 3D scene replaces */
+#slotsStage.use-3d .slot-machine,
+#rouletteStage.use-3d .wheel-wrap,
+#plinkoStage.use-3d #plinkoCanvas,
+#minesStage.use-3d .mines-grid,
+#crashStage.use-3d #crashCanvas { display: none; }
+#bjTable.use-3d .card, #bjTable.use-3d .shoe { visibility: hidden; }
+/* Sizes */
+#slotsStage > .three-host, #plinkoStage > .three-host { height: var(--stage3d-h); }
+#rouletteStage .three-host { aspect-ratio: 1; max-width: 380px; margin: 0 auto; }
+#minesStage .three-host { aspect-ratio: 1; max-width: 440px; margin: 0 auto; }
+#crashStage .three-host, #bjTable > .three-host { position: absolute; inset: 0; z-index: 0; }
+#bjTable > .three-host { pointer-events: none; border-radius: inherit; overflow: hidden; }
+#crashStage .three-host { border-radius: inherit; overflow: hidden; }
+#crashStage .crash-wrap { min-height: var(--stage3d-h); }
+@media (max-width: 899px) {
+  #slotsStage.use-3d > .three-host, #plinkoStage.use-3d > .three-host { height: auto; flex: 1 1 0; min-height: 180px; }
+  #rouletteStage .three-host { max-width: min(300px, 50cqh); }
+  #minesStage .three-host { width: min(100%, 440px, calc(100cqh - 104px)); }
+  #crashStage .crash-wrap { min-height: 160px; }
+}
+
+/* Cinematic rounds: black bars, the page around the game blurs, "Tap to skip" after 1 second */
+.cine-bars { position: fixed; inset: 0; z-index: 64; pointer-events: none; }
+.cine-bar { position: absolute; left: 0; right: 0; height: var(--cine-bar-h); background: #000; transition: translate var(--t-cine-bars) var(--ease-in-out); }
+.cine-bar.top { top: 0; translate: 0 -101%; }
+.cine-bar.bottom { bottom: 0; translate: 0 101%; }
+.cine-bars.show .cine-bar { translate: 0 0; }
+.cine-skip { position: absolute; right: 16px; bottom: calc(var(--cine-bar-h) * 0.3); color: rgba(255, 255, 255, 0.7); font-weight: var(--weight-bold); font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0; transition: opacity 300ms ease; }
+.cine-bars.skippable .cine-skip { opacity: 1; }
+body.cine-on .topbar,
+body.cine-on .game-screen.active > :not(.cine-stage) { filter: blur(var(--cine-blur)) brightness(0.7); transition: filter var(--t-cine-bars) ease; }
+body .topbar, body .game-screen > * { transition: filter var(--t-cine-bars) ease; }
+/* Settings: graphics choice (segmented) and the cinematic switch */
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; width: 100%; padding: 4px; border-radius: 14px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--hairline); }
+.seg-btn { min-height: 40px; border-radius: 10px; font-family: var(--font-display); font-size: 1rem; color: var(--text-2); transition: background-color var(--t-hover) ease, color var(--t-hover) ease, scale var(--t-press) var(--ease-out); }
+.seg-btn:active { scale: 0.96; }
+.seg-btn.on { background: var(--primary); color: #fff; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.toggle-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; }
+.toggle-row span { display: flex; flex-direction: column; }
+.toggle-row small { color: var(--text-2); }
+.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 52px; height: 30px; border-radius: 99px; background: var(--btn-disabled-bg); cursor: pointer; transition: background-color var(--t-hover) ease; margin: 0; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); transition: translate 220ms var(--ease-spring); }
+.switch:checked { background: var(--win); }
+.switch:checked::after { translate: 22px 0; }

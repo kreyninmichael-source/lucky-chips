@@ -71,7 +71,7 @@ function defaults() {
     xp: 0,
     level: 1,
     recentBets: [],
-    settings: { music: 0.4, sfx: 0.7, muted: false },
+    settings: { music: 0.4, sfx: 0.7, muted: false, graphics: 'auto', cinematic: true },
     lastGame: null,
     cosmetics: Shop.defaultCosmetics(),
     missions: null,
