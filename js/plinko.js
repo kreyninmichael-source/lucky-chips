@@ -68,12 +68,20 @@ import { createBetPanel } from './betpanel.js';
       for (let i = 0; i < r + 3; i++) {
         const hit = litPegs.get(`${r}:${i}`);
         const glow = hit ? Math.max(0, 1 - (now - hit) / 400) : 0;
+        const px = pegX(g, r, i), py = rowY(g, r), pr = g.pegR * (1 + glow * 0.6);
+        // a shiny metal peg, lit from the top left
+        const metal = ctx.createRadialGradient(px - pr * 0.35, py - pr * 0.4, pr * 0.1, px, py, pr);
+        metal.addColorStop(0, '#ffffff');
+        metal.addColorStop(0.45, glow ? '#ffe9a8' : '#cfd6ea');
+        metal.addColorStop(1, glow ? '#c99a2e' : '#7d84a3');
         ctx.beginPath();
-        ctx.arc(pegX(g, r, i), rowY(g, r), g.pegR * (1 + glow * 0.6), 0, Math.PI * 2);
-        ctx.fillStyle = glow ? `rgba(255, 230, 150, ${0.6 + glow * 0.4})` : '#cfd8ff';
-        ctx.shadowColor = '#4FA8FF';
-        ctx.shadowBlur = glow ? 14 * dpr : 4 * dpr;
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fillStyle = metal;
+        ctx.shadowColor = glow ? '#FFC83D' : 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = glow ? 14 * dpr : 3 * dpr;
+        ctx.shadowOffsetY = glow ? 0 : 1.5 * dpr;
         ctx.fill();
+        ctx.shadowOffsetY = 0;
       }
     }
     ctx.shadowBlur = 0;

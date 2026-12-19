@@ -16,9 +16,9 @@ export const RARITIES = ['common', 'rare', 'epic', 'legendary'];
 // `look` holds what the screen needs to draw the item.
 export const CATALOG = [
   // table felts (blackjack and roulette tables)
-  { id: 'felt_green', type: 'felt', name: 'Classic Green', rarity: 'common', free: true, look: { a: '#23a86a', b: '#12704a', c: '#0a4a31', rim: '#3a2a72' } },
-  { id: 'felt_blue', type: 'felt', name: 'Royal Blue', rarity: 'common', look: { a: '#3a7bea', b: '#1f4fb0', c: '#12306f', rim: '#2a2060' } },
-  { id: 'felt_crimson', type: 'felt', name: 'Crimson', rarity: 'common', look: { a: '#d8435a', b: '#9e1f35', c: '#5e0f1f', rim: '#3d1622' } },
+  { id: 'felt_green', type: 'felt', name: 'Classic Green', rarity: 'common', free: true, look: { a: '#23a86a', b: '#12704a', c: '#0a4a31', rim: '#5b3416' } },
+  { id: 'felt_blue', type: 'felt', name: 'Royal Blue', rarity: 'common', look: { a: '#3a7bea', b: '#1f4fb0', c: '#12306f', rim: '#3b2414' } },
+  { id: 'felt_crimson', type: 'felt', name: 'Crimson', rarity: 'common', look: { a: '#d8435a', b: '#9e1f35', c: '#5e0f1f', rim: '#2b1a10' } },
   { id: 'felt_purple', type: 'felt', name: 'Purple Velvet', rarity: 'rare', look: { a: '#8a5cff', b: '#5a34c2', c: '#311a78', rim: '#FFC83D' } },
   { id: 'felt_midnight', type: 'felt', name: 'Midnight', rarity: 'rare', look: { a: '#3a3f5c', b: '#1d2036', c: '#0c0d18', rim: '#9AA0A6' } },
   { id: 'felt_gold', type: 'felt', name: 'Golden Table', rarity: 'epic', look: { a: '#f4c447', b: '#c08a14', c: '#7a5208', rim: '#fff1b8' } },

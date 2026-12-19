@@ -19,6 +19,9 @@ const pct = x => (x * 100).toFixed(2) + '%';
 const yieldNow = () => new Promise(r => setTimeout(r, 0));
 const inRange = (x, lo, hi) => x >= lo && x <= hi;
 const LONG = 1000000;
+// Every game except Roulette pays back slightly more than is bet (your choice: about 102%).
+// Roulette keeps real casino odds, because covering every number would otherwise be free money.
+const RANGE = [1.0, 1.04];
 const SHORT = 10000;
 
 function newState(wallet = 1000) {
@@ -99,8 +102,8 @@ function paybackTests(game, exact, seedBase, mix = '') {
   const tests = [];
   if (exact !== null) {
     tests.push({
-      group: label, name: `Exact payback from the math is between 95% and 98%${mix ? ' (' + mix + ')' : ''}`,
-      run: () => ({ pass: inRange(exact, 0.95, 0.98), detail: `Exact: ${pct(exact)}` }),
+      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'real casino odds (95–98%)' : 'slightly in the player’s favor (100–104%)'}${mix ? ' (' + mix + ')' : ''}`,
+      run: () => ({ pass: inRange(exact, ...(game === 'roulette' ? [0.95, 0.98] : RANGE)), detail: `Exact: ${pct(exact)}` }),
     });
   }
   tests.push({
@@ -112,11 +115,11 @@ function paybackTests(game, exact, seedBase, mix = '') {
   });
   tests.push({
     group: label,
-    name: exact !== null ? '1,000,000 rounds: the real payout matches the exact math (within normal luck)' : '1,000,000 rounds: payout is between 95% and 98%',
+    name: exact !== null ? '1,000,000 rounds: the real payout matches the exact math (within normal luck)' : '1,000,000 rounds: payout is slightly in the player’s favor (100–104%)',
     long: true,
     run: async () => {
       const { r, se } = await payback(LONG, seedBase + 1, PLAY[game]);
-      if (exact === null) return { pass: inRange(r, 0.95, 0.98), detail: `${pct(r)} paid back over 1,000,000 rounds (luck margin ±${pct(se * 2)}).` };
+      if (exact === null) return { pass: inRange(r, RANGE[0], RANGE[1]), detail: `${pct(r)} paid back over 1,000,000 rounds (luck margin ±${pct(se * 2)}).` };
       const ok = Math.abs(r - exact) <= Math.max(3 * se, 0.001);
       return { pass: ok, detail: `${pct(r)} paid back over 1,000,000 rounds. Exact math: ${pct(exact)}. Normal luck margin: ±${pct(3 * se)}.` };
     },
@@ -459,36 +462,36 @@ export const TESTS = [
 
   // ---------------- slots
   {
-    group: 'Slots', name: 'Three jackpot symbols pay 200x, a pair on reels 1 and 2 pays its multiplier, other spins pay 0',
+    group: 'Slots', name: 'Three jackpot symbols pay 210x, a pair on reels 1 and 2 pays its multiplier, other spins pay 0',
     run: () => {
       const j = Slots.evaluate([5, 5, 5], 10n);
       const p = Slots.evaluate([0, 0, 3], 10n);
       const n = Slots.evaluate([0, 3, 0], 10n);
-      return { pass: j.payout === 2000n && j.kind === 'jackpot' && p.payout === 20n && n.payout === 0n, detail: `Jackpot ${fmtFull(j.payout)}, pair ${fmtFull(p.payout)}, no win ${fmtFull(n.payout)}` };
+      return { pass: j.payout === 2100n && j.kind === 'jackpot' && p.payout === 20n && n.payout === 0n, detail: `Jackpot ${fmtFull(j.payout)}, pair ${fmtFull(p.payout)}, no win ${fmtFull(n.payout)}` };
     },
   },
   ...paybackTests('slots', Slots.exactReturn(), 200),
 
   // ---------------- blackjack
   {
-    group: 'Blackjack', name: 'A natural blackjack pays 6 to 5 ($100 bet returns $220)',
+    group: 'Blackjack', name: 'A natural blackjack pays 2 to 1 ($100 bet returns $300)',
     run: () => {
       const shoe = riggedShoe(['A', '9', 'K', '7']);
       const r = BJ.startRound(shoe, 100n);
       const s = BJ.settle(r);
-      return { pass: r.phase === 'done' && s.totalPayout === 220n, detail: `Returned ${fmtFull(s.totalPayout)}` };
+      return { pass: r.phase === 'done' && s.totalPayout === 300n, detail: `Returned ${fmtFull(s.totalPayout)}` };
     },
   },
   {
-    group: 'Blackjack', name: 'Dealer hits soft 17',
+    group: 'Blackjack', name: 'Dealer stands on soft 17',
     run: () => {
-      // Player 10+8 = 18 stands. Dealer A + 6 = soft 17, must hit: draws 2 -> 19.
+      // Player 10+8 = 18 stands. Dealer A + 6 = soft 17 and stands: player wins.
       const shoe = riggedShoe(['10', 'A', '8', '6', '2']);
       const r = BJ.startRound(shoe, 100n);
       BJ.stand(r);
       BJ.dealerPlay(r, shoe);
       const s = BJ.settle(r);
-      return { pass: s.dealerTotal === 19 && s.totalPayout === 0n, detail: `Dealer finished on ${s.dealerTotal}` };
+      return { pass: s.dealerTotal === 17 && s.totalPayout === 200n, detail: `Dealer stood on ${s.dealerTotal}` };
     },
   },
   {
@@ -570,7 +573,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 97% to 98%',
+    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 101.5% to 102.5%',
     run: () => {
       let worst = 1;
       let best = 0;
@@ -585,7 +588,7 @@ export const TESTS = [
           best = Math.max(best, rtp);
         }
       }
-      return { pass: inRange(worst, 0.95, 0.98) && inRange(best, 0.95, 0.98), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
+      return { pass: inRange(worst, 1.0, 1.04) && inRange(best, 1.0, 1.04), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
     },
   },
   {
@@ -626,11 +629,12 @@ export const TESTS = [
     },
   },
   {
-    group: 'Crash', name: 'Exact payback: every cash-out target is 97% to 98%, and waiting longer pays back more',
+    group: 'Crash', name: 'Exact payback: no target wins every time (4% instant crashes); 1.5x and up pay back 101–103%',
     run: () => {
       const targets = [101, 150, 200, 500, 1000, 10000];
       const r = targets.map(t => Crash.exactReturn(t));
-      const ok = r.every(x => inRange(x, 0.95, 0.98)) && r.every((x, i) => i === 0 || x >= r[i - 1] - 1e-9);
+      const noFreeMoney = Crash.survival(1.01) < 1;
+      const ok = noFreeMoney && r.slice(1).every(x => inRange(x, 1.0, 1.04)) && r.every((x, i) => i === 0 || x >= r[i - 1] - 1e-9);
       return { pass: ok, detail: targets.map((t, i) => `${(t / 100).toFixed(2)}x: ${pct(r[i])}`).join(' · ') };
     },
   },

@@ -95,7 +95,7 @@ export const CONFIG = {
   // Payouts include the bet (a 4x win on $10 returns $40).
   SLOTS: {
     WEIGHTS: [26, 22, 17, 14, 11, 10],
-    PAY_3_OF_A_KIND: [5, 8, 15, 26, 50, 200], // pays back about 98.0%
+    PAY_3_OF_A_KIND: [6, 9, 15, 27, 50, 210], // pays back about 102.1% (odds slightly in the player's favor)
     PAY_FIRST_2: [2, 2, 3, 3, 4, 6],
     JACKPOT_SYMBOL: 5,
     BET_STEPS: [1, 5, 10, 25, 50, 100, 250, 500, 1000],
@@ -105,45 +105,47 @@ export const CONFIG = {
   BLACKJACK: {
     DECKS: 6,
     RESHUFFLE_WHEN_LEFT: 0.25, // new shoe when 25% of the cards are left
-    BLACKJACK_PAYS: [6, 5], // a natural blackjack pays 6 to 5
-    DEALER_HITS_SOFT_17: true,
-    DOUBLE_AFTER_SPLIT: false,
-    DOUBLE_ONLY_ON: [10, 11], // double only on a first-two-card total of 10 or 11. Empty [] = any two cards.
-    // These rules pay back about 97.8% with perfect play (measured over 2,000,000 hands).
+    BLACKJACK_PAYS: [2, 1], // a natural blackjack pays 2 to 1
+    DEALER_HITS_SOFT_17: false, // the dealer stands on all 17s
+    DOUBLE_AFTER_SPLIT: true,
+    DOUBLE_ONLY_ON: [], // [] = double on any first two cards. e.g. [10, 11] = only on those totals.
+    // These rules pay back about 101.6% with perfect play (measured over 1,500,000 hands).
     MAX_HANDS: 4, // split up to 3 times
     RESPLIT_ACES: false,
   },
 
   // ------------------------------------------------------------ plinko
   // One multiplier per landing slot, left to right (rows + 1 slots).
-  // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 97.7%.
+  // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 102%.
   PLINKO: {
     ROWS: 16,
-    MULTIPLIERS: [1000, 120, 25, 9, 4, 1.6, 0.4, 0.2, 0.2, 0.2, 0.4, 1.6, 4, 9, 25, 120, 1000],
+    MULTIPLIERS: [1000, 120, 25, 9, 4.1, 1.7, 0.5, 0.2, 0.2, 0.2, 0.5, 1.7, 4.1, 9, 25, 120, 1000],
   },
 
   // ------------------------------------------------------------ mines
   // Payout after N safe tiles = (1 - house edge) x the fair odds of surviving N picks.
-  // Riskier games keep more for the player: the house edge goes from 3% with 1 mine
-  // down to 2% with 24 mines (pays back 97% up to 98%).
+  // The "house edge" is negative here, so the odds favor the player: from -1.5% with 1 mine
+  // to -2.5% with 24 mines (pays back 101.5% up to 102.5%; riskier boards pay more).
   MINES: {
     TILES: 25,
     MIN_MINES: 1,
     MAX_MINES: 24,
     DEFAULT_MINES: 3,
-    HOUSE_EDGE_FEWEST_MINES: 0.03,
-    HOUSE_EDGE_MOST_MINES: 0.02,
+    HOUSE_EDGE_FEWEST_MINES: -0.015,
+    HOUSE_EDGE_MOST_MINES: -0.025,
   },
 
   // ------------------------------------------------------------ crash
-  // The rocket crashes at a random multiplier. Chance it reaches X = (1 - house edge at X) / X.
-  // Cashing out early is safer but pays back less: the house edge is 3% up to 1.5x and
-  // shrinks to 2% at 10x and above (pays back 97% up to 98%). 3% of rockets crash at 1.00x.
+  // The rocket crashes at a random multiplier, picked before launch.
+  // INSTANT_CRASH of rockets crash at 1.00x, so no cash-out target ever wins every time.
+  // Cashing out at X pays back RETURN at X: 101% up to 1.5x, rising to 103% at 10x and above
+  // (odds slightly in the player's favor; waiting longer is rewarded).
   CRASH: {
-    HOUSE_EDGE_LOW: 0.03,
-    LOW_EDGE_UNTIL: 1.5,
-    HOUSE_EDGE_HIGH: 0.02,
-    HIGH_EDGE_FROM: 10,
+    INSTANT_CRASH: 0.04,
+    RETURN_LOW: 1.01,
+    LOW_UNTIL: 1.5,
+    RETURN_HIGH: 1.03,
+    HIGH_FROM: 10,
     MAX_MULTIPLIER: 10000,
     GROWTH_PER_SECOND: 0.12, // multiplier = e^(GROWTH x seconds): 2x after about 5.8 seconds
   },

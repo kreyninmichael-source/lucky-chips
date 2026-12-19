@@ -1,23 +1,23 @@
 /* Lucky Chips: Crash logic. No screen code.
-   The crash point is picked BEFORE the rocket launches. The chance the rocket
-   reaches multiplier X is (1 - house edge at X) / X, so cashing out at X pays back (1 - house edge at X).
-   The house edge shrinks for bigger targets, so waiting longer is rewarded. */
+   The crash point is picked BEFORE the rocket launches.
+   A share of rockets (INSTANT_CRASH) crash at 1.00x. Otherwise the chance of reaching X is RETURN(X) / X,
+   so cashing out at X pays back RETURN(X) (capped by the instant-crash chance for tiny targets). */
 import { CONFIG } from '../../config.js';
 import { rng as sharedRng } from './rng.js';
 
 const C = () => CONFIG.CRASH;
 
-// House edge for a cash-out at multiplier x (a plain number like 2.5).
-export function edgeAt(x) {
+// Payback for cashing out at multiplier x (a plain number like 2.5), e.g. 1.02 = 102%.
+export function returnAt(x) {
   const c = C();
-  if (x <= c.LOW_EDGE_UNTIL) return c.HOUSE_EDGE_LOW;
-  if (x >= c.HIGH_EDGE_FROM) return c.HOUSE_EDGE_HIGH;
-  const f = Math.log(x / c.LOW_EDGE_UNTIL) / Math.log(c.HIGH_EDGE_FROM / c.LOW_EDGE_UNTIL);
-  return c.HOUSE_EDGE_LOW + (c.HOUSE_EDGE_HIGH - c.HOUSE_EDGE_LOW) * f;
+  if (x <= c.LOW_UNTIL) return c.RETURN_LOW;
+  if (x >= c.HIGH_FROM) return c.RETURN_HIGH;
+  const f = Math.log(x / c.LOW_UNTIL) / Math.log(c.HIGH_FROM / c.LOW_UNTIL);
+  return c.RETURN_LOW + (c.RETURN_HIGH - c.RETURN_LOW) * f;
 }
 
-// Chance the rocket reaches multiplier x.
-export const survival = x => Math.min(1, (1 - edgeAt(x)) / x);
+// Chance the rocket reaches multiplier x (never more than 1 - INSTANT_CRASH).
+export const survival = x => Math.min(1 - C().INSTANT_CRASH, returnAt(x) / x);
 
 // Crash point in hundredths (e.g. 245 = 2.45x). 100 means it crashes right away.
 export function crashPoint(rng = sharedRng) {

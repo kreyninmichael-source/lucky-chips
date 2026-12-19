@@ -69,10 +69,23 @@ export const FILE_ONLY = ['crowd_cheer'];
 // ---------------------------------------------------------------- one-shot sounds
 export function defineSounds(A) {
   const z = A.z;
+  // A clay poker chip hitting another: a sharp tick, a short ceramic ring and a little body knock.
+  // f is the ring pitch (lower for bigger, heavier chips).
   const clack = (f, delay = 0, g = 1) => {
-    z(P({ v: 0.55, f, s: 0.003, r: 0.032, shape: TAN, curve: 2, noise: 0.6 }), delay, g);
-    z(P({ v: 0.35, f: f / 4, s: 0.004, r: 0.045, shape: TRI }), delay, g);
+    z(P({ v: 0.5, f: 4000, s: 0.002, r: 0.008, shape: NOISE, noise: 3, filter: 2500 }), delay, g);
+    z(P({ v: 0.32, f, s: 0, r: 0.045, shape: SINE }), delay, g);
+    z(P({ v: 0.18, f: f * 1.47, s: 0, r: 0.03, shape: SINE }), delay, g);
+    z(P({ v: 0.3, f: f / 4.2, s: 0.003, r: 0.03, shape: TRI }), delay, g);
   };
+  // A metal coin: a bright ping with uneven overtones, like a real coin.
+  const coin = (f, delay = 0, g = 1) => {
+    z(P({ v: 0.16, f, s: 0, r: 0.25 }), delay, g);
+    z(P({ v: 0.09, f: f * 2.76, s: 0, r: 0.16 }), delay, g);
+    z(P({ v: 0.05, f: f * 5.4, s: 0, r: 0.09 }), delay, g);
+    z(P({ v: 0.2, f: 5000, s: 0.001, r: 0.006, shape: NOISE, noise: 3, filter: 3000 }), delay, g);
+  };
+  // Paper on felt: a soft filtered rush.
+  const paper = (delay = 0, g = 1, len = 0.06) => z(P({ v: 0.32, f: 2600, a: 0.006, s: 0.01, r: len, shape: NOISE, noise: 2.5, filter: 1800 }), delay, g);
   const ping = (f, delay = 0, g = 1, len = 0.25) => {
     z(P({ v: 0.3, f, s: 0.01, r: len, shape: SINE }), delay, g);
     z(P({ v: 0.08, f: f * 2.76, s: 0.005, r: len * 0.5, shape: SINE }), delay, g);
@@ -106,24 +119,26 @@ export function defineSounds(A) {
       z(P({ v: 0.28, f: 165, s: 0.08, r: 0.06, shape: TRI }), 0.12);
     },
     chip_place: ({ value = 25 } = {}) => {
-      const f = 2600 / (1 + 0.32 * Math.log10(Math.max(1, Number(value))));
+      const f = 4200 / (1 + 0.28 * Math.log10(Math.max(1, Number(value))));
       clack(f);
+      clack(f * 0.97, 0.028, 0.45); // the chip settles with a second, softer tick
       if (Number(value) >= 10000) [1568, 2093, 2637].forEach((n, i) => z(P({ v: 0.12, f: n, s: 0.01, r: 0.18 }), 0.04 + i * 0.05));
     },
     chip_collect: () => {
       const n = 5 + Math.floor(Math.random() * 4);
-      for (let i = 0; i < n; i++) clack(A.rand(1700, 2600), (i / n) * 0.4 + A.rand(0, 0.02), 0.8);
+      z(P({ v: 0.18, f: 900, a: 0.03, s: 0.25, r: 0.12, shape: NOISE, noise: 2, filter: -2500 })); // the stack sliding on felt
+      for (let i = 0; i < n; i++) clack(A.rand(2800, 4200), (i / n) * 0.4 + A.rand(0, 0.02), 0.75);
     },
     bet_lost: () => z(P({ v: 0.22, f: 180, s: 0.02, r: 0.12, slide: -0.3 })),
     bank_deposit: () => {
-      for (let i = 0; i < 10; i++) z(P({ v: 0.18, f: 2300 - i * 90, s: 0.008, r: 0.08, jump: 600, jumpT: 0.03 }), i * 0.05);
-      z(P({ v: 0.6, f: 95, s: 0.02, r: 0.12, shape: TRI, curve: 2, slide: -0.2 }), 0.58);
-      clack(1100, 0.58, 0.9);
+      for (let i = 0; i < 11; i++) coin(A.rand(2400, 3600) - i * 60, i * 0.045 + A.rand(0, 0.015), 0.9);
+      z(P({ v: 0.65, f: 85, s: 0.02, r: 0.14, shape: TRI, curve: 2, slide: -0.2 }), 0.6); // the heavy vault latch
+      z(P({ v: 0.4, f: 1800, s: 0.002, r: 0.02, shape: NOISE, noise: 2, filter: 1200 }), 0.6);
     },
     bank_withdraw: () => {
-      z(P({ v: 0.4, f: 70, a: 0.05, s: 0.22, r: 0.1, shape: SAW, slide: 0.12, noise: 0.2, filter: -600 }));
-      clack(900, 0.27, 0.8);
-      for (let i = 0; i < 9; i++) z(P({ v: 0.17, f: 1500 + i * 110 + A.rand(-80, 80), s: 0.008, r: 0.08, jump: 500, jumpT: 0.03 }), 0.32 + i * 0.042);
+      z(P({ v: 0.4, f: 70, a: 0.05, s: 0.22, r: 0.1, shape: SAW, slide: 0.12, noise: 0.2, filter: -600 })); // the door swings
+      z(P({ v: 0.4, f: 1800, s: 0.002, r: 0.02, shape: NOISE, noise: 2, filter: 1200 }), 0.25);
+      for (let i = 0; i < 10; i++) coin(A.rand(2200, 3400), 0.3 + i * 0.04 + A.rand(0, 0.015), 0.9);
     },
     cinematic_start: () => {
       z(P({ v: 0.6, f: 60, a: 0.15, s: 0.3, r: 0.4, shape: NOISE, slide: 0.6, noise: 2, filter: -900 }));
@@ -132,17 +147,32 @@ export function defineSounds(A) {
     slowmo: () => z(P({ v: 0.5, f: 45, a: 0.3, s: 1.6, r: 0.6, shape: SAW, slide: -0.01, rep: 0.12, trem: 0.5, noise: 0.3, filter: -500 })),
     slots_spin: () => { for (let i = 0; i < 30; i++) z(P({ v: 0.24, f: 1800, s: 0.003, r: 0.012, shape: TAN, noise: 0.5 }), i * 0.07); },
     slots_stop: () => {
-      z(P({ v: 0.7, f: 140, s: 0.02, r: 0.09, shape: TRI, curve: 2, slide: -1 }));
-      z(P({ v: 0.3, f: 500, s: 0.004, r: 0.03, shape: NOISE, noise: 2, filter: -1500 }));
+      z(P({ v: 0.7, f: 130, s: 0.02, r: 0.09, shape: TRI, curve: 2, slide: -1 })); // the reel's weight landing
+      z(P({ v: 0.32, f: 3000, s: 0.002, r: 0.012, shape: NOISE, noise: 2, filter: 1500 })); // the stop catch clicking in
+      z(P({ v: 0.12, f: 1900, s: 0, r: 0.05 }), 0.005);
     },
     slots_tension: () => z(P({ v: 0.32, f: 330, a: 0.1, s: 1.25, r: 0.15, shape: TRI, slide: 0.6, rep: 0.09, trem: 0.25 })),
     slots_jackpot: () => {
       z(P({ v: 0.32, f: 620, a: 0.02, s: 1.9, r: 0.1, shape: TRI, jump: 280, jumpT: 0.25, rep: 0.5 }));
       for (let i = 0; i < 8; i++) bell(i % 2 ? C7 : G6, i * 0.25, 0.7, 0.5);
     },
-    card_shuffle: () => { for (let i = 0; i < 18; i++) z(P({ v: 0.2, f: A.rand(2800, 3800), s: 0.002, r: 0.015, shape: NOISE, noise: 1.5, filter: 1500 }), i * 0.033); },
-    card_deal: () => z(P({ v: 0.34, f: 2400, s: 0.01, r: 0.06, shape: NOISE, slide: -2, noise: 1, filter: 1200 })),
-    card_flip: () => z(P({ v: 0.45, f: 1800, s: 0.004, r: 0.04, shape: TAN, noise: 0.6 })),
+    card_shuffle: () => {
+      // a riffle: lots of tiny card clicks speeding up, then the bridge
+      let t = 0;
+      for (let i = 0; i < 34; i++) {
+        z(P({ v: 0.2, f: A.rand(3000, 4200), s: 0.001, r: 0.007, shape: NOISE, noise: 3, filter: 2200 }), t);
+        t += Math.max(0.008, 0.024 - i * 0.0005);
+      }
+      paper(t + 0.02, 1.1, 0.14);
+    },
+    card_deal: () => {
+      paper(0, 1, 0.07);
+      z(P({ v: 0.22, f: 3600, s: 0.001, r: 0.008, shape: NOISE, noise: 3, filter: 2500 }), 0.07); // it lands on the felt
+    },
+    card_flip: () => {
+      z(P({ v: 0.42, f: 3800, s: 0.002, r: 0.014, shape: NOISE, noise: 3, filter: 2400 }));
+      z(P({ v: 0.18, f: 260, s: 0.004, r: 0.03, shape: TRI }), 0.004);
+    },
     // duration: how long the wheel spins (seconds).
     roulette_spin: ({ duration = 4 } = {}) => {
       const h = A.zloop(P({ v: 0.42, f: 80, a: 0.05, s: 1, r: 0.05, shape: NOISE, noise: 2, filter: -420 }), 0.9, 1.4);
@@ -157,6 +187,14 @@ export function defineSounds(A) {
     roulette_ball: ({ duration = 3.5, cinematic = false } = {}) => {
       const g = cinematic ? 1.6 : 1;
       const base = cinematic ? 2100 : 3100;
+      // the ball rolling around the track: a soft whir that slows and fades
+      const roll = A.zloop(P({ v: 0.2, f: 2400, a: 0.05, s: 1, r: 0.05, shape: NOISE, noise: 2.5, filter: 1600 }), 0.55 * g, 1.3);
+      const t0 = A.now;
+      roll.src.playbackRate.setValueAtTime(1.3, t0);
+      roll.src.playbackRate.exponentialRampToValueAtTime(0.5, t0 + duration);
+      roll.gain.gain.setValueAtTime(0.55 * g, t0);
+      roll.gain.gain.linearRampToValueAtTime(0.0001, t0 + duration - 0.25);
+      roll.src.stop(t0 + duration);
       let t = 0;
       let gap = 0.03;
       while (t < duration - 0.35) {
@@ -190,9 +228,12 @@ export function defineSounds(A) {
     },
     crash_explode: () => { boom(0, 1.1, 80, 0.7); sparkle(6, 0.05, 0.3, 900, 0.4); },
     cashout: () => {
-      bell(1318.5, 0, 1, 0.5);
-      z(P({ v: 0.35, f: 300, a: 0.01, s: 0.12, r: 0.1, shape: NOISE, noise: 1, filter: -1200 }), 0.15);
-      z(P({ v: 0.42, f: 120, s: 0.02, r: 0.06, shape: TRI }), 0.32);
+      // cha-ching: the register bell, the drawer sliding out, coins
+      bell(2637, 0, 0.9, 0.6);
+      bell(3520, 0.08, 0.6, 0.5);
+      z(P({ v: 0.35, f: 300, a: 0.01, s: 0.14, r: 0.08, shape: NOISE, noise: 1.5, filter: -1400 }), 0.18);
+      z(P({ v: 0.45, f: 110, s: 0.02, r: 0.07, shape: TRI }), 0.36);
+      for (let i = 0; i < 5; i++) coin(A.rand(2600, 3600), 0.4 + i * 0.05, 0.7);
     },
     win_small: () => {
       z(P({ v: 0.34, f: G5, s: 0.06, r: 0.12, shape: TRI }));
