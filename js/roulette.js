@@ -312,6 +312,62 @@ import { createBetPanel } from './betpanel.js';
     }).join('');
   }
 
+  // ---- STEP 8: inside bets. Small round spots on the lines between numbers: split (2 numbers),
+  // corner (4), street (3, on the outer edge of a row of three) and line (6, between two streets).
+  // Positions come from the number cells on screen, so they work in both table layouts (laptop and phone).
+  function buildHotspots() {
+    LC.$$('.spot-hot', els.grid).forEach(el => el.remove());
+    const cell = n => els.grid.querySelector(`[data-bet="straight:${n}"]`);
+    const g = els.grid.getBoundingClientRect();
+    const mid = n => { const r = cell(n).getBoundingClientRect(); return { x: r.left - g.left + r.width / 2, y: r.top - g.top + r.height / 2, w: r.width, h: r.height }; };
+    const spots = [];
+    const add = (type, nums, x, y) => {
+      const key = R.spotKey(type, nums);
+      if (R.getSpot(key)) spots.push({ key, x, y, label: `${type} ${nums.join('-')}` });
+    };
+    // Street n, n+1, n+2: just outside the cell of n, on the side away from n+1.
+    const streetPos = n => {
+      const a = mid(n), b = mid(n + 1);
+      const dx = a.x - b.x, dy = a.y - b.y;
+      return { x: a.x + (Math.abs(dx) > 1 ? Math.sign(dx) * a.w / 2 : 0), y: a.y + (Math.abs(dy) > 1 ? Math.sign(dy) * a.h / 2 : 0) };
+    };
+    for (let n = 1; n <= 36; n++) {
+      const a = mid(n);
+      if (n % 3 !== 0) { const b = mid(n + 1); add('split', [n, n + 1], (a.x + b.x) / 2, (a.y + b.y) / 2); }
+      if (n <= 33) { const b = mid(n + 3); add('split', [n, n + 3], (a.x + b.x) / 2, (a.y + b.y) / 2); }
+      if (n % 3 !== 0 && n <= 33) { const d = mid(n + 4); add('corner', [n, n + 1, n + 3, n + 4], (a.x + d.x) / 2, (a.y + d.y) / 2); }
+      if (n % 3 === 1) {
+        const p = streetPos(n);
+        add('street', [n, n + 1, n + 2], p.x, p.y);
+        if (n <= 31) { const q = streetPos(n + 3); add('line', [n, n + 1, n + 2, n + 3, n + 4, n + 5], (p.x + q.x) / 2, (p.y + q.y) / 2); }
+      }
+    }
+    els.grid.insertAdjacentHTML('beforeend', spots.map(sp =>
+      `<button class="bcell spot-hot" data-bet="${sp.key}" style="left:${sp.x}px;top:${sp.y}px" aria-label="Bet on ${sp.label}"></button>`).join(''));
+    renderBets();
+  }
+
+  // Hovering or pressing a bet spot lights every number it covers in gold.
+  function showCovered(key) {
+    LC.$$('.covered', els.board).forEach(c => c.classList.remove('covered'));
+    const spot = key && R.getSpot(key);
+    if (spot) spot.numbers.forEach(n => { const c = els.grid.querySelector(`[data-bet="straight:${n}"]`); if (c) c.classList.add('covered'); });
+  }
+
+  // Hot = most common in the last 50 spins, Cold = least common.
+  function renderHotCold() {
+    if (!els.hotcold) return;
+    const last = results.slice(0, 50);
+    if (last.length < 10) { els.hotcold.innerHTML = '<span class="muted">Hot and cold numbers show after 10 spins</span>'; return; }
+    const counts = Array.from({ length: R.POCKETS }, (_, n) => ({ n, c: 0 }));
+    last.forEach(n => counts[n].c++);
+    const hot = [...counts].sort((a, b) => b.c - a.c || a.n - b.n).slice(0, 3);
+    const cold = [...counts].sort((a, b) => a.c - b.c || a.n - b.n).slice(0, 3);
+    const chip = o => `<span class="hist ${colorOf(o.n)}" title="${o.c} of the last ${last.length}">${o.n}</span>`;
+    els.hotcold.innerHTML = `<span class="hc-label hot">${LC.icon('flame')}Hot</span>${hot.map(chip).join('')}
+      <span class="hc-label cold">${LC.icon('snowflake')}Cold</span>${cold.map(chip).join('')}`;
+  }
+
   const totalBet = () => R.totalBet(bets);
   const wallet = () => LC.state.wallet;
   const others = () => totalBet() - (bets.get(activeSpot) || 0n);
@@ -443,6 +499,7 @@ import { createBetPanel } from './betpanel.js';
     els.history.innerHTML = results.length
       ? results.slice(0, 20).map(n => `<span class="hist ${colorOf(n)}">${n}</span>`).join('')
       : '<span class="muted">None yet</span>';
+    renderHotCold();
   }
 
   async function spin() {
@@ -494,6 +551,7 @@ import { createBetPanel } from './betpanel.js';
 
     results.unshift(result);
     results = results.slice(0, 50);
+    LC.state.roulette.results = results; // saved, so hot and cold numbers carry over
     renderHistory();
     els.result.className = 'wheel-result ' + colorOf(result);
     els.result.querySelector('b').textContent = result;
@@ -513,6 +571,11 @@ import { createBetPanel } from './betpanel.js';
     else if (net === 0n && payout > 0n) msg('');
     else msg('');
     if (winners.length) setTimeout(() => LC.sound.play('chip_collect'), 300);
+    // Winning chips pay out: coins fly from each winning spot to the wallet.
+    if (net > 0n) winners.slice(0, 4).forEach((k, i) => setTimeout(() => {
+      const el = els.board.querySelector(`[data-bet="${k}"]`);
+      if (el) LC.fx.flyCoins(el, LC.$('#tbWallet'), 6);
+    }, 250 + i * 120));
 
     spinning = false;
     setTimeout(() => {
@@ -541,6 +604,17 @@ import { createBetPanel } from './betpanel.js';
       els.host3d = els.stage.querySelector('.three-host');
 
       buildBoard();
+      els.hotcold = LC.$('#rHotCold');
+      if (Array.isArray(LC.state.roulette.results)) results = LC.state.roulette.results.filter(n => Number.isInteger(n) && n >= 0 && n < R.POCKETS).slice(0, 50);
+      new ResizeObserver(() => { if (els.grid.offsetParent) buildHotspots(); }).observe(els.grid);
+      els.board.addEventListener('pointerover', e => { const c = e.target.closest('[data-bet]'); showCovered(c && c.dataset.bet); });
+      els.board.addEventListener('pointerleave', () => showCovered(null));
+      els.board.addEventListener('focusin', e => { const c = e.target.closest('[data-bet]'); showCovered(c && c.dataset.bet); });
+      els.board.addEventListener('pointerdown', e => {
+        const c = e.target.closest('[data-bet]');
+        showCovered(c && c.dataset.bet);
+        if (e.pointerType !== 'mouse') setTimeout(() => showCovered(null), 600);
+      });
       panel = createBetPanel(LC.$('#roulettePanel'), {
         game: 'roulette', mainLabel: 'SPIN', adapter,
         onMain: spin,
@@ -572,6 +646,7 @@ import { createBetPanel } from './betpanel.js';
           active = true;
           resize();
           startIdle();
+          renderHistory();
           LC.three3d.mount('roulette', els.stage).then(s => { if (s) LC.three3d.call('roulette', 'idle'); });
         },
         onHide() {
