@@ -1,4 +1,5 @@
-/* Lucky Chips: start-up. Loads the save, sets up each game, then shows the lobby. */
+/* Lucky Chips: start-up. Log in (or create an account), load that player's save,
+   set up each game, then show the lobby. */
 import './audio.js';
 import './effects.js';
 import './core.js';
@@ -9,13 +10,38 @@ import './plinko.js';
 import './mines.js';
 import './crash.js';
 import './pages.js';
+import './settings.js';
+import { start as startAccounts } from './account-ui.js';
+import * as Cloud from './cloud.js';
 
 {
   const LC = window.LC;
 
-  function boot() {
-    LC.load();
+  async function boot() {
     LC.fx.init();
+    // 1. Who is playing? (Shows Create Account / Log In if nobody is logged in on this device.)
+    let user;
+    try {
+      user = await startAccounts();
+    } catch (e) {
+      console.error(e);
+      document.getElementById('authBody').innerHTML =
+        '<p class="auth-error">Lucky Chips could not start. Check your internet connection and refresh the page.</p>';
+      return;
+    }
+
+    // 2. Load their save (the newer of this device's copy and the online copy).
+    LC.load(user, user.cloud);
+    if (Cloud.isConfigured()) {
+      LC.setCloudQueue(payload => Cloud.queueSave(user.uid, payload));
+      // Upload right away when the page is hidden or closed.
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) Cloud.flushNow().catch(() => {});
+      });
+      window.addEventListener('pagehide', () => { Cloud.flushNow().catch(() => {}); });
+    }
+
+    // 3. Set up the games and show the lobby.
     LC.slots.init();
     LC.blackjack.init();
     LC.roulette.init();
@@ -23,7 +49,18 @@ import './pages.js';
     LC.mines.init();
     LC.crash.init();
     LC.pages.init();
+    LC.settings.init();
     LC.start();
+    const lk = document.getElementById('lkSettings');
+    if (lk) lk.textContent = user.displayName;
+
+    // 4. A brand new account: save it online now and add it to the public leaderboard.
+    if (user.isNew && Cloud.isConfigured()) {
+      LC.save(true);
+      Cloud.flushNow().catch(e => console.warn('First online save failed, will retry.', e));
+      Cloud.createLeaderboardEntry(user.uid, user.displayName, LC.state.wallet + LC.state.bank)
+        .catch(e => console.warn('Leaderboard entry not created yet.', e));
+    }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

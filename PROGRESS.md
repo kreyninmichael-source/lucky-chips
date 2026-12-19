@@ -23,6 +23,19 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Fixed: the sound warning in the browser console, a white band under long pages, and stats now list all six games.
   - Checked in a real browser on laptop (1280px) and phone (390px) sizes: every game, refresh mid-round in all six, leaving mid-round, split, double taps, offline. No console errors.
 
+- **STEP 0: Accounts and safety**
+  - Firebase project **lucky-chips-31c6e** on the free Spark plan. Logins: Email/Password. Database: Firestore (default database, production mode).
+  - First screen: Create Account / Log In. Username 3–12 letters and numbers, not case sensitive, bad words blocked, no duplicates. Password: at least 8 characters, typed twice, strength meter, show/hide button.
+  - After creating an account: "There is no way to recover your password. Write it down somewhere safe." with a checkbox that must be ticked.
+  - Behind the scenes each account is `username@luckychips.invalid`. The `.invalid` ending can never receive email (safer than a real-looking domain, which someone could buy). No email function is ever called.
+  - Saves: this device right away, online (Firestore `saves/{uid}`) at most every 30 seconds and when the page is hidden. On login the newer of the two wins. A save only gets a new time when something actually changed, so an old device can't overwrite newer progress.
+  - New accounts get a public leaderboard entry (`leaderboard/{uid}`: username, level, total chips) so the STEP 9 "no impossible jumps" rule has a starting point.
+  - Settings page (lobby link for now): Log Out, Delete my account (asks for the password again; removes the account, save and leaderboard entry).
+  - `firestore.rules` published. `PRIVACY.md` and `ADMIN.md` written. `.gitignore` covers secret files; the git history was checked (nothing secret in it). Firebase SDK 13.5.1 saved in `lib/firebase/`.
+  - You ran the Rules Playground: reading another player's save, editing another player's score and deleting an entry were all **Denied**.
+  - The API key is locked to: kreyninmichael-source.github.io, lucky-chips-31c6e.firebaseapp.com, localhost:8765 and 127.0.0.1:8765. Checked: another website gets "Permission denied", your addresses work.
+  - Tested against the real project with throwaway accounts (all deleted afterwards): account creation, login with different capitals, wrong password, duplicate username, the password warning, saving online, two devices (newest wins), staying logged in, log out, delete account (wrong and right password), and 9 security checks (another player can't read, change or delete your data, can't use your name, the 30-second limit, nothing else writable).
+
 - **Tuning (your request after STEP 2)**: Plinko, Mines and Crash are riskier with bigger rewards for risk; Slots pays a bit more. All are still inside 95–98% (see Decisions).
 
 ## Decisions
@@ -48,7 +61,11 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - **Economy (STEP 5 and 12):** each level-up can pay up to 20x the average bet, but while levels are cheap a level costs much less than that in losses. So a player with lots of chips gains money just by playing a lot (see the WARN test). STEP 5 and STEP 12 must fix it with the level curve, XP rate or the 20x cap.
 
 ## Next
-- **STEP 0: Accounts and safety** (Firebase). I'll walk you through creating the free Firebase project step by step.
+- **STEP 3: New look, navigation and sound**.
+
+## Things to know
+- Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.
+- The game now needs a login. On http://localhost:8765 the testing helpers (`LC.debug`) still work, and they change that account's real online save.
 
 ## How to test locally
 Open Terminal and run: `cd ~/Desktop/test/lucky-chips && python3 -m http.server 8765`, then open http://localhost:8765 (game) and http://localhost:8765/tests.html (tests). Opening index.html directly no longer works, because the game now uses JavaScript modules.

@@ -64,17 +64,7 @@
         ${card('Big wins', num(st.bigWins))}
         ${card('Login streak', `${s.daily.streak} / 7`)}
         ${card('Refills claimed', num(st.refills || 0))}
-      </div>
-
-      <div class="danger-zone"><button class="btn btn-danger btn-sm" id="resetBtn">Reset all progress</button></div>`;
-
-    LC.$('#resetBtn').addEventListener('click', () => {
-      LC.modal({
-        title: 'Reset all progress?',
-        html: `<p>This erases your chips, level, stats, achievements and leaderboard in this browser. You will start over with ${money(LC.big(LC.config.START_WALLET))}. This cannot be undone.</p>`,
-        buttons: [{ label: 'Cancel' }, { label: 'Reset everything', cls: 'btn-danger', onClick: () => LC.resetAll() }],
-      });
-    });
+      </div>`;
   }
 
   function renderAchievements() {
@@ -125,12 +115,7 @@
     }
     LC.$('#lbBody').innerHTML = `
       <div class="panel lb-name">
-        <label for="nameInput">Your name on the leaderboard</label>
-        <div class="row">
-          <input id="nameInput" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(LC.state.name)}">
-          <button class="btn btn-gold btn-sm" id="nameSave">Save</button>
-        </div>
-        <small class="muted">A run lasts until you run out of chips. Your highest chip total in each run is ranked here, top 10 on this device.</small>
+        <small class="muted">Your best runs on this device. A run lasts until you run out of chips. (The shared leaderboard with your friends comes in STEP 9.)</small>
       </div>
       <div class="panel table-wrap">
         <table class="lb-table">
@@ -138,15 +123,6 @@
           <tbody>${body.join('')}</tbody>
         </table>
       </div>`;
-    const input = LC.$('#nameInput');
-    const saveName = () => {
-      const name = LC.setName(input.value);
-      LC.audio.play('chip');
-      LC.toast({ icon: '✏️', title: 'Name saved', text: `You are now "${name}".` });
-      renderLeaderboard();
-    };
-    LC.$('#nameSave').addEventListener('click', saveName);
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') saveName(); });
   }
 
   LC.pages = {

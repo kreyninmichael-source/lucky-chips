@@ -15,8 +15,16 @@
   <meta name="apple-mobile-web-app-title" content="Lucky Chips">
   <link rel="stylesheet" href="style.css">
 </head>
-<body data-screen="lobby">
+<body data-screen="lobby" class="auth-mode">
   <div class="bg-lights" aria-hidden="true"></div>
+
+  <!-- ===== First screen: Create Account / Log In ===== -->
+  <div class="auth-screen" id="authScreen" role="dialog" aria-modal="true" aria-label="Lucky Chips account">
+    <div class="auth-card panel">
+      <div class="auth-brand"><span class="chip-icon brand-chip" aria-hidden="true"></span><span class="brand-text">Lucky<span>Chips</span></span></div>
+      <div id="authBody"><p class="auth-lead">Loading…</p></div>
+    </div>
+  </div>
 
   <!-- ===== Top bar: always visible ===== -->
   <header class="topbar">
@@ -106,6 +114,7 @@
         <button class="panel link-card" data-nav="stats"><span class="lk-icon">📊</span><span class="lk-text"><b>Stats</b><small id="lkStats">Your records</small></span></button>
         <button class="panel link-card" data-nav="achievements"><span class="lk-icon">🏆</span><span class="lk-text"><b>Achievements</b><small id="lkAch">0 unlocked</small></span></button>
         <button class="panel link-card" data-nav="leaderboard"><span class="lk-icon">🥇</span><span class="lk-text"><b>Leaderboard</b><small id="lkLb">Top 10 runs</small></span></button>
+        <button class="panel link-card" data-nav="settings"><span class="lk-icon">⚙️</span><span class="lk-text"><b>Settings</b><small id="lkSettings">Account</small></span></button>
       </div>
     </section>
 
@@ -289,6 +298,21 @@
     <section class="screen" id="screen-achievements">
       <div class="game-head"><h2 class="game-title">🏆 Achievements</h2></div>
       <div id="achBody"></div>
+    </section>
+
+    <!-- ===== SETTINGS (STEP 3 moves this into the Me tab) ===== -->
+    <section class="screen" id="screen-settings">
+      <div class="game-head"><h2 class="game-title">⚙️ Settings</h2></div>
+      <div class="panel settings-card">
+        <div class="settings-row"><span class="muted">Logged in as</span><b id="setUser">Player</b></div>
+        <p class="muted settings-note">Your progress is saved online, so you can log in on any phone or computer.</p>
+        <button class="btn btn-ghost" id="logoutBtn">Log Out</button>
+      </div>
+      <div class="panel settings-card danger-card">
+        <h3>Delete my account</h3>
+        <p class="muted">This removes your account, your saved progress and your leaderboard entry for good.</p>
+        <button class="btn btn-danger" id="deleteBtn">Delete my account</button>
+      </div>
     </section>
 
     <!-- ===== LEADERBOARD ===== -->

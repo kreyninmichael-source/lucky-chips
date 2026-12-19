@@ -9,8 +9,11 @@ import * as Ach from './logic/achievements.js';
 const LC = (window.LC = window.LC || {});
 
 // ---------------------------------------------------------------- config
-const SAVE_KEY = 'luckyChips.save.v2';
-const OLD_SAVE_KEY = 'luckyChips.save.v1'; // left untouched so STEP 0 can move it into accounts
+// Each account has its own save on this device: luckyChips.v3.<account id>.
+// Saves from the old version (luckyChips.save.v1 / v2) are not used: every account starts fresh at $1,000.
+let saveKey = 'luckyChips.v3.local';
+let account = { uid: 'local', displayName: 'Player', username: 'player' };
+let cloudQueue = null; // set by main.js: uploads the save to Firestore (at most every 30 seconds)
 // Old free-chip features. STEP 4 removes them.
 const OLD = { refillAmount: 500n, refillCooldown: 10 * 60 * 1000, dailyBase: 100n, dailyDays: 7 };
 LC.config = CONFIG;
@@ -86,74 +89,76 @@ function merge(base, saved) {
   return base;
 }
 
-// Turn a save from the old version (plain numbers) into the new BigInt format.
-function migrateV1(old) {
-  const s = defaults();
-  const money = ['totalBet', 'totalWon', 'totalLost', 'biggestWin', 'peakChips', 'bonusChips'];
-  s.name = typeof old.name === 'string' ? old.name : s.name;
-  s.wallet = big(old.chips);
-  // Chips left on the table by a closed page go back to the wallet (the old behaviour).
-  Object.values(old.pending || {}).forEach(v => { s.wallet += big(v); });
-  s.xp = Number(old.xp) || 0;
-  s.level = Math.max(1, Math.floor(Number(old.level) || 1));
-  s.muted = !!old.muted;
-  s.lastRefill = Number(old.lastRefill) || 0;
-  if (old.daily) s.daily = { last: old.daily.last || null, streak: Number(old.daily.streak) || 0 };
-  if (old.slots) s.slots = { theme: old.slots.theme || 'classic', bet: big(old.slots.bet || 10) };
-  if (old.blackjack) s.blackjack = { bet: big(old.blackjack.bet || 25) };
-  if (old.roulette) s.roulette = { chip: Number(old.roulette.chip) || 10 };
-  s.achievements = old.achievements && typeof old.achievements === 'object' ? old.achievements : {};
-  const os = old.stats || {};
-  for (const k of Object.keys(s.stats)) {
-    if (k === 'games' || os[k] === undefined) continue;
-    s.stats[k] = money.includes(k) ? big(os[k]) : os[k];
-  }
-  for (const g of Object.keys(os.games || {})) {
-    if (!s.stats.games[g]) continue;
-    const og = os.games[g];
-    const ng = s.stats.games[g];
-    for (const k of Object.keys(ng)) {
-      if (og[k] === undefined) continue;
-      ng[k] = typeof ng[k] === 'bigint' ? big(og[k]) : og[k];
-    }
-  }
-  s.run = old.run ? { peak: big(old.run.peak), started: old.run.started || Date.now() } : null;
-  s.leaderboard = Array.isArray(old.leaderboard) ? old.leaderboard.map(r => ({ name: String(r.name || 'Player'), peak: big(r.peak), date: r.date })) : [];
-  s.created = old.created || Date.now();
-  s.migratedFromV1 = true;
-  return s;
-}
-
 let state = defaults();
-let resetting = false;
 Object.defineProperty(LC, 'state', { get: () => state });
 // Chips on the table right now (bet placed, round not finished).
 const inPlay = () => Object.values(state.pending || {}).reduce((a, b) => a + b, 0n);
 LC.inPlay = inPlay;
 
-function load() {
+// Load this account's save: the newer of this device's copy and the online copy.
+// `cloud` is { updatedAt, save } from Firestore, null if there is none, or undefined if we're offline.
+function load(user, cloud) {
+  account = { uid: user.uid, displayName: user.displayName, username: user.username };
+  saveKey = `luckyChips.v3.${user.uid}`;
+  let local = null;
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) {
-      state = merge(defaults(), fromJSON(raw));
-    } else {
-      const old = localStorage.getItem(OLD_SAVE_KEY);
-      if (old) state = migrateV1(JSON.parse(old));
-    }
+    const raw = localStorage.getItem(saveKey);
+    if (raw) local = fromJSON(raw);
   } catch (e) {
-    console.warn('Lucky Chips: could not read save, starting fresh.', e);
-    state = defaults();
+    console.warn('Lucky Chips: could not read this device’s save.', e);
   }
+  let chosen = local;
+  if (cloud && cloud.save) {
+    try {
+      const remote = fromJSON(cloud.save);
+      if (!local || (Number(cloud.updatedAt) || 0) > (Number(local.updatedAt) || 0)) chosen = remote;
+    } catch (e) {
+      console.warn('Lucky Chips: the online save could not be read, using this device’s copy.', e);
+    }
+  }
+  state = chosen ? merge(defaults(), chosen) : defaults();
+  state.name = account.displayName;
   if (typeof state.wallet !== 'bigint' || state.wallet < 0n) state.wallet = 0n;
   if (typeof state.bank !== 'bigint' || state.bank < 0n) state.bank = 0n;
   if (!Number.isFinite(state.level) || state.level < 1) state.level = 1;
   if (!Array.isArray(state.leaderboard)) state.leaderboard = [];
   if (!Array.isArray(state.recentBets)) state.recentBets = [];
+  lastSaved = toJSON(state);
 }
-function save() {
-  if (resetting) return;
-  try { localStorage.setItem(SAVE_KEY, toJSON(state)); } catch (e) { /* storage blocked or full */ }
+
+// Save to this device right away, and queue the online save.
+// The save only gets a new "last updated" time when something actually changed, so an old
+// device that is just reloaded or hidden can never overwrite newer progress from another device.
+let lastSaved = null;
+let savingOff = false;
+function save(force = false) {
+  if (savingOff) return;
+  if (!force && toJSON(state) === lastSaved) return;
+  state.updatedAt = Date.now();
+  const text = toJSON(state);
+  lastSaved = text;
+  try { localStorage.setItem(saveKey, text); } catch (e) { /* storage blocked or full */ }
+  if (cloudQueue) {
+    const total = Player.totalChips(state);
+    cloudQueue({
+      username: account.username,
+      displayName: account.displayName,
+      updatedAt: state.updatedAt,
+      save: text,
+      wallet: state.wallet.toString(),
+      bank: state.bank.toString(),
+      totalApprox: Number(total),
+    });
+  }
 }
+LC.setCloudQueue = fn => { cloudQueue = fn; };
+LC.account = () => account;
+// After logging out or deleting the account: stop saving (the page is about to reload).
+LC.stopSaving = () => { savingOff = true; cloudQueue = null; };
+LC.forgetThisDevice = () => {
+  LC.stopSaving();
+  try { localStorage.removeItem(saveKey); } catch (e) { /* ignore */ }
+};
 LC.load = load;
 LC.save = save;
 
@@ -218,12 +223,6 @@ LC.getLeaderboard = function () {
   if (state.run) rows.push({ name: state.name, peak: state.run.peak, date: Date.now(), current: true });
   rows.sort((a, b) => (b.peak > a.peak ? 1 : b.peak < a.peak ? -1 : 0));
   return rows.slice(0, 10);
-};
-LC.setName = function (name) {
-  const clean = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 16) || 'Player';
-  state.name = clean;
-  save();
-  return clean;
 };
 
 // ---------------------------------------------------------- chips & bets
@@ -599,14 +598,6 @@ LC.keyAllowed = function (screen, e) {
   return true;
 };
 
-// -------------------------------------------------------------- reset all
-LC.resetAll = function () {
-  resetting = true;
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
-  location.hash = '';
-  location.reload();
-};
-
 // ------------------------------------------------------------------ start
 function tick() {
   updateRefillUI();
@@ -696,5 +687,4 @@ LC.debug = !IS_LOCAL ? null : {
     return `Pretending your last claim was yesterday (streak ${state.daily.streak}).`;
   },
   addXP(n = 500) { announceLevel(Player.addXP(state, Number(n))); afterChange(); return `Level ${state.level}, ${Math.floor(state.xp)} XP`; },
-  reset() { LC.resetAll(); },
 };

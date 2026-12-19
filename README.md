@@ -8,7 +8,9 @@ A casino-style browser game played with **fake chips only**: no real money, no p
 - **Blackjack**: hit, stand, double down; the dealer stands on 17 and blackjack pays 3:2
 - **Roulette**: European wheel with red/black, odd/even and single-number bets (35:1)
 
-You start with 1,000 chips. There's a free 500-chip refill every 10 minutes when you're broke, a daily login bonus that grows over a 7-day streak, XP and levels, achievements, a stats page and a local top-10 leaderboard. Progress is saved in your browser.
+Players create an account (username and password, no email). Progress is saved on the device and online (Firebase, free plan), so it follows you to any device. See `PRIVACY.md` for what is stored and `ADMIN.md` for running the Firebase project.
+
+Games: Slots, Blackjack, Roulette, Plinko, Mines and Crash. Every game number is in `config.js`. Work in progress on the `big_update` branch is tracked in `PROGRESS.md`.
 
 ## Run it locally
 

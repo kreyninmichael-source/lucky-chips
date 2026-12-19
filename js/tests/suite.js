@@ -11,6 +11,7 @@ import * as Plinko from '../logic/plinko.js';
 import * as Mines from '../logic/mines.js';
 import * as Crash from '../logic/crash.js';
 import * as Player from '../logic/player.js';
+import * as Account from '../logic/account.js';
 
 const pct = x => (x * 100).toFixed(2) + '%';
 const yieldNow = () => new Promise(r => setTimeout(r, 0));
@@ -320,6 +321,44 @@ export const TESTS = [
   {
     group: 'Wallet', name: 'log10 works for huge numbers (used by XP)',
     run: () => ({ pass: Math.abs(log10(10n ** 40n) - 40) < 1e-9 && Math.abs(log10(12345n) - Math.log10(12345)) < 1e-9, detail: `log10(10^40) = ${log10(10n ** 40n)}` }),
+  },
+
+  // ---------------- accounts
+  {
+    group: 'Accounts', name: 'Usernames: 3 to 12 letters and numbers only',
+    run: () => {
+      const good = ['Bob', 'Lucky777', 'ABCdef123456'];
+      const bad = ['ab', 'thirteenchars', 'has space', 'emoji😀', 'dash-name', ''];
+      const okGood = good.every(n => Account.usernameError(n) === null);
+      const okBad = bad.every(n => Account.usernameError(n) !== null);
+      return { pass: okGood && okBad, detail: `Allowed: ${good.join(', ')} · Refused: ${bad.map(b => b || '(empty)').join(', ')}` };
+    },
+  },
+  {
+    group: 'Accounts', name: 'Bad words are blocked (also with numbers for letters), normal names are not',
+    run: () => {
+      const rot = w => w.replace(/[a-z]/g, c => String.fromCharCode(((c.charCodeAt(0) - 97 + 13) % 26) + 97));
+      const blocked = ['shpxre', 'fu1g', 'nff', 'nffubyr', 'avttn'].map(rot).map(w => w[0].toUpperCase() + w.slice(1));
+      const fine = ['Classic', 'Peacock', 'Skyscraper', 'Dickens', 'Torpedo', 'Grass', 'Analyst', 'Hello'];
+      const wrongBlocks = fine.filter(n => Account.hasBadWord(n));
+      const missed = blocked.filter(n => !Account.hasBadWord(n));
+      return { pass: !wrongBlocks.length && !missed.length, detail: `Normal names allowed: ${fine.join(', ')}${wrongBlocks.length ? ' · WRONGLY BLOCKED: ' + wrongBlocks.join(', ') : ''}${missed.length ? ' · MISSED ' + missed.length : ''}` };
+    },
+  },
+  {
+    group: 'Accounts', name: 'Usernames are not case sensitive (LuckyMe and luckyme are the same account)',
+    run: () => ({ pass: Account.normalizeUsername('LuckyMe') === Account.normalizeUsername(' luckyme '), detail: Account.normalizeUsername('LuckyMe') }),
+  },
+  {
+    group: 'Accounts', name: 'Passwords: at least 8 characters, typed twice the same, with a strength meter',
+    run: () => {
+      const short = Account.passwordError('abc123', 'abc123');
+      const mismatch = Account.passwordError('abcd1234', 'abcd1235');
+      const ok = Account.passwordError('abcd1234', 'abcd1234');
+      const weak = Account.passwordStrength('password');
+      const strong = Account.passwordStrength('Purple-Tiger-42!');
+      return { pass: !!short && !!mismatch && ok === null && weak.score <= 1 && strong.score === 4, detail: `"password" = ${weak.label}, "Purple-Tiger-42!" = ${strong.label}` };
+    },
   },
 
   // ---------------- slots
