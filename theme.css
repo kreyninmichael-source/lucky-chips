@@ -1,0 +1,136 @@
+/* Lucky Chips theme: every color, font, size and animation timing lives here as a CSS variable.
+   This is the Classic theme. Other themes (STEP 10) only override the variables they change.
+   Chip, rank and rarity colors, win green, loss red and bank blue stay the same in every theme. */
+
+/* ---------- Fonts (saved in assets/fonts so they work offline) ---------- */
+@font-face {
+  font-family: 'Lilita One';
+  src: url('assets/fonts/lilita-one-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nunito';
+  src: url('assets/fonts/nunito-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nunito';
+  src: url('assets/fonts/nunito-latin-800-normal.woff2') format('woff2');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ---------- Fonts ---------- */
+  --font-display: 'Lilita One', 'Arial Rounded MT Bold', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --weight-body: 600;
+  --weight-bold: 800;
+
+  /* ---------- Base colors (Classic) ---------- */
+  --bg-top: #14122E;
+  --bg-bottom: #2A1B5C;
+  --panel: #221E4A;
+  --panel-border: #3B3478;
+  --primary: #7C5CFF;
+  --accent: #FFC83D; /* gold: wallet, highlights, crowns */
+  --text: #FFFFFF;
+  --text-2: #B8B3E0;
+
+  /* Colors that never change with the theme */
+  --win: #2EE59D;
+  --loss: #FF4D6D;
+  --bank: #4FA8FF;
+  --gold: #FFC83D;
+
+  /* ---------- Buttons ---------- */
+  --btn-radius: 16px;
+  --btn-shadow: 6px; /* solid bottom shadow */
+  --btn-shadow-pressed: 2px;
+  --btn-press-move: 4px;
+  --btn-min-h: 48px;
+  --btn-hover-brightness: 1.08;
+  --btn-disabled-bg: #4A4570;
+  --main-btn: #2EE59D; /* SPIN, DEAL, DROP, PLAY, START */
+  --main-btn-text: #0E3B2A;
+  --allin-from: #FFC83D;
+  --allin-to: #FF4D6D;
+
+  /* ---------- Chips (never change with the theme) ---------- */
+  --chip-1: #F5F5F5;      --chip-1-stripe: #9E9E9E;   --chip-1-text: #212121;
+  --chip-5: #E53935;      --chip-5-stripe: #FFFFFF;   --chip-5-text: #FFFFFF;
+  --chip-10: #1E88E5;     --chip-10-stripe: #FFFFFF;  --chip-10-text: #FFFFFF;
+  --chip-25: #43A047;     --chip-25-stripe: #FFFFFF;  --chip-25-text: #FFFFFF;
+  --chip-50: #FB8C00;     --chip-50-stripe: #FFFFFF;  --chip-50-text: #FFFFFF;
+  --chip-100: #212121;    --chip-100-stripe: #FFC83D; --chip-100-text: #FFFFFF;
+  --chip-250: #EC407A;    --chip-250-stripe: #FFFFFF; --chip-250-text: #FFFFFF;
+  --chip-500: #8E24AA;    --chip-500-stripe: #FFFFFF; --chip-500-text: #FFFFFF;
+  --chip-1000: #FDD835;   --chip-1000-stripe: #FFFFFF; --chip-1000-text: #212121;
+  --chip-5000: #00ACC1;   --chip-5000-stripe: #FFFFFF; --chip-5000-text: #FFFFFF;
+  --chip-10000: #FFB300;  --chip-10000-stripe: #FFFFFF; --chip-10000-text: #3A2600;
+  --chip-unaffordable-opacity: 0.4;
+
+  /* ---------- Rarity (shop items, chest rewards) ---------- */
+  --rarity-common: #B8B3E0;
+  --rarity-rare: #4FA8FF;
+  --rarity-epic: #9B5CFF;
+  --rarity-legendary: #FFC83D;
+
+  /* ---------- Rank tiers ---------- */
+  --rank-wood: #8B5A2B;
+  --rank-bronze: #CD7F32;
+  --rank-silver: #C0C7D1;
+  --rank-gold: #FFC83D;
+  --rank-platinum: #5FE0D0;
+  --rank-diamond: #4FA8FF;
+  --rank-onyx: #2B2B2B;
+  --rank-onyx-edge: #9AA0A6;
+  --rank-emerald: #2ECC71;
+  --rank-ascendant: #9B5CFF;
+  --rank-immortal: #E0283E;
+  --rank-radiant: #FFF6D6;
+  --rank-radiant-aura: #FFD700;
+
+  /* ---------- Sizes ---------- */
+  --radius-panel: 20px;
+  --panel-border-w: 2px;
+  --topbar-h: 64px;
+  --tabbar-h: 68px;
+  --content-max: 1100px;
+  --wallet-size: 28px;
+  --chip-size: 54px;
+  --tile-lift: 6px;
+
+  /* ---------- Animation timings ---------- */
+  --t-tap-shrink: 80ms; /* tap: shrink to 95% */
+  --t-tap-bounce: 200ms; /* then 105% and back to 100% */
+  --t-screen: 250ms; /* screen changes: slide and fade */
+  --t-chip-fly: 250ms;
+  --t-loss-fade: 200ms;
+  --t-small-win: 500ms;
+  --t-push: 1s;
+  --t-allin-pulse: 2s;
+  --t-chip-shine: 3s;
+  --t-tile: 200ms;
+  --shake-big: 4px;
+  --shake-mega: 8px;
+  --t-shake-big: 300ms;
+
+  /* ---------- Overlays ---------- */
+  --dim: rgba(8, 6, 24, 0.5);
+  --tutorial-dim: rgba(8, 6, 24, 0.7);
+  --bubble-bg: #FFFFFF;
+  --bubble-text: #14122E;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --wallet-size: 34px;
+    --chip-size: 58px;
+  }
+}

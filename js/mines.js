@@ -3,12 +3,13 @@
    so a refresh cashes out what you have found (or returns the bet if you found nothing yet). */
 import { CONFIG } from '../config.js';
 import * as Mines from './logic/mines.js';
-import { betBar } from './betbar.js';
+import { createBetPanel } from './betpanel.js';
 
 {
   const LC = window.LC;
   const els = {};
-  let bar;
+  let panel;
+  let allInRound = false;
   let round = null;
   let roundId = null;
 
@@ -23,7 +24,7 @@ import { betBar } from './betbar.js';
 
   function msg(text, kind = '') {
     els.msg.textContent = text;
-    els.msg.className = 'r-msg' + (kind ? ' ' + kind : '');
+    els.msg.className = 'game-msg' + (kind ? ' ' + kind : '');
   }
 
   function render() {
@@ -35,12 +36,10 @@ import { betBar } from './betbar.js';
     els.more.disabled = on || mines >= CONFIG.MINES.MAX_MINES;
     els.next.textContent = found < CONFIG.MINES.TILES - mines ? fmtX(Mines.multiplier(mines, found + 1)) : '—';
     els.value.textContent = on && found ? LC.money(Mines.cashOutValue(round)) : '$0';
-    els.start.classList.toggle('hidden', on);
-    els.cash.classList.toggle('hidden', !on);
-    els.cash.disabled = !on || !Mines.canCashOut(round);
-    els.cash.textContent = on && found ? `CASH OUT ${LC.money(Mines.cashOutValue(round))}` : 'CASH OUT';
-    els.start.disabled = bar.get() < 1n || bar.get() > LC.state.wallet;
-    bar.setDisabled(on);
+    const bet = panel.get();
+    panel.lock(on);
+    if (on) panel.setMain({ label: found ? `CASH OUT ${LC.money(Mines.cashOutValue(round))}` : 'CASH OUT', disabled: !Mines.canCashOut(round), allInDisabled: true });
+    else panel.setMain({ label: 'START', disabled: bet < 1n || bet > LC.state.wallet, allInDisabled: false });
     els.tiles.forEach(t => { t.disabled = !on || t.classList.contains('gem'); });
   }
 
@@ -61,20 +60,22 @@ import { betBar } from './betbar.js';
 
   function start() {
     if (playing()) return;
-    const bet = bar.get();
+    const bet = panel.get();
     if (bet < 1n || bet > LC.state.wallet) {
-      msg(bet < 1n ? 'Tap the chips to pick a bet first.' : 'That bet is more than your wallet.', 'bad');
-      LC.audio.play('error');
+      msg(bet < 1n ? 'Tap the chips to make a bet.' : 'That bet is more than your wallet.');
+      LC.sound.play('error');
+      allInRound = false;
       return;
     }
     const next = Mines.startRound(bet, count());
     const id = LC.startRound('mines', bet, save(next));
-    if (!id) return;
+    if (!id) { allInRound = false; return; }
+    panel.remember();
     round = next;
     roundId = id;
     resetTiles();
-    LC.audio.play('chip');
-    msg(`${round.mines} mines are hidden. Tap a tile to find a gem!`);
+    LC.sound.play('chip_place', { value: 100 });
+    msg('Tap a tile to find a gem');
     render();
   }
 
@@ -86,24 +87,25 @@ import { betBar } from './betbar.js';
     if (res === 'boom') {
       tile.classList.add('boom');
       tile.textContent = '💥';
-      LC.audio.play('lose');
-      LC.fx.shake();
+      LC.sound.play('mines_boom');
+      LC.fx.flashRed();
       revealAll();
-      LC.finishRound('mines', 0n, {}, roundId);
-      msg('Boom! You hit a mine.', 'bad');
+      LC.finishRound('mines', 0n, { stage: els.stage, allIn: allInRound }, roundId);
+      allInRound = false;
+      msg('');
       render();
       return;
     }
     tile.classList.add('gem');
     tile.textContent = '💎';
-    LC.audio.play('coin');
+    LC.sound.play('mines_safe', { safeCount: round.revealed.length });
     LC.updateRound('mines', save(round));
     if (round.phase === 'cleared') {
       msg('You found every gem!', 'good');
       cashOut();
       return;
     }
-    msg(`${round.revealed.length} gem${round.revealed.length === 1 ? '' : 's'} found. Keep going or cash out!`);
+    msg(`${round.revealed.length} gem${round.revealed.length === 1 ? '' : 's'} · keep going or cash out`);
     render();
   }
 
@@ -113,8 +115,10 @@ import { betBar } from './betbar.js';
     const payout = Mines.cashOut(round);
     if (payout === null) return;
     revealAll();
-    const net = LC.finishRound('mines', payout, {}, roundId);
-    if (net !== null) msg(`Cashed out ${LC.money(payout)} after ${found} gem${found === 1 ? '' : 's'} (+${LC.money(net)})`, 'good');
+    LC.sound.play('cashout');
+    const net = LC.finishRound('mines', payout, { stage: els.stage, allIn: allInRound }, roundId);
+    allInRound = false;
+    if (net !== null) msg(`Cashed out after ${found} gem${found === 1 ? '' : 's'}`, 'good');
     render();
   }
 
@@ -125,7 +129,8 @@ import { betBar } from './betbar.js';
     else {
       round.phase = 'cashed';
       revealAll();
-      LC.finishRound('mines', round.bet, {}, roundId);
+      LC.finishRound('mines', round.bet, { quiet: true }, roundId);
+      allInRound = false;
       msg('Round ended. Your bet was returned.');
       render();
     }
@@ -135,7 +140,6 @@ import { betBar } from './betbar.js';
     if (playing()) return;
     LC.state.mines.count = Math.max(CONFIG.MINES.MIN_MINES, Math.min(CONFIG.MINES.MAX_MINES, count() + d));
     LC.save();
-    LC.audio.play('click');
     render();
   }
 
@@ -144,8 +148,7 @@ import { betBar } from './betbar.js';
       if (!LC.state.mines) LC.state.mines = {};
       els.grid = LC.$('#mnGrid');
       els.msg = LC.$('#mnMsg');
-      els.start = LC.$('#mnStart');
-      els.cash = LC.$('#mnCash');
+      els.stage = LC.$('#minesStage');
       els.count = LC.$('#mnCount');
       els.less = LC.$('#mnLess');
       els.more = LC.$('#mnMore');
@@ -153,14 +156,17 @@ import { betBar } from './betbar.js';
       els.value = LC.$('#mnValue');
       els.grid.innerHTML = Array.from({ length: CONFIG.MINES.TILES }, (_, i) => `<button class="mtile" data-i="${i}" aria-label="Tile ${i + 1}"></button>`).join('');
       els.tiles = LC.$$('.mtile', els.grid);
-      bar = betBar(LC.$('#mnBet'), { game: 'mines', onChange: () => render() });
+      panel = createBetPanel(LC.$('#minesPanel'), {
+        game: 'mines', mainLabel: 'START',
+        onMain: () => (playing() ? cashOut() : start()),
+        onAllIn: () => { if (playing()) return; allInRound = true; start(); },
+        onChange: () => render(),
+      });
 
       els.grid.addEventListener('click', e => {
         const t = e.target.closest('.mtile');
         if (t) tap(Number(t.dataset.i));
       });
-      els.start.addEventListener('click', start);
-      els.cash.addEventListener('click', cashOut);
       els.less.addEventListener('click', () => setCount(-1));
       els.more.addEventListener('click', () => setCount(1));
       document.addEventListener('keydown', e => {

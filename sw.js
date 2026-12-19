@@ -1,25 +1,28 @@
 /* Lucky Chips service worker: lets the game be installed and played offline.
    Network first: when online you always get the newest files (and they are saved for later).
    When offline, the saved copies are used. Change VERSION to make every phone download a fresh copy. */
-const VERSION = 'v2-step0';
+const VERSION = 'v2-step3';
 const CACHE = `lucky-chips-${VERSION}`;
 
 // The files the game needs to start offline. (Paths are relative so it works in a GitHub Pages subfolder.)
 const PRECACHE = [
   "./",
   "index.html",
+  "theme.css",
   "style.css",
   "config.js",
   "firebase-config.js",
   "manifest.webmanifest",
   "js/account-ui.js",
-  "js/audio.js",
-  "js/betbar.js",
+  "js/art.js",
+  "js/betpanel.js",
   "js/blackjack.js",
   "js/cloud.js",
   "js/core.js",
   "js/crash.js",
   "js/effects.js",
+  "js/icons.js",
+  "js/lobby.js",
   "js/main.js",
   "js/mines.js",
   "js/pages.js",
@@ -27,6 +30,8 @@ const PRECACHE = [
   "js/roulette.js",
   "js/settings.js",
   "js/slots.js",
+  "js/sound.js",
+  "js/sounds.js",
   "js/logic/account.js",
   "js/logic/achievements.js",
   "js/logic/blackjack.js",
@@ -41,6 +46,7 @@ const PRECACHE = [
   "lib/firebase/firebase-app.js",
   "lib/firebase/firebase-auth.js",
   "lib/firebase/firebase-firestore.js",
+  "lib/zzfx/ZzFX.js",
   "assets/icons/icon-180.png",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png",
@@ -69,9 +75,17 @@ self.addEventListener('message', event => {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // only this site's own files
+  // Optional sound and music files: answer "204 No Content" instead of a 404 error when they don't exist,
+  // so the game can check for them quietly (see js/sound.js).
+  if (/\/assets\/(sounds|music)\//.test(url.pathname)) {
+    event.respondWith(
+      fetch(req).then(res => (res.status === 404 ? new Response(null, { status: 204 }) : res)).catch(() => new Response(null, { status: 204 })),
+    );
+    return;
+  }
+  if (req.method !== 'GET') return;
   event.respondWith(
     fetch(req)
       .then(res => {

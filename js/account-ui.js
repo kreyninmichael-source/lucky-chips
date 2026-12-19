@@ -14,7 +14,8 @@ function show(html) {
   screen.classList.remove('hidden');
   document.body.classList.add('auth-mode');
   const first = body.querySelector('input, .btn');
-  if (first && first.tagName === 'INPUT') setTimeout(() => first.focus(), 50);
+  // Put the cursor in the first box, unless the player has already clicked into one.
+  if (first && first.tagName === 'INPUT') setTimeout(() => { if (document.activeElement.tagName !== 'INPUT') first.focus(); }, 50);
 }
 function hide() {
   screen.classList.add('hidden');
@@ -50,8 +51,8 @@ function viewChoose(resolve) {
   show(`
     <p class="auth-lead">Play with fake chips, level up and climb the ranks with your friends.</p>
     <div class="auth-actions">
-      <button class="btn btn-gold btn-lg" id="goCreate">Create Account</button>
-      <button class="btn btn-ghost btn-lg" id="goLogin">Log In</button>
+      <button class="btn btn-main" id="goCreate">Create Account</button>
+      <button class="btn btn-secondary" id="goLogin">Log In</button>
     </div>
     <p class="auth-small">Fake chips only: no real money, nothing to buy, no prizes.</p>`);
   body.querySelector('#goCreate').addEventListener('click', () => viewCreate(resolve));
@@ -70,8 +71,8 @@ function viewCreate(resolve) {
       <small class="auth-hint" id="cuPwHint">At least 8 characters.</small>
       ${pwField('cuPw2', 'Type the password again', 'new-password')}
       <p class="auth-error" id="cuError" role="alert"></p>
-      <button class="btn btn-gold btn-lg" id="cuGo" type="submit">Create Account</button>
-      <button class="btn btn-ghost btn-sm auth-back" type="button" id="cuBack">Back</button>
+      <button class="btn btn-main" id="cuGo" type="submit">Create Account</button>
+      <button class="btn btn-secondary btn-sm auth-back" type="button" id="cuBack">Back</button>
     </form>`);
   wireEyes();
   const $ = id => body.querySelector('#' + id);
@@ -118,8 +119,8 @@ function viewLogin(resolve) {
       <input class="auth-input" id="liName" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="${USERNAME_MAX}">
       ${pwField('liPw', 'Password', 'current-password')}
       <p class="auth-error" id="liError" role="alert"></p>
-      <button class="btn btn-gold btn-lg" id="liGo" type="submit">Log In</button>
-      <button class="btn btn-ghost btn-sm auth-back" type="button" id="liBack">Back</button>
+      <button class="btn btn-main" id="liGo" type="submit">Log In</button>
+      <button class="btn btn-secondary btn-sm auth-back" type="button" id="liBack">Back</button>
     </form>`);
   wireEyes();
   const $ = id => body.querySelector('#' + id);
@@ -152,7 +153,7 @@ function viewNoRecovery(resolve, info) {
     <p class="auth-warn">There is no way to recover your password. Write it down somewhere safe.</p>
     <p class="auth-small">There's no email on your account, so a forgotten password can't be reset. Your username is <b>${esc(info.displayName)}</b>.</p>
     <label class="auth-check"><input type="checkbox" id="ackBox"> I wrote my password down somewhere safe</label>
-    <button class="btn btn-gold btn-lg" id="ackGo" disabled>Continue</button>`);
+    <button class="btn btn-main" id="ackGo" disabled>Continue</button>`);
   const box = body.querySelector('#ackBox');
   const go = body.querySelector('#ackGo');
   box.addEventListener('change', () => { go.disabled = !box.checked; });

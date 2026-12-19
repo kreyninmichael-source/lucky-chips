@@ -36,6 +36,16 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - The API key is locked to: kreyninmichael-source.github.io, lucky-chips-31c6e.firebaseapp.com, localhost:8765 and 127.0.0.1:8765. Checked: another website gets "Permission denied", your addresses work.
   - Tested against the real project with throwaway accounts (all deleted afterwards): account creation, login with different capitals, wrong password, duplicate username, the password warning, saving online, two devices (newest wins), staying logged in, log out, delete account (wrong and right password), and 9 security checks (another player can't read, change or delete your data, can't use your name, the 30-second limit, nothing else writable).
 
+- **STEP 3: New look, navigation and sound (built and tested, waiting for your review)**
+  - `theme.css` holds every color, font, size and timing as variables. Lilita One + Nunito fonts, Lucide icons (`js/icons.js`, SVGs in `assets/icons/lucide/`), no emoji icons in menus.
+  - Top bar (name, wallet rolling 0.6–2.5 s, "Bank $X", level ring), 5 tabs (bottom on phones, top on laptops), Play tab with Continue button and SVG game tiles (NEW/HOT tags), Me tab (Stats, Achievements, Shop, Settings). Bank, Ranks and Shop pages are placeholders until STEPS 4 and 6.
+  - Shared bet panel in all 6 games (`js/betpanel.js`): chips with the spec colors, Clear, Undo, Rebet, Double, 10/25/50%, number pad, main button + ALL IN (basic: bets the whole wallet; STEP 4 adds the heartbeat, drumroll and 3x XP). Roulette chips go on the last tapped table spot; the table clears after each spin and Rebet puts the bets back.
+  - Chunky buttons with press and tap-bounce animation; tap sound and screen swoosh everywhere.
+  - Win celebrations per the spec (small glow + float, BIG WIN, MEGA WIN, JACKPOT / ALL IN WIN, PUSH, skip after 1 s); losses fade quietly with no text. One popup at a time (queue).
+  - Sound manager (`js/sound.js`) + every spec sound generated with ZzFX (`js/sounds.js`), file override from `assets/sounds/`, music from `assets/music/` with 1 s crossfades and ducking. Settings: music/effects sliders, mute, Sound test page.
+  - Browser check passed (laptop + phone): tabs, every game, bet panel buttons, number pad, roulette spots, ALL IN, celebrations, no console errors.
+  - Not yet done: I haven't looked through the final screenshots for visual polish, and the sounds need your ears (Settings → Sound test).
+
 - **Tuning (your request after STEP 2)**: Plinko, Mines and Crash are riskier with bigger rewards for risk; Slots pays a bit more. All are still inside 95–98% (see Decisions).
 
 ## Decisions
@@ -61,7 +71,7 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - **Economy (STEP 5 and 12):** each level-up can pay up to 20x the average bet, but while levels are cheap a level costs much less than that in losses. So a player with lots of chips gains money just by playing a lot (see the WARN test). STEP 5 and STEP 12 must fix it with the level curve, XP rate or the 20x cap.
 
 ## Next
-- **STEP 3: New look, navigation and sound**.
+- Review STEP 3 (look, sounds). Then **STEP 4: wallet, bank, chips, ALL IN and shop**.
 
 ## Things to know
 - Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.

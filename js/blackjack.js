@@ -3,17 +3,19 @@
    so a refresh finishes it (your hands stand, the dealer plays) instead of undoing it. */
 import { CONFIG } from '../config.js';
 import * as BJ from './logic/blackjack.js';
+import { createBetPanel } from './betpanel.js';
 
 {
   const LC = window.LC;
-  const CHIPS = [1n, 5n, 10n, 25n, 100n, 500n];
 
   let shoe = null;
   let round = null;
   let roundId = null;
   let phase = 'bet'; // bet | dealing | player | dealer | done
   let busy = false;
-  let bet = 25n; // chips chosen for the next hand
+  let panel = null;
+  let allInRound = false;
+  const betNow = () => panel.get();
   const els = {};
   const cardEls = new WeakMap(); // card object -> its element on screen
   let handBoxes = []; // one .p-hand element per player hand
@@ -57,11 +59,11 @@ import * as BJ from './logic/blackjack.js';
     const cr = el.getBoundingClientRect();
     el.style.setProperty('--dx', sr.left - cr.left + 'px');
     el.style.setProperty('--dy', sr.top - cr.top + 'px');
-    LC.audio.play('deal');
+    LC.sound.play('card_deal');
     await LC.sleep(320);
     if (!faceDown) {
       el.classList.remove('facedown');
-      LC.audio.play('flip');
+      LC.sound.play('card_flip');
       await LC.sleep(200);
     }
     renderValues();
@@ -80,7 +82,7 @@ import * as BJ from './logic/blackjack.js';
         const moved = round.hands[ev.hand + 1].cards[0];
         if (cardEls.has(moved)) box.querySelector('.hand').appendChild(cardEls.get(moved));
         layoutHands();
-        LC.audio.play('chip');
+        LC.sound.play('chip_place', { value: 25 });
         await LC.sleep(250);
       } else if (ev.to === 'dealer') {
         if (els.dealer.children.length >= 2) await LC.sleep(350);
@@ -88,7 +90,7 @@ import * as BJ from './logic/blackjack.js';
       } else if (ev.to === 'reveal') {
         await LC.sleep(250);
         if (cardEls.has(ev.card)) cardEls.get(ev.card).classList.remove('facedown');
-        LC.audio.play('flip');
+        LC.sound.play('card_flip');
         renderValues();
         await LC.sleep(450);
       }
@@ -145,7 +147,7 @@ import * as BJ from './logic/blackjack.js';
 
   function msg(text, kind = '') {
     els.msg.textContent = text;
-    els.msg.className = 'bj-msg' + (kind ? ' ' + kind : '');
+    els.msg.className = 'game-msg bj-msg' + (kind ? ' ' + kind : '');
     if (kind) {
       void els.msg.offsetWidth;
       els.msg.classList.add('pop');
@@ -156,14 +158,15 @@ import * as BJ from './logic/blackjack.js';
     els.betAmt.textContent = LC.money(amount);
     const chips = [];
     let left = amount;
-    for (const v of [500n, 100n, 25n, 10n, 5n, 1n]) {
+    for (const v of [10000n, 5000n, 1000n, 500n, 250n, 100n, 50n, 25n, 10n, 5n, 1n]) {
       while (left >= v && chips.length < 8) {
         chips.push(v);
         left -= v;
       }
     }
+    els.stack.classList.remove('bet-lost');
     els.stack.innerHTML = chips
-      .map((v, i) => `<span class="stack-chip" data-chip="${v}" style="bottom:${i * 4}px;animation-delay:${i * 30}ms"></span>`)
+      .map((v, i) => `<span class="stack-chip" style="--c:var(--chip-${v});--s:var(--chip-${v}-stripe);bottom:${i * 4}px;animation-delay:${i * 30}ms"></span>`)
       .join('');
   }
   const tableBet = () => (round ? round.hands.reduce((s, h) => s + h.bet, 0n) : 0n);
@@ -171,17 +174,17 @@ import * as BJ from './logic/blackjack.js';
   function renderStreak() {
     const s = LC.state.stats.bjStreak;
     els.streak.classList.toggle('hidden', s < 2);
-    els.streak.textContent = `🔥 ${s} wins in a row`;
+    els.streak.innerHTML = `${s} wins in a row`;
   }
 
   function renderControls() {
     const betting = phase === 'bet' || phase === 'done';
     const wallet = LC.state.wallet;
-    els.betPhase.classList.toggle('hidden', !betting);
+    const bet = betNow();
+    els.panel.classList.toggle('hidden', !betting);
     els.playPhase.classList.toggle('hidden', betting);
-    els.deal.disabled = busy || bet < BigInt(CONFIG.MIN_BET) || bet > wallet;
-    els.clear.disabled = busy || bet === 0n;
-    els.chipBtns.forEach(b => { b.disabled = busy || bet + BigInt(b.dataset.chip) > wallet; });
+    panel.lock(busy);
+    panel.setMain({ label: 'DEAL', disabled: busy || bet < BigInt(CONFIG.MIN_BET) || bet > wallet });
     const playing = !busy && phase === 'player' && round && round.phase === 'player';
     els.hit.disabled = !playing || !BJ.canHit(round);
     els.stand.disabled = !playing || !BJ.canHit(round);
@@ -192,44 +195,17 @@ import * as BJ from './logic/blackjack.js';
     layoutHands();
   }
 
-  // The next bet is the player's usual bet (saved), trimmed to what they can afford.
-  function fitBet() {
-    const preferred = LC.big(LC.state.blackjack.bet);
-    bet = preferred < LC.state.wallet ? preferred : LC.state.wallet;
-    if (bet < 0n) bet = 0n;
-  }
-
   // Save the round as it is right now (the dealer's cards are already decided once it is their turn).
   const snapshot = () => ({ round, shoe });
 
   // ------------------------------------------------------------ actions
-  function addChip(v) {
-    if (busy || (phase !== 'bet' && phase !== 'done')) return;
-    if (bet + v > LC.state.wallet) {
-      LC.audio.play('error');
-      msg('Not enough chips for that.', 'bad');
-      return;
-    }
-    bet += v;
-    LC.state.blackjack.bet = bet;
-    LC.save();
-    LC.audio.play('chip');
-    renderControls();
-  }
-  function clearBet() {
-    if (busy || (phase !== 'bet' && phase !== 'done')) return;
-    bet = 0n;
-    LC.state.blackjack.bet = 0n;
-    LC.save();
-    LC.audio.play('click');
-    renderControls();
-  }
-
   async function deal() {
     if (busy || (phase !== 'bet' && phase !== 'done')) return;
+    const bet = betNow();
     if (bet < BigInt(CONFIG.MIN_BET) || bet > LC.state.wallet) {
-      msg(bet > LC.state.wallet ? 'Not enough chips for that bet.' : 'Tap the chips to place a bet first.', 'bad');
-      LC.audio.play('error');
+      msg(bet > LC.state.wallet ? 'That bet is more than your wallet.' : 'Tap the chips to make a bet.');
+      LC.sound.play('error');
+      allInRound = false;
       return;
     }
     const amount = bet;
@@ -246,10 +222,12 @@ import * as BJ from './logic/blackjack.js';
     const id = LC.startRound('blackjack', amount, { round: next, shoe });
     if (!id) {
       busy = false;
-      msg('Not enough chips for that bet.', 'bad');
-      LC.audio.play('error');
+      allInRound = false;
+      msg('That bet is more than your wallet.');
+      LC.sound.play('error');
       return;
     }
+    panel.remember();
     roundId = id;
     round = next;
     phase = 'dealing';
@@ -257,7 +235,11 @@ import * as BJ from './logic/blackjack.js';
     renderStack(amount);
     msg('');
     await clearTable();
-    if (reshuffled) LC.toast({ icon: '🔀', title: 'New shoe', text: `The dealer shuffled ${CONFIG.BLACKJACK.DECKS} fresh decks.` });
+    if (reshuffled) {
+      LC.sound.play('card_shuffle');
+      LC.notice({ icon: 'shuffle', title: 'New shoe', text: `The dealer shuffled ${CONFIG.BLACKJACK.DECKS} fresh decks.`, ms: 1800 });
+      await LC.sleep(500);
+    }
     renderValues();
     await animate(events);
     await afterMove();
@@ -303,7 +285,7 @@ import * as BJ from './logic/blackjack.js';
     if (round.phase === 'dealer') events = events.concat(BJ.dealerPlay(round, shoe));
     LC.updateRound('blackjack', snapshot(), extra);
     if (extra) {
-      LC.audio.play('chip');
+      LC.sound.play('chip_place', { value: 100 });
       renderStack(tableBet());
       if (move === 'double') msg('Doubled! One card only…');
     }
@@ -347,7 +329,7 @@ import * as BJ from './logic/blackjack.js';
       const el = cardEls.get(c);
       if (el && el.classList.contains('facedown')) {
         el.classList.remove('facedown');
-        LC.audio.play('flip');
+        LC.sound.play('card_flip');
       }
     });
 
@@ -368,14 +350,13 @@ import * as BJ from './logic/blackjack.js';
     }
 
     phase = 'done';
-    const net = LC.finishRound('blackjack', res.totalPayout, { celebrate: outcomes.includes('blackjack') }, roundId);
-    if (net === null) msg(text);
-    else if (net > 0n) msg(`${text} +${LC.money(net)}`, outcomes.includes('blackjack') ? 'gold' : 'good');
-    else if (net < 0n) msg(`${text} −${LC.money(-net)}`, 'bad');
-    else msg(`${text} Your bet is returned.`, 'good');
+    const net = LC.finishRound('blackjack', res.totalPayout, { stage: els.table, lostEls: [els.stack], allIn: allInRound }, roundId);
+    allInRound = false;
+    // Wins get a short line. Losses and pushes get no text (PUSH shows on its own).
+    if (net !== null && net > 0n) msg(text, outcomes.includes('blackjack') ? 'gold' : 'good');
+    else msg('');
 
     busy = false;
-    fitBet();
     LC.save();
     renderValues();
     renderStreak();
@@ -403,10 +384,8 @@ import * as BJ from './logic/blackjack.js';
       els.stack = LC.$('#bjStack');
       els.betAmt = LC.$('#bjBetAmt');
       els.streak = LC.$('#bjStreak');
-      els.betPhase = LC.$('#bjBetPhase');
+      els.panel = LC.$('#blackjackPanel');
       els.playPhase = LC.$('#bjPlayPhase');
-      els.deal = LC.$('#bjDeal');
-      els.clear = LC.$('#bjClear');
       els.hit = LC.$('#bjHit');
       els.stand = LC.$('#bjStand');
       els.dbl = LC.$('#bjDouble');
@@ -414,22 +393,19 @@ import * as BJ from './logic/blackjack.js';
       handBoxes = [makeHandBox()];
       els.hands.appendChild(handBoxes[0]);
 
-      const rack = LC.$('#bjChips');
-      rack.innerHTML = CHIPS.map(v => `<button class="chip-btn" data-chip="${v}" aria-label="Add $${v} to bet">${v}</button>`).join('');
-      els.chipBtns = LC.$$('.chip-btn', rack);
-      rack.addEventListener('click', e => {
-        const b = e.target.closest('[data-chip]');
-        if (b) addChip(BigInt(b.dataset.chip));
+      panel = createBetPanel(els.panel, {
+        game: 'blackjack', mainLabel: 'DEAL',
+        onMain: deal,
+        onAllIn: () => { if (busy) return; allInRound = true; deal(); },
+        onChange: () => { if (phase === 'bet' || phase === 'done') renderStack(betNow()); renderControls(); },
       });
 
       shoe = BJ.newShoe();
-      fitBet();
-      msg('Place your bet and press Deal');
+      msg('');
       renderStreak();
       renderControls();
+      renderStack(betNow());
 
-      els.deal.addEventListener('click', deal);
-      els.clear.addEventListener('click', clearBet);
       els.hit.addEventListener('click', () => act('hit'));
       els.stand.addEventListener('click', () => act('stand'));
       els.dbl.addEventListener('click', () => act('double'));
@@ -446,10 +422,7 @@ import * as BJ from './logic/blackjack.js';
           deal();
         }
       });
-      LC.on('chips', () => {
-        if (!busy && (phase === 'bet' || phase === 'done')) fitBet();
-        renderControls();
-      });
+      LC.on('chips', () => renderControls());
       LC.registerScreen('blackjack', {
         onShow: renderControls,
         leaveWarning: () => (round && !round.finished && round.phase === 'player'

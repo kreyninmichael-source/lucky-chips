@@ -2,12 +2,14 @@
    The crash point is picked by js/logic/crash.js BEFORE launch and saved with the bet.
    Closing the page without cashing out counts as not cashing out. */
 import * as Crash from './logic/crash.js';
-import { betBar } from './betbar.js';
+import { createBetPanel } from './betpanel.js';
 
 {
   const LC = window.LC;
   const els = {};
-  let bar;
+  let panel;
+  let engine = null;
+  let allInRound = false;
   let round = null;
   let roundId = null;
   let raf = null;
@@ -29,16 +31,17 @@ import { betBar } from './betbar.js';
 
   function msg(text, kind = '') {
     els.msg.textContent = text;
-    els.msg.className = 'r-msg' + (kind ? ' ' + kind : '');
+    els.msg.className = 'game-msg' + (kind ? ' ' + kind : '');
   }
 
   function render() {
     const fly = flying();
-    els.start.classList.toggle('hidden', fly);
-    els.cash.classList.toggle('hidden', !fly);
-    els.start.disabled = animating() || bar.get() < 1n || bar.get() > LC.state.wallet;
-    bar.setDisabled(fly || animating());
+    const bet = panel.get();
+    panel.lock(fly || animating());
+    if (fly) panel.setMain({ label: 'CASH OUT', disabled: false, allInDisabled: true });
+    else panel.setMain({ label: 'LAUNCH', disabled: animating() || bet < 1n || bet > LC.state.wallet, allInDisabled: animating() });
   }
+  const stopEngine = () => { if (engine) { engine.stop(); engine = null; } };
 
   function resize() {
     if (!canvas) return;
@@ -127,15 +130,17 @@ import { betBar } from './betbar.js';
     if (m >= round.point) {
       // The rocket reached its (already decided) crash point.
       const lost = round.phase !== 'cashed';
+      stopEngine();
+      LC.sound.play('crash_explode');
       if (round.phase === 'flying') {
         Crash.crash(round);
-        LC.finishRound('crash', 0n, {}, roundId);
+        LC.finishRound('crash', 0n, { stage: els.stage, allIn: allInRound }, roundId);
+        allInRound = false;
       }
-      if (lost) msg(`Crashed at ${fmtX(round.point)}. You didn't cash out in time.`, 'bad');
-      else msg(`${els.msg.textContent} The rocket crashed at ${fmtX(round.point)}.`, 'good');
+      if (lost) msg('');
+      else msg(`${els.msg.textContent} · it crashed at ${fmtX(round.point)}`, 'good');
       setMult(round.point, 'crashed');
       draw(Crash.secondsUntil(round.point), 'crashed');
-      LC.audio.play(lost ? 'lose' : 'error');
       history.unshift(round.point);
       history.splice(15);
       renderHistory();
@@ -146,7 +151,8 @@ import { betBar } from './betbar.js';
     }
     if (round.phase === 'flying') {
       setMult(m);
-      els.cash.textContent = `CASH OUT ${LC.money((round.bet * BigInt(m)) / 100n)}`;
+      panel.setMain({ label: `CASH OUT ${LC.money((round.bet * BigInt(m)) / 100n)}` });
+      if (engine) engine.set(m / 100);
     }
     draw(t, round.phase);
     raf = requestAnimationFrame(loop);
@@ -154,21 +160,23 @@ import { betBar } from './betbar.js';
 
   function launch() {
     if (flying() || animating()) return;
-    const bet = bar.get();
+    const bet = panel.get();
     if (bet < 1n || bet > LC.state.wallet) {
-      msg(bet < 1n ? 'Tap the chips to pick a bet first.' : 'That bet is more than your wallet.', 'bad');
-      LC.audio.play('error');
+      msg(bet < 1n ? 'Tap the chips to make a bet.' : 'That bet is more than your wallet.');
+      LC.sound.play('error');
+      allInRound = false;
       return;
     }
     // The crash point is decided now and saved with the bet.
     const next = Crash.startRound(bet);
     const startedAt = Date.now();
     const id = LC.startRound('crash', bet, { bet, point: next.point, startedAt });
-    if (!id) return;
+    if (!id) { allInRound = false; return; }
+    panel.remember();
     round = next;
     roundId = id;
     flight = { startedAt, fastFrom: null };
-    LC.audio.play('spinStart');
+    engine = LC.sound.loop('crash_engine');
     msg('Cash out before it crashes!');
     setMult(100);
     render();
@@ -181,9 +189,12 @@ import { betBar } from './betbar.js';
     const m = Crash.multiplierAt(t);
     const payout = Crash.cashOut(round, m);
     if (payout === null) return; // too early (1.00x) or too late: the loop shows the crash
-    const net = LC.finishRound('crash', payout, {}, roundId);
+    stopEngine();
+    LC.sound.play('cashout');
+    const net = LC.finishRound('crash', payout, { stage: els.stage, allIn: allInRound }, roundId);
+    allInRound = false;
     setMult(m, 'cashed');
-    if (net !== null) msg(`Cashed out at ${fmtX(m)}: ${LC.money(payout)} (+${LC.money(net)}).`, 'good');
+    if (net !== null) msg(`Cashed out at ${fmtX(m)}`, 'good');
     flight.fastFrom = t; // show the rest of the flight quickly
     flight.startedAt = Date.now() - t * 1000;
     render();
@@ -196,7 +207,8 @@ import { betBar } from './betbar.js';
     if (m > 100 && m <= round.point) cashOut();
     else {
       Crash.crash(round);
-      LC.finishRound('crash', 0n, {}, roundId);
+      stopEngine();
+      LC.finishRound('crash', 0n, { quiet: true }, roundId);
     }
   }
 
@@ -205,13 +217,15 @@ import { betBar } from './betbar.js';
       canvas = LC.$('#crashCanvas');
       ctx = canvas.getContext('2d');
       els.msg = LC.$('#crMsg');
-      els.start = LC.$('#crStart');
-      els.cash = LC.$('#crCash');
+      els.stage = LC.$('#crashStage');
       els.mult = LC.$('#crMult');
       els.history = LC.$('#crHistory');
-      bar = betBar(LC.$('#crBet'), { game: 'crash', onChange: () => render() });
-      els.start.addEventListener('click', launch);
-      els.cash.addEventListener('click', cashOut);
+      panel = createBetPanel(LC.$('#crashPanel'), {
+        game: 'crash', mainLabel: 'LAUNCH',
+        onMain: () => (flying() ? cashOut() : launch()),
+        onAllIn: () => { if (flying() || animating()) return; allInRound = true; launch(); },
+        onChange: () => render(),
+      });
       document.addEventListener('keydown', e => {
         if (!LC.keyAllowed('crash', e)) return;
         if (e.code === 'Space' || (e.key === 'Enter' && e.target.tagName !== 'BUTTON')) {

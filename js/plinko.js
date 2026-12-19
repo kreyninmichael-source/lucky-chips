@@ -3,13 +3,14 @@
    and the animation just follows it. */
 import { CONFIG } from '../config.js';
 import * as Plinko from './logic/plinko.js';
-import { betBar } from './betbar.js';
+import { createBetPanel } from './betpanel.js';
 
 {
   const LC = window.LC;
   const els = {};
-  let bar;
+  let panel;
   let busy = false;
+  let allInRound = false;
   let canvas, ctx, W = 0, H = 0, dpr = 1;
   let ball = null; // { x, y } in canvas pixels while a ball is falling
   let litPegs = new Map(); // "row:index" -> time it was hit
@@ -151,7 +152,7 @@ import { betBar } from './betbar.js';
           lastSeg = seg;
           if (a.row >= 0 && a.row < g.rows) {
             litPegs.set(`${a.row}:${a.peg}`, now);
-            LC.audio.play('ballTick');
+            LC.sound.play('plinko_peg', { row: a.row });
           }
         }
         // small hop up, then fall to the next peg
@@ -171,41 +172,42 @@ import { betBar } from './betbar.js';
 
   function msg(text, kind = '') {
     els.msg.textContent = text;
-    els.msg.className = 'r-msg' + (kind ? ' ' + kind : '');
+    els.msg.className = 'game-msg' + (kind ? ' ' + kind : '');
   }
   function renderButtons() {
-    els.drop.disabled = busy || bar.get() < 1n || bar.get() > LC.state.wallet;
-    bar.setDisabled(busy);
+    const bet = panel.get();
+    panel.lock(busy);
+    panel.setMain({ label: 'DROP', disabled: busy || bet < 1n || bet > LC.state.wallet });
   }
 
   async function drop() {
     if (busy) return;
-    const bet = bar.get();
+    const bet = panel.get();
     if (bet < 1n || bet > LC.state.wallet) {
-      msg(bet < 1n ? 'Tap the chips to pick a bet first.' : 'That bet is more than your wallet.', 'bad');
-      LC.audio.play('error');
+      msg(bet < 1n ? 'Tap the chips to make a bet.' : 'That bet is more than your wallet.');
+      LC.sound.play('error');
+      allInRound = false;
       return;
     }
     // Decide the path and payout first, save them with the bet, then animate.
     const d = Plinko.drop();
     const payout = Plinko.payout(bet, d.slot);
     const id = LC.startRound('plinko', bet, { path: d.path, slot: d.slot, payout });
-    if (!id) return;
+    if (!id) { allInRound = false; return; }
+    panel.remember();
     busy = true;
     litSlot = -1;
     renderButtons();
     msg('');
     await animateDrop(d.path);
     litSlot = d.slot;
-    LC.audio.play('chip');
     draw();
     const m = Plinko.multiplierFor(d.slot);
-    const net = LC.finishRound('plinko', payout, {}, id);
-    if (net !== null) {
-      if (net > 0n) msg(`${m}×! You win ${LC.money(payout)} (+${LC.money(net)})`, 'good');
-      else if (net === 0n) msg(`${m}×: your bet is back.`);
-      else msg(`${m}×: ${LC.money(payout)} back (−${LC.money(-net)}).`, 'bad');
-    }
+    LC.sound.play('plinko_land', { multiplier: m });
+    const net = LC.finishRound('plinko', payout, { stage: els.stage, allIn: allInRound }, id);
+    allInRound = false;
+    // Wins get a short line; losses get no text.
+    msg(net !== null && net > 0n ? `${m}×` : '', net > 0n ? 'good' : '');
     busy = false;
     renderButtons();
     setTimeout(() => { if (!busy) { ball = null; draw(); } }, 900);
@@ -216,9 +218,13 @@ import { betBar } from './betbar.js';
       canvas = LC.$('#plinkoCanvas');
       ctx = canvas.getContext('2d');
       els.msg = LC.$('#plMsg');
-      els.drop = LC.$('#plDrop');
-      bar = betBar(LC.$('#plBet'), { game: 'plinko', onChange: () => renderButtons() });
-      els.drop.addEventListener('click', drop);
+      els.stage = LC.$('#plinkoStage');
+      panel = createBetPanel(LC.$('#plinkoPanel'), {
+        game: 'plinko', mainLabel: 'DROP',
+        onMain: drop,
+        onAllIn: () => { if (busy) return; allInRound = true; drop(); },
+        onChange: renderButtons,
+      });
       document.addEventListener('keydown', e => {
         if (!LC.keyAllowed('plinko', e)) return;
         if (e.code === 'Space' || (e.key === 'Enter' && e.target.tagName !== 'BUTTON')) {

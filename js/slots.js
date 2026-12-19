@@ -2,6 +2,7 @@
    Results and payouts come from js/logic/slots.js. */
 import { CONFIG } from '../config.js';
 import * as Slots from './logic/slots.js';
+import { createBetPanel } from './betpanel.js';
 
 {
   const LC = window.LC;
@@ -20,13 +21,13 @@ import * as Slots from './logic/slots.js';
   const PAY3 = CONFIG.SLOTS.PAY_3_OF_A_KIND;
   const PAY2 = CONFIG.SLOTS.PAY_FIRST_2;
   const JACKPOT = CONFIG.SLOTS.JACKPOT_SYMBOL;
-  const BETS = CONFIG.SLOTS.BET_STEPS.map(b => BigInt(b));
   const REEL_MS = [1100, 1500, 1900];
 
   let theme = THEMES[0];
   let reelSyms = [[0, 3, 1], [2, 4, 0], [1, 5, 3]]; // [top, middle, bottom] for each reel
   let spinning = false;
   let forced = null;
+  let panel = null;
   const els = {};
 
   const pick = () => Slots.randomSymbol();
@@ -51,36 +52,13 @@ import * as Slots from './logic/slots.js';
 
   function setMsg(text, kind = '') {
     els.msg.textContent = text;
-    els.msg.className = 'slot-msg' + (kind ? ' ' + kind : '');
+    els.msg.className = 'game-msg' + (kind ? ' ' + kind : '');
   }
 
   function renderBet() {
-    const bet = LC.state.slots.bet;
-    els.bet.textContent = LC.money(bet);
-    els.down.disabled = spinning || bet <= BETS[0];
-    els.up.disabled = spinning || bet >= BETS[BETS.length - 1];
-    els.max.disabled = spinning;
-    els.spin.disabled = spinning;
-  }
-  function setBet(v) {
-    LC.state.slots.bet = v;
-    LC.save();
-    renderBet();
-  }
-  function stepBet(dir) {
-    if (spinning) return;
-    const bet = LC.state.slots.bet;
-    let idx = BETS.indexOf(bet);
-    if (idx === -1) idx = BETS.findIndex(b => b > bet) - (dir > 0 ? 1 : 0);
-    const next = BETS[Math.max(0, Math.min(BETS.length - 1, idx + dir))];
-    LC.audio.play('click');
-    setBet(next);
-  }
-  function maxBet() {
-    if (spinning) return;
-    const affordable = BETS.filter(b => b <= LC.state.wallet);
-    LC.audio.play('chip');
-    setBet(affordable.length ? affordable[affordable.length - 1] : BETS[0]);
+    const bet = panel.get();
+    panel.lock(spinning);
+    panel.setMain({ label: 'SPIN', disabled: spinning || bet < 1n || bet > LC.state.wallet });
   }
 
   function renderThemes() {
@@ -89,7 +67,7 @@ import * as Slots from './logic/slots.js';
       const locked = lvl < t.level;
       return `<button class="theme-btn${t.id === theme.id ? ' active' : ''}${locked ? ' locked' : ''}" data-theme="${t.id}" ${locked ? 'disabled' : ''}
         title="${locked ? `Reach level ${t.level} to unlock` : t.name}">
-        <span class="tb-icon">${locked ? '🔒' : t.icon}</span>
+        <span class="tb-icon">${locked ? LC.icon('lock', { size: 20 }) : t.icon}</span>
         <span class="tb-text"><b>${t.name}</b><small>${locked ? `Unlocks at Lv ${t.level}` : t.id === theme.id ? 'Playing' : 'Unlocked'}</small></span>
       </button>`;
     }).join('');
@@ -103,8 +81,7 @@ import * as Slots from './logic/slots.js';
         <span class="pt-syms">${s}${s}<span class="ps any">?</span></span><b>${PAY2[i]}×</b>
       </div>`;
     }).join('');
-    els.pay.innerHTML = `<h3>Paytable: ${theme.name}</h3>
-      <p class="muted">Wins pay on the center line. 2 of a kind must be on reels 1 and 2. Payouts are multiples of your bet, and your bet is included.</p>
+    els.pay.innerHTML = `<p>${theme.name}: wins pay on the center line. Two of a kind must be on reels 1 and 2. Payouts are times your bet, bet included.</p>
       <div class="pt-grid">${rows}</div>`;
   }
 
@@ -119,10 +96,7 @@ import * as Slots from './logic/slots.js';
     renderReels();
     renderThemes();
     renderPaytable();
-    if (!silent) {
-      LC.audio.play('chip');
-      setMsg(`${t.name} loaded. Good luck!`);
-    }
+    if (!silent) setMsg(`${t.name}. Good luck!`);
   }
 
   // Animate one reel: the strip scrolls down and lands on [top, mid, bottom].
@@ -147,7 +121,7 @@ import * as Slots from './logic/slots.js';
         reelSyms[r] = [top, mid, bot];
         renderReel(r);
         strip.classList.add('landed');
-        LC.audio.play('reelStop');
+        LC.sound.play('slots_stop');
         resolve();
       }, duration);
     });
@@ -155,11 +129,11 @@ import * as Slots from './logic/slots.js';
 
   async function spin() {
     if (spinning) return;
-    const bet = LC.state.slots.bet;
-    if (bet > LC.state.wallet) {
-      setMsg(LC.state.wallet >= BETS[0] ? 'Not enough chips for that bet. Lower it.' : 'You are out of chips.', 'bad');
-      LC.audio.play('error');
-      LC.fx.nudge(els.machine);
+    const bet = panel.get();
+    if (bet < 1n || bet > LC.state.wallet) {
+      setMsg(bet < 1n ? 'Tap the chips to make a bet.' : 'That bet is more than your wallet.');
+      LC.sound.play('error');
+      allInRound = false;
       return;
     }
     // The result is decided first and saved with the bet, then the reels land on it.
@@ -172,28 +146,29 @@ import * as Slots from './logic/slots.js';
       return;
     }
     forced = null;
+    panel.remember();
 
     spinning = true;
     renderBet();
     els.machine.classList.remove('won');
-    setMsg('Spinning…');
-    LC.audio.play('spinStart');
+    setMsg('');
 
     // Two high symbols on the first reels? Slow down reel 3 for suspense.
     const times = REEL_MS.slice();
     const tease = result[0] === result[1] && result[0] >= 4;
     if (tease) times[2] += 1300;
 
-    const ticker = setInterval(() => LC.audio.play('tick'), 90);
+    const ticker = LC.sound.loop('slots_spin');
     let stopped = 0;
     await Promise.all(times.map((ms, r) => spinReel(r, result[r], ms).then(() => {
       stopped++;
       if (stopped === 2 && tease) {
         els.reels[2].classList.add('tease');
-        LC.audio.play('tease');
+        LC.sound.play('slots_tension');
       }
+      if (stopped === 3) ticker.stop();
     })));
-    clearInterval(ticker);
+    ticker.stop();
     els.reels[2].classList.remove('tease');
 
     // Score the center line.
@@ -204,22 +179,20 @@ import * as Slots from './logic/slots.js';
     if (mult) els.machine.classList.add('won');
 
     const g = theme.symbols[a];
-    const net = LC.finishRound('slots', payout, { jackpot: kind === 'jackpot' }, roundId);
+    const net = LC.finishRound('slots', payout, { jackpot: kind === 'jackpot', stage: els.stage, allIn: allInRound }, roundId);
+    allInRound = false;
     if (net === null) { spinning = false; renderBet(); return; }
-    if (kind === 'jackpot') setMsg(`💥 JACKPOT! Three ${g} pay ${PAY3[a]}×: +${LC.money(net)}!`, 'jackpot');
-    else if (kind === 'three') setMsg(`Three ${g}! ${PAY3[a]}× pays ${LC.money(payout)} (+${LC.money(net)})`, 'good');
-    else if (kind === 'pair') setMsg(`Pair of ${g}: ${PAY2[a]}× pays ${LC.money(payout)} (+${LC.money(net)})`, 'good');
-    else if (b === c || a === c) setMsg('So close! Pairs must start on the left reel.');
-    else setMsg(['No win this time.', 'Spin again!', 'The next one could be it…'][LC.rng.int(3)]);
+    // Wins get a short line. Losses get no text: the next spin is ready right away.
+    if (kind === 'jackpot') setMsg(`Three ${g}: ${PAY3[a]}×`, 'gold');
+    else if (kind === 'three') setMsg(`Three ${g}: ${PAY3[a]}×`, 'good');
+    else if (kind === 'pair') setMsg(`Pair of ${g}: ${PAY2[a]}×`, 'good');
+    else setMsg('');
+    void b; void c;
 
     spinning = false;
-    // Lower the bet automatically if the player can no longer cover it.
-    if (LC.state.slots.bet > LC.state.wallet) {
-      const affordable = BETS.filter(x => x <= LC.state.wallet);
-      if (affordable.length) setBet(affordable[affordable.length - 1]);
-    }
     renderBet();
   }
+  let allInRound = false;
 
   LC.slots = {
     init() {
@@ -227,24 +200,22 @@ import * as Slots from './logic/slots.js';
       els.reels = LC.$$('#reels .reel');
       els.strips = LC.$$('#reels .strip');
       els.msg = LC.$('#slotMsg');
-      els.bet = LC.$('#slotBet');
-      els.down = LC.$('#slotBetDown');
-      els.up = LC.$('#slotBetUp');
-      els.max = LC.$('#slotMax');
-      els.spin = LC.$('#spinBtn');
+      els.stage = LC.$('#slotsStage');
       els.themes = LC.$('#themePicker');
       els.name = LC.$('#slotThemeName');
       els.pay = LC.$('#paytable');
 
-      if (!BETS.includes(LC.state.slots.bet)) LC.state.slots.bet = 10n;
+      panel = createBetPanel(LC.$('#slotsPanel'), {
+        game: 'slots', mainLabel: 'SPIN',
+        onMain: spin,
+        onAllIn: () => { allInRound = true; spin(); },
+        onChange: renderBet,
+      });
       const saved = THEMES.find(t => t.id === LC.state.slots.theme && LC.state.level >= t.level);
       applyTheme(saved ? saved.id : 'classic', true);
       renderBet();
+      LC.on('chips', () => { if (!spinning) renderBet(); });
 
-      els.spin.addEventListener('click', spin);
-      els.down.addEventListener('click', () => stepBet(-1));
-      els.up.addEventListener('click', () => stepBet(1));
-      els.max.addEventListener('click', maxBet);
       els.themes.addEventListener('click', e => {
         const btn = e.target.closest('[data-theme]');
         if (btn && !btn.disabled && !spinning) applyTheme(btn.dataset.theme);

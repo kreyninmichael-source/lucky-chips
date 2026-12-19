@@ -3,7 +3,7 @@
   const LC = window.LC;
   const { esc, num } = LC;
   const money = LC.money;
-  const ICONS = { slots: '🎰', blackjack: '🃏', roulette: '🎡', plinko: '🔻', mines: '💣', crash: '🚀' };
+  const ICONS = { slots: 'cherry', blackjack: 'spade', roulette: 'circle-dot', plinko: 'triangle', mines: 'bomb', crash: 'rocket' };
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const signed = n => (n > 0n ? '+' : n < 0n ? '−' : '') + money(n < 0n ? -n : n);
 
@@ -18,13 +18,14 @@
     const rounds = games.reduce((a, k) => a + st.games[k].rounds, 0);
     const wins = games.reduce((a, k) => a + st.games[k].wins, 0);
     const net = st.totalWon - st.totalLost;
+    const m = v => `<span data-full="${LC.moneyFull(v)}">${money(v)}</span>`;
 
     const rows = games.map(k => {
       const g = st.games[k];
       const wr = pct(g.wins, g.rounds);
       const gnet = g.won - g.lost;
       return `<tr>
-        <td>${ICONS[k]} ${LC.GAMES[k]}</td>
+        <td>${LC.icon(ICONS[k])}${LC.GAMES[k]}</td>
         <td>${num(g.rounds)}</td>
         <td>${num(g.wins)} / ${num(g.losses)} / ${num(g.pushes)}</td>
         <td><div class="wr"><span class="wr-bar"><i style="width:${wr}%"></i></span>${g.rounds ? wr + '%' : '—'}</div></td>
@@ -36,14 +37,14 @@
 
     LC.$('#statsBody').innerHTML = `
       <div class="stat-grid">
-        ${card('Biggest win', money(st.biggestWin), 'gold', st.biggestWinGame ? 'in ' + (LC.GAMES[st.biggestWinGame] || st.biggestWinGame) : 'No wins yet')}
-        ${card('Total won', '+' + money(st.totalWon), 'pos', 'profit from winning rounds')}
-        ${card('Total lost', '−' + money(st.totalLost), 'neg', 'chips lost in losing rounds')}
+        ${card('Biggest win', m(st.biggestWin), 'gold', st.biggestWinGame ? 'in ' + (LC.GAMES[st.biggestWinGame] || st.biggestWinGame) : 'No wins yet')}
+        ${card('Total won', '+' + m(st.totalWon), 'pos', 'profit from winning rounds')}
+        ${card('Total lost', '−' + m(st.totalLost), 'neg', 'chips lost in losing rounds')}
         ${card('Net result', signed(net), net >= 0n ? 'pos' : 'neg', 'won minus lost')}
         ${card('Overall win rate', pct(wins, rounds) + '%', '', `${num(wins)} wins in ${num(rounds)} rounds`)}
-        ${card('Total bet', money(st.totalBet), '', 'every chip you have wagered')}
-        ${card('Peak chips', money(st.peakChips), '', 'most chips held at once')}
-        ${card('Bonus chips', money(st.bonusChips), '', 'daily, refills and level ups')}
+        ${card('Total bet', m(st.totalBet), '', 'every chip you have wagered')}
+        ${card('Peak chips', m(st.peakChips), '', 'most chips held at once')}
+        ${card('Bonus chips', m(st.bonusChips), '', 'daily, refills and level ups')}
       </div>
 
       <h3 class="section-h">Win rate per game</h3>
@@ -79,10 +80,10 @@
       } else if (a.prog) {
         const [cur, target] = a.prog(s);
         const p = Math.min(100, (cur / target) * 100);
-        extra = `<div class="ach-prog"><span style="width:${p}%"></span></div><small class="muted">${num(Math.min(cur, target))} / ${num(target)}</small>`;
+        extra = `<div class="progress"><i style="width:${p}%"></i></div><small class="muted">${num(Math.min(cur, target))} / ${num(target)}</small>`;
       }
       return `<div class="ach${when ? ' got' : ''}">
-        <div class="ach-icon">${a.icon}</div>
+        <div class="ach-icon">${LC.icon(a.icon)}</div>
         <div class="ach-text"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span>${extra}</div>
         ${a.xp ? `<div class="ach-reward">+${num(a.xp)} XP</div>` : ''}
       </div>`;
@@ -90,7 +91,7 @@
     LC.$('#achBody').innerHTML = `
       <div class="panel ach-summary">
         <b>${got} / ${list.length}</b>
-        <span class="xp-bar"><span class="xp-fill" style="width:${pct(got, list.length)}%"></span></span>
+        <span class="progress"><i style="width:${pct(got, list.length)}%"></i></span>
         <span class="muted">Each one gives XP</span>
       </div>
       <div class="ach-grid">${items}</div>`;
@@ -98,7 +99,8 @@
 
   function renderLeaderboard() {
     const rows = LC.getLeaderboard();
-    const medals = ['🥇', '🥈', '🥉'];
+    const crown = c => `<span style="color:${c};display:inline-flex">${LC.icon('crown')}</span>`;
+    const medals = [crown('#FFC83D'), crown('#C0C7D1'), crown('#CD7F32')];
     const body = [];
     for (let i = 0; i < 10; i++) {
       const r = rows[i];
@@ -114,9 +116,7 @@
       </tr>`);
     }
     LC.$('#lbBody').innerHTML = `
-      <div class="panel lb-name">
-        <small class="muted">Your best runs on this device. A run lasts until you run out of chips. (The shared leaderboard with your friends comes in STEP 9.)</small>
-      </div>
+      <p class="panel soon-note">Your best runs on this device. The shared leaderboard with your friends arrives in STEP 9.</p>
       <div class="panel table-wrap">
         <table class="lb-table">
           <thead><tr><th>Rank</th><th>Player</th><th>Highest chips</th><th>Date</th></tr></thead>

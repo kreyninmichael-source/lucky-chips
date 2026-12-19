@@ -1,11 +1,74 @@
-/* Lucky Chips: the Settings page (account part). STEP 3 adds sound, theme and the rest,
-   and moves it into the Me tab. */
+/* Lucky Chips: the Settings page (sound and account) and the Sound test page. */
 import * as Cloud from './cloud.js';
+import { SOUND_LIST, FILE_ONLY } from './sounds.js';
 
 {
   const LC = window.LC;
 
+  // ------------------------------------------------------------ sound settings (saved to the account)
+  const S = () => LC.state.settings;
+  function renderSound() {
+    const st = S();
+    LC.$('#musicVol').value = Math.round(st.music * 100);
+    LC.$('#sfxVol').value = Math.round(st.sfx * 100);
+    LC.$('#musicVolNum').textContent = Math.round(st.music * 100) + '%';
+    LC.$('#sfxVolNum').textContent = Math.round(st.sfx * 100) + '%';
+    const mute = LC.$('#muteBtn');
+    mute.classList.toggle('on', st.muted);
+    mute.querySelector('span').textContent = st.muted ? 'Sound off (tap to turn on)' : 'Mute';
+    mute.setAttribute('aria-pressed', String(st.muted));
+  }
+  let saveTimer = null;
+  function changed() {
+    LC.sound.setSettings(S());
+    renderSound();
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => LC.save(), 400);
+  }
+
+  // ------------------------------------------------------------ sound test
+  // Some sounds need a value (chip size, row, ...): these demos show them off.
+  const DEMOS = {
+    chip_place: () => [1, 100, 10000].forEach((v, i) => setTimeout(() => LC.sound.play('chip_place', { value: v }), i * 350)),
+    plinko_peg: () => { for (let r = 0; r < 8; r++) setTimeout(() => LC.sound.play('plinko_peg', { row: r }), r * 140); },
+    plinko_land: () => [0.4, 4, 1000].forEach((m, i) => setTimeout(() => LC.sound.play('plinko_land', { multiplier: m }), i * 800)),
+    mines_safe: () => { for (let n = 1; n <= 5; n++) setTimeout(() => LC.sound.play('mines_safe', { safeCount: n }), (n - 1) * 300); },
+    roulette_spin: () => LC.sound.play('roulette_spin', { duration: 3 }),
+    roulette_ball: () => LC.sound.play('roulette_ball', { duration: 3 }),
+    coin_count: () => LC.sound.play('coin_count', { duration: 1.4 }),
+    chest_open: () => [0, 3].forEach((r, i) => setTimeout(() => LC.sound.play('chest_open', { rarity: r }), i * 1600)),
+  };
+  function playDemo(item) {
+    if (item.loop) {
+      const h = LC.sound.loop(item.name);
+      let m = 1;
+      const climb = item.name === 'crash_engine' ? setInterval(() => h.set((m *= 1.15)), 120) : null;
+      setTimeout(() => { clearInterval(climb); h.stop(); }, 2600);
+      return;
+    }
+    if (DEMOS[item.name]) DEMOS[item.name]();
+    else LC.sound.play(item.name);
+  }
+  function renderSoundList() {
+    const list = LC.$('#soundList');
+    const items = [...SOUND_LIST, ...FILE_ONLY.map(n => ({ name: n, label: 'Only from a file: add assets/sounds/crowd_cheer.mp3', fileOnly: true }))];
+    list.innerHTML = items.map((it, i) => `
+      <div class="panel sound-item">
+        <button class="icon-btn small" data-snd="${i}" aria-label="Play ${it.name}" ${it.fileOnly && !LC.sound.hasFile(it.name) ? 'disabled' : ''}>${LC.icon('play')}</button>
+        <span><b>${it.name}</b><small>${it.label}${LC.sound.hasFile(it.name) ? ' · <span class="file-tag">using your file</span>' : ''}</small></span>
+      </div>`).join('');
+    list.onclick = e => {
+      const b = e.target.closest('[data-snd]');
+      if (!b) return;
+      LC.sound.unlock();
+      const it = items[Number(b.dataset.snd)];
+      if (it.fileOnly) LC.sound.playFileIfPresent(it.name);
+      else playDemo(it);
+    };
+  }
+
   function render() {
+    renderSound();
     const acct = LC.account();
     LC.$('#setUser').textContent = acct.displayName;
     const online = Cloud.isConfigured();
@@ -17,7 +80,7 @@ import * as Cloud from './cloud.js';
     const btn = LC.$('#logoutBtn');
     if (btn.disabled) return;
     btn.disabled = true;
-    btn.textContent = 'Logging out…';
+    btn.querySelector('span').textContent = 'Logging out…';
     LC.save();
     try {
       // Upload the latest save first (but don't wait forever if offline).
@@ -40,7 +103,7 @@ import * as Cloud from './cloud.js';
         <input class="auth-input" id="delPw" type="password" autocomplete="current-password" aria-label="Password">
         <p class="auth-error" id="delErr" role="alert"></p>`,
       buttons: [
-        { label: 'Cancel' },
+        { label: 'Cancel', cls: 'btn-secondary' },
         {
           label: 'Delete forever',
           cls: 'btn-danger',
@@ -61,6 +124,7 @@ import * as Cloud from './cloud.js';
                 location.reload();
               })
               .catch(e => {
+                LC.sound.play('error');
                 err.textContent = Cloud.friendlyError(e);
                 btn.disabled = false;
                 btn.textContent = 'Delete forever';
@@ -77,7 +141,12 @@ import * as Cloud from './cloud.js';
     init() {
       LC.$('#logoutBtn').addEventListener('click', logOut);
       LC.$('#deleteBtn').addEventListener('click', confirmDelete);
+      LC.$('#musicVol').addEventListener('input', e => { S().music = Number(e.target.value) / 100; changed(); });
+      LC.$('#sfxVol').addEventListener('input', e => { S().sfx = Number(e.target.value) / 100; changed(); });
+      LC.$('#sfxVol').addEventListener('change', () => LC.sound.play('chip_place', { value: 25 }));
+      LC.$('#muteBtn').addEventListener('click', () => { S().muted = !S().muted; changed(); });
       LC.registerScreen('settings', { onShow: render });
+      LC.registerScreen('sounds', { onShow: renderSoundList });
       render();
     },
   };
