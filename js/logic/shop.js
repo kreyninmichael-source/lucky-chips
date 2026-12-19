@@ -92,6 +92,23 @@ export function chestsForLevels(from, to) {
   return Math.floor(to / n) - Math.floor(from / n);
 }
 
+// The reward every 100 levels: a random item the player doesn't own, at least `minRarity`
+// (chest odds among the allowed rarities). Returns { item, xp } (xp if everything is owned).
+export function grantLevelReward(state, minRarity = 'rare', rng = sharedRng) {
+  const allowed = RARITIES.slice(Math.max(0, RARITIES.indexOf(minRarity)));
+  const odds = CONFIG.CHEST_ODDS;
+  const first = allowed[rng.weighted(allowed.map(r => odds[r]))];
+  for (const r of [first, ...allowed.filter(x => x !== first), ...RARITIES]) {
+    const pool = CATALOG.filter(i => i.rarity === r && !i.free && !owns(state, i.id));
+    if (pool.length) {
+      const it = pool[rng.int(pool.length)];
+      state.cosmetics.owned[it.id] = true;
+      return { item: it, xp: 0 };
+    }
+  }
+  return { item: null, xp: CONFIG.CHEST_DUPLICATE_XP };
+}
+
 // Open a chest: pick a rarity by the odds, then an item of that rarity the player doesn't own.
 // If none is left at that rarity, try the others; if everything is owned, return { item: null, xp }.
 export function openChest(state, rng = sharedRng) {

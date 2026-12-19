@@ -60,6 +60,15 @@ Work happens on the `big_update` git branch. At the start of every session, read
 
 - **Tuning (your request after STEP 2)**: Plinko, Mines and Crash are riskier with bigger rewards for risk; Slots pays a bit more. All are still inside 95–98% (see Decisions).
 
+- **STEP 5: XP and levels**
+  - XP formula from the prompt (already used since STEP 1): 10% from the bet size, 90% from the profit, log sized; pushes give no winning XP; missions, chests and achievements give XP. XP_RATE and the formula numbers are in config.js.
+  - New level curve (config.js LEVELS): XP for the next level = 137 + 0.245 x L + 0.00009 x L². Estimated for a regular player (~1 hour a day, ~3,000 XP an hour at first): level 10 in ~30 min, 50 on day one (~2 h), 100 in ~4–5 h (5 days), 1,000 in ~55 h (2 months), 10,000 in ~4,000 h (years). STEP 12 measures this with the real game logic.
+  - Max level 10,000: the ring stays full and shows MAX.
+  - Level-up bonus: 1% of wallet + bank, at least $1, never more than 20x the average bet of the last 50 rounds (from STEP 1).
+  - Level-up animation: the level circle bursts with gold sparkles; LEVEL UP, the new number and "+$bonus" pop up for 1.5 s with the levelup sound. Several level ups at once show one animation with the final level and the total bonus.
+  - Every 100 levels: a level badge (shown on the Me tab) and a cosmetic item, Rare or better (notice + it's in your Shop). Tap the level circle to see your XP.
+  - Tests: level curve always rising, milestone times, several levels at once, max level, the every-100 reward.
+
 ## Decisions
 - Steps run in this order: 1, 2, 0, 3, 4 … 12, Finish (accounts come after the bug fixes so they save the final BigInt format).
 - Blackjack (now): pays 2:1, dealer stands on soft 17, double any two cards, double after split, split up to 4 hands, split aces get one card. About 101.6% with perfect play. (Before: 6:5 and hits soft 17, about 97.8%.)
@@ -86,10 +95,10 @@ Work happens on the `big_update` git branch. At the start of every session, read
 - Minimum bet is $1 in every game.
 
 ## Open questions for you
-- **Economy (STEP 5 and 12):** each level-up can pay up to 20x the average bet, but while levels are cheap a level costs much less than that in losses. So a player with lots of chips gains money just by playing a lot (see the WARN test). STEP 5 and STEP 12 must fix it with the level curve, XP rate or the 20x cap.
+- **Economy (STEP 12):** with the new curve, levels come every ~15–30 rounds, and each can pay up to 20x the average bet (1% of total chips). Together with the 102% odds, chips grow fast: the WARN test shows +$4.9M after 10,000 spins of $400 from $1M. STEP 12's simulator will measure this for real players and tune only config numbers (rank chip goals, the XP curve, XP_RATE and the 20x cap).
 
 ## Next
-- **STEP 5: XP and levels** (the long 10,000-level curve, the full level-up animation, a reward every 100 levels). This is also where the economy warning from STEP 1 gets looked at again.
+- **STEP 6: Ranks** (60 ranks from Wood to Radiant, badges, the Ranks tab, rank up and derank animations, rank-tier achievements).
 
 ## Things to know
 - Never click "Upgrade", "Blaze" or "Get $300" in Firebase. Everything runs on the free plan.

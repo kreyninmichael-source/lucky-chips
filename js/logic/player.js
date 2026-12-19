@@ -43,8 +43,21 @@ export function xpForRound(bet, profit) {
 
 export function xpToNext(level) {
   const l = CONFIG.LEVELS;
-  return l.BASE + l.PER_LEVEL * (level - 1);
+  return Math.round(l.BASE + l.LINEAR * level + l.SQUARE * level * level);
 }
+
+// Total XP needed to get from level 1 to `level`.
+export function totalXpTo(level) {
+  let t = 0;
+  for (let l = 1; l < level; l++) t += xpToNext(l);
+  return t;
+}
+
+// Level badges earned so far: one every LEVEL_REWARD_EVERY levels (100, 200, ...).
+export const levelBadges = state => {
+  const every = CONFIG.LEVEL_REWARD_EVERY;
+  return Array.from({ length: Math.floor(state.level / every) }, (_, i) => (i + 1) * every);
+};
 
 export const isMaxLevel = state => state.level >= CONFIG.LEVELS.MAX;
 

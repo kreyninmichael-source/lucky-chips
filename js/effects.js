@@ -328,6 +328,55 @@
     return Promise.resolve();
   }
 
+  // Level up: the level circle in the top bar bursts with gold sparkles, and
+  // "LEVEL UP" with the new number and the bonus pops up in the middle for 1.5 seconds.
+  function levelUp({ level, bonus, levels = 1, note = '' }) {
+    return new Promise(resolve => {
+      LC.sound.play('levelup');
+      const ring = document.getElementById('tbLevel');
+      if (ring) {
+        ring.classList.remove('burst');
+        void ring.offsetWidth;
+        ring.classList.add('burst');
+        const r = ring.getBoundingClientRect();
+        sparkleBurst(r.left + r.width / 2, r.top + r.height / 2);
+        setTimeout(() => ring.classList.remove('burst'), 900);
+      }
+      const el = document.getElementById('celebrate');
+      el.className = 'celebrate show cel-level';
+      el.innerHTML = `<div class="cel-content">
+        <div class="lv-kicker">${levels > 1 ? `+${levels} levels` : ''}</div>
+        <div class="cel-title">LEVEL UP</div>
+        <div class="lv-circle"><span>${Number(level).toLocaleString('en-US')}</span></div>
+        <div class="lv-bonus">+${LC.money(bonus)}</div>
+        ${note ? `<div class="lv-note">${note}</div>` : ''}
+      </div>`;
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        el.removeEventListener('pointerdown', finish);
+        el.className = 'celebrate';
+        el.innerHTML = '';
+        active = null;
+        resolve();
+      };
+      el.addEventListener('pointerdown', finish);
+      active = { finish };
+      setTimeout(finish, note ? 2300 : 1500);
+    });
+  }
+  // Gold and white sparkles bursting out from a point.
+  function sparkleBurst(x, y) {
+    if (!ctx) return;
+    for (let i = 0; i < 40; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rnd(2, 7);
+      parts.push({ kind: Math.random() < 0.5 ? 'star' : 'spark', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 0.12, drag: 0.95, r: rnd(2, 5), color: Math.random() < 0.7 ? '#FFC83D' : '#ffffff', spin: rnd(0, 6), vs: rnd(-0.2, 0.2), life: 0, max: rnd(40, 70) });
+    }
+    start();
+  }
+
   function push() {
     return overlay({ title: 'PUSH', amount: null, kind: 'push', seconds: 1 });
   }
@@ -351,6 +400,6 @@
       window.addEventListener('resize', resize);
       void css;
     },
-    confetti, coins, flyCoins, shake, flashRed, floatWin, glow, celebrate, push, lossFade, skipActive,
+    confetti, coins, flyCoins, shake, flashRed, floatWin, glow, celebrate, push, levelUp, lossFade, skipActive,
   };
 }

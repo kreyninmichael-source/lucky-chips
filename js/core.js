@@ -263,19 +263,37 @@ LC.modalOpen = () => !$('#modal').classList.contains('hidden');
 // ------------------------------------------------------- XP and levels
 LC.xpToNext = Player.xpToNext;
 
+// Level ups: one animation for the final level and the total bonus, even if several happen together
+// (for example a big win plus an achievement). Then chests and the every-100-levels reward.
+let pendingLevel = null;
 function announceLevel(result) {
   if (!result || !result.levels) return;
+  if (pendingLevel) {
+    pendingLevel.to = result.to;
+    pendingLevel.bonus += result.bonus;
+  } else {
+    pendingLevel = { from: result.from, to: result.to, bonus: result.bonus };
+    enqueue(() => {
+      const p = pendingLevel;
+      pendingLevel = null;
+      const themes = (LC.slotThemes || []).filter(t => t.level > p.from && t.level <= p.to);
+      return LC.fx.levelUp({ level: p.to, bonus: p.bonus, levels: p.to - p.from, note: themes.length ? `New slot theme: ${themes.map(t => t.name).join(', ')}` : '' });
+    });
+  }
+  // Every 100 levels: a level badge and a cosmetic item.
+  const every = CONFIG.LEVEL_REWARD_EVERY;
+  for (let lv = (Math.floor(result.from / every) + 1) * every; lv <= result.to; lv += every) {
+    const reward = Shop.grantLevelReward(state, CONFIG.LEVEL_REWARD_MIN_RARITY);
+    LC.notice({
+      icon: 'award', kicker: `Level ${lv} reward`, title: `Level ${lv} badge`, kind: 'level', ms: 3600, sound: 'rankup_division',
+      text: reward.item ? `+ ${reward.item.name} (${reward.item.rarity}) · find it in the Shop` : 'You already own every item!',
+    });
+  }
   const chests = Shop.chestsForLevels(result.from, result.to);
   if (chests > 0) {
     state.cosmetics.chests += chests;
     enqueue(() => LC.chest ? LC.chest.offer() : null);
   }
-  const themes = (LC.slotThemes || []).filter(t => t.level > result.from && t.level <= result.to);
-  LC.notice({
-    icon: 'star', kicker: result.levels > 1 ? `Level up ×${result.levels}` : 'Level up', title: `Level ${result.to}!`, kind: 'level', ms: 2800,
-    text: `+${fmtShort(result.bonus)} bonus chips` + (themes.length ? ` · New slot theme: ${themes.map(t => t.name).join(', ')}` : ''),
-    sound: 'levelup',
-  });
   LC.emit('level', result.to);
 }
 
@@ -548,6 +566,7 @@ function renderHeader() {
   $('#tbLevelNum').textContent = max ? 'MAX' : state.level;
   $('#tbLevel').classList.toggle('max', max);
   $('#tbLevel').title = max ? 'Max level' : `Level ${state.level}: ${num(state.xp)} / ${num(need)} XP`;
+  $('#tbLevel').dataset.full = max ? 'Level 10,000 · MAX' : `Level ${num(state.level)} · ${num(state.xp)} / ${num(need)} XP`;
   $('#tbAvatar').textContent = (account.displayName || '?')[0].toUpperCase();
   // Cash Out: off during a round or with an empty wallet.
   $$('[data-cashout]').forEach(b => {
@@ -635,6 +654,12 @@ function renderMissions() {
 
 function renderMe() {
   $('#meTitle').textContent = account.displayName;
+  // Level badges: one every 100 levels.
+  const badges = Player.levelBadges(state);
+  const next = (Math.floor(state.level / CONFIG.LEVEL_REWARD_EVERY) + 1) * CONFIG.LEVEL_REWARD_EVERY;
+  $('#meBadges').innerHTML = `<div class="card-head"><h2 class="card-title">Level badges</h2><small class="muted">One every ${CONFIG.LEVEL_REWARD_EVERY} levels</small></div>
+    <div class="badge-row">${badges.map(b => `<span class="lvl-badge t${Math.min(5, Math.floor(Math.log10(b)))}" title="Level ${num(b)}"><b>${num(b)}</b></span>`).join('')}
+    ${next <= CONFIG.LEVELS.MAX ? `<span class="lvl-badge locked" title="Reach level ${num(next)}">${icon('lock', { size: 18 })}<small>${num(next)}</small></span>` : ''}</div>`;
   const unlocked = LC.achievements.filter(a => state.achievements[a.id]).length;
   $('#meAch').textContent = `${unlocked} / ${LC.achievements.length} unlocked`;
   $('#meStats').textContent = state.stats.biggestWin > 0n ? `Biggest win ${fmtShort(state.stats.biggestWin)}` : 'Your records';

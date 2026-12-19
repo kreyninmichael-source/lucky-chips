@@ -18,13 +18,19 @@ export const CONFIG = {
   },
 
   // ------------------------------------------------------------ levels
-  // XP needed to go from level L to L+1 = BASE + PER_LEVEL x (L - 1).
-  // (Temporary curve. STEP 5 replaces it with the long 10,000 level curve.)
+  // XP needed to go from level L to L+1 = BASE + LINEAR x L + SQUARE x L x L (rounded).
+  // Tuned for a regular player (about 1 hour a day): level 10 in ~30 minutes, level 50 on day one,
+  // level 100 in ~5 days, level 1,000 in ~2 months, level 10,000 takes years.
   LEVELS: {
     MAX: 10000,
-    BASE: 100,
-    PER_LEVEL: 60,
+    BASE: 137,
+    LINEAR: 0.245,
+    SQUARE: 0.00009,
   },
+
+  // Every LEVEL_REWARD_EVERY levels: a cosmetic item (at least this rarity) and a level badge.
+  LEVEL_REWARD_EVERY: 100,
+  LEVEL_REWARD_MIN_RARITY: 'rare',
 
   // Each level up pays PERCENT_OF_TOTAL % of (wallet + bank), at least MIN,
   // but never more than AVG_BET_CAP x the average bet of the last AVG_BET_ROUNDS rounds.
