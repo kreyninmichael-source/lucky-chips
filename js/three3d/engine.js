@@ -108,8 +108,33 @@ function textTexture({ text = '', font = '', color: fg = '#fff', bg = null, w = 
   return tex;
 }
 
+// A soft "photo studio" reflection map (built once, in code, no image files): a dark room with a few
+// glowing panels. Set scene.environment = api.envMap() and metal, gloss and glass reflect it realistically.
+let envTex = null;
+function envMap() {
+  if (envTex || !renderer) return envTex;
+  const room = new THREE.Scene();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: 0x1a1530, side: THREE.BackSide }));
+  room.add(box);
+  const panel = (w, h, x, y, z, ry, rx, c, k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0);
+    room.add(m);
+  };
+  panel(6, 2, 0, 4.8, 0, 0, Math.PI / 2, 0xffffff, 3); // big soft light above
+  panel(2.5, 3, -4.8, 1, 0, Math.PI / 2, 0, 0xfff1d6, 2.2); // warm key on the left
+  panel(2, 2.5, 4.8, 0.5, 1, -Math.PI / 2, 0, 0xb9a8ff, 1.6); // cool purple fill on the right
+  panel(3, 1, 0, 1, -4.8, 0, 0, 0xffc83d, 1.2); // a gold strip behind
+  const pm = new THREE.PMREMGenerator(renderer);
+  envTex = pm.fromScene(room, 0.04).texture;
+  pm.dispose();
+  room.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  return envTex;
+}
+
 function makeApi(game) {
   return {
+    envMap,
     game,
     get quality() { return quality(); },
     color, time, times, tween, wait, slowmo,
@@ -139,7 +164,7 @@ function makeRenderer() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = q === 'high';
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // soft edges come from each light's shadow.radius
   applyPixelRatio();
   renderer.domElement.className = 'three-canvas';
   renderer.domElement.addEventListener('webglcontextlost', e => {
@@ -286,6 +311,7 @@ LC.three3d = {
     for (const [, e] of scenes) { e.stage.classList.remove('use-3d'); try { e.s.dispose && e.s.dispose(); } catch { /* ignore */ } }
     scenes.clear();
     current = null;
+    if (envTex) { envTex.dispose(); envTex = null; }
     if (renderer) { renderer.dispose(); renderer.domElement.remove(); renderer = null; }
     failed = false;
   },
