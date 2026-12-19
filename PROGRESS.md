@@ -129,6 +129,15 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Placeholder scenes (plain shapes, correct timings) for all six games, so everything can be tested now; ChatGPT replaces them.
   - Tests: logic tests pass; every game in 3D (normal + cinematic round) on laptop and phone sizes with no console errors; the 24-step check passes on Low.
 
+- **STEP 8: Roulette (and real 3D looks for every game)**
+  - You asked Claude to do the 3D looks too (not only the skeleton). HANDOFF-3D.md still works if you want ChatGPT to redo any scene.
+  - 3D wheel: wooden bowl, sloped ball track with gold diamond deflectors, polished gold rim and turret, silver pocket walls, red/black/green pockets in the real European order, glossy white ball, soft studio reflections, shadows on High. Normal spin 4 s (the wheel slows, the ball bounces 4 times and drops in; the winning pocket glows). Cinematic 8 s: camera above, swoops to ball level, slow-motion bounces, extreme slow motion on the last, holds, pulls back.
+  - Table: tap the lines between numbers for split, corner, street and line bets (102 spots, laptop and phone layouts). Hovering or pressing any bet spot lights the numbers it covers in gold. Chips land with chip_place.
+  - History: last 20 numbers in their colors, plus Hot (3 most common) and Cold (3 least common) of the last 50 spins, saved with your account.
+  - After a spin: the winning number flashes gold 3 times, losing chips slide off the table, coins fly from winning spots to your wallet with chip_collect. Rebet and Double were already there.
+  - Other games in 3D: Slots is a lacquered cabinet with gold trim, chasing bulbs, white reel drums, glass and a glowing payline (bulbs race while spinning and flash on a win). Plinko has a framed backboard, silver pegs that flash gold when hit, glowing slot boxes. Mines has glossy tiles, a spinning emerald or a bomb on open tiles. Crash flies over a glowing planet with a lit engine, fins and parallax stars. Blackjack has a felt table with a rail and a card shoe.
+  - Tests: logic tests pass; all six games in 3D (normal + cinematic) with no console errors and 60 fps on a laptop; the ball lands in the right pocket; the 24-step check passes on Low.
+
 ## Next
 - **STEP 7: 3D game animations. Split (your decision):** Claude Code builds the skeleton (3D engine, cinematic rounds, graphics settings, and the calls from each game); another AI (ChatGPT) writes the rendering (what each 3D scene looks like). `HANDOFF-3D.md` is the guide for the other AI, including the exact functions each scene file must have. The package to upload: `~/Desktop/lucky-chips-for-chatgpt.zip`. Started: `CINEMATIC` numbers in config.js, a separate yes/no roll in rng.js (`chance`), 3D timings in theme.css.
 

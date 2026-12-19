@@ -1,11 +1,28 @@
-// PLACEHOLDER 3D Blackjack scene, written by Claude Code to test the engine and the game hooks.
-// It follows the contract in HANDOFF-3D.md. The real, good-looking scene replaces this file.
+// 3D Blackjack table (STEP 7): green felt, a padded rail, a card shoe, glossy cards.
 // Cards are thin boxes: the front face shows rank and suit, the back is purple.
 
 const SUITS = { S: '♠', H: '♥', D: '♦', C: '♣' };
 
 export function create(THREE, api) {
   const scene = new THREE.Scene();
+  scene.environment = api.envMap();
+  // felt with the table text printed on it
+  const feltTex = (() => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
+    const x = c.getContext('2d');
+    const gr = x.createRadialGradient(512, 300, 40, 512, 320, 620); gr.addColorStop(0, '#1f8a4c'); gr.addColorStop(1, '#0c4a28');
+    x.fillStyle = gr; x.fillRect(0, 0, 1024, 640);
+    // (the table text stays in the 2D layer on top, so it always matches config.js)
+    x.strokeStyle = 'rgba(255, 255, 255, 0.35)'; x.lineWidth = 4; x.beginPath(); x.arc(512, 1150, 700, Math.PI * 1.22, Math.PI * 1.78); x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  })();
+  const felt = new THREE.Mesh(new THREE.PlaneGeometry(10, 6.25), new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.95 }));
+  felt.position.z = -0.05;
+  scene.add(felt);
+  const rail = new THREE.Mesh(new THREE.TorusGeometry(1, 0.045, 16, 96), new THREE.MeshPhysicalMaterial({ color: 0x3a1d0c, roughness: 0.4, clearcoat: 1 }));
+  rail.scale.set(5.2, 3.4, 1); rail.position.z = 0.02;
+  scene.add(rail);
+  const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.3, 0.5), new THREE.MeshPhysicalMaterial({ color: 0x1a1a22, roughness: 0.3, clearcoat: 1 }));
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
   const HOME = new THREE.Vector3(0, -3.2, 8);
   camera.position.copy(HOME);
@@ -16,8 +33,10 @@ export function create(THREE, api) {
   scene.add(ambient, key);
 
   const SHOE = new THREE.Vector3(3.2, 2.2, 0.3);
+  shoe.position.set(SHOE.x + 0.1, SHOE.y + 0.1, 0.25); shoe.rotation.z = -0.2;
+  scene.add(shoe);
   const geo = new THREE.BoxGeometry(0.9, 1.26, 0.02);
-  const backMat = new THREE.MeshStandardMaterial({ color: 0x5b3fd6, roughness: 0.6 });
+  const backMat = new THREE.MeshPhysicalMaterial({ color: 0x5b3fd6, roughness: 0.45, clearcoat: 0.6 });
   const edgeMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6 });
   const faceCache = new Map();
   function faceMat(card) {

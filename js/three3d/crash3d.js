@@ -1,9 +1,9 @@
-// PLACEHOLDER 3D Crash scene, written by Claude Code to test the engine and the game hooks.
-// It follows the contract in HANDOFF-3D.md. The real, good-looking scene replaces this file.
+// 3D Crash (STEP 7): a rocket climbing through a starry night sky over a glowing planet, leaving a fiery trail.
 // The rocket climbs a curve; the camera rides behind it in a cinematic and shakes harder as x climbs.
 
 export function create(THREE, api) {
   const scene = new THREE.Scene();
+  scene.environment = api.envMap();
   const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
   const HOME = new THREE.Vector3(3, 2.4, 9);
   camera.position.copy(HOME);
@@ -20,14 +20,24 @@ export function create(THREE, api) {
   starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12 }));
   scene.add(stars);
+  // a big glowing planet low in the sky, and a soft nebula behind everything
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(9, 48, 32), new THREE.MeshStandardMaterial({ color: 0x5b3fd6, roughness: 0.9, emissive: 0x1a0d40 }));
+  planet.position.set(16, -13, -26);
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(9.5, 48, 32), new THREE.MeshBasicMaterial({ color: 0x9b7bff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false }));
+  atmo.position.copy(planet.position);
+  scene.add(planet, atmo);
 
   // Rocket: a cone + body
   const rocket = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xeeeeff, metalness: 0.3, roughness: 0.4 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf4f4ff, metalness: 0.8, roughness: 0.22 });
   const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.7, 16), bodyMat);
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.35, 16), new THREE.MeshStandardMaterial({ color: api.color('--loss') }));
   nose.position.y = 0.52;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 12), new THREE.MeshBasicMaterial({ color: api.color('--gold') }));
+  const fins = new THREE.MeshStandardMaterial({ color: api.color('--loss'), metalness: 0.4, roughness: 0.35 });
+  for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.2), fins); const h = new THREE.Group(); h.rotation.y = (i * Math.PI * 2) / 3; f.position.set(0, -0.28, 0.2); h.add(f); rocket.add(h); }
+  const windowM = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 12), new THREE.MeshStandardMaterial({ color: 0x4fa8ff, metalness: 0.2, roughness: 0.05, emissive: 0x0a2a55 }));
+  windowM.position.set(0, 0.12, 0.16); rocket.add(windowM);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.5, 12), new THREE.MeshBasicMaterial({ color: api.color('--gold'), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
   flame.position.y = -0.6; flame.rotation.x = Math.PI;
   rocket.add(body, nose, flame);
   scene.add(rocket);
@@ -37,7 +47,9 @@ export function create(THREE, api) {
   const trailGeo = new THREE.BufferGeometry();
   const tpos = new Float32Array(MAXP * 3);
   trailGeo.setAttribute('position', new THREE.BufferAttribute(tpos, 3));
-  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: api.color('--loss') }));
+  const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xff8a3d, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
+  const engineGlow = new THREE.PointLight(0xffa040, 0, 4, 2);
+  rocket.add(engineGlow); engineGlow.position.y = -0.7;
   scene.add(trail);
   let tcount = 0;
 
@@ -66,6 +78,8 @@ export function create(THREE, api) {
     setCinematic(on) { cine = !!on; },
     update(dt, realDt) {
       flame.scale.y = state === 'flying' ? 0.8 + Math.random() * 0.5 : 0.01;
+      engineGlow.intensity = state === 'flying' ? 2 + Math.random() : 0;
+      stars.position.x = -rocket.position.x * 0.15; stars.position.y = -rocket.position.y * 0.15; // a little parallax
       if (boom > 0) { boom = Math.max(0, boom - realDt * 1.5); rocket.scale.setScalar(1 + (1 - boom) * 2); rocket.visible = boom > 0.05; }
       let want, look;
       if (cine && state !== 'idle') {
