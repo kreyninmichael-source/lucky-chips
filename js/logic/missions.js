@@ -3,7 +3,7 @@
    The same player gets the same missions all day (they are picked with a seed from the date). */
 import { CONFIG } from '../../config.js';
 import { createRng } from './rng.js';
-import { addXP } from './player.js';
+import { addXP, rewardXp } from './player.js';
 
 // test(info) says how much a finished round adds. info: { game, bet, payout, net, ratio, extra }
 export const POOL = [
@@ -22,7 +22,8 @@ export const POOL = [
   { id: 'play60', text: 'Play 60 rounds', target: 60, tier: 'hard', test: () => 1 },
 ];
 export const missionDef = id => POOL.find(m => m.id === id);
-export const xpFor = def => CONFIG.MISSION_XP[def.tier] || 0;
+// XP for a mission at the player's current level (rewards are percent of a level).
+export const xpFor = (def, state) => rewardXp(state, CONFIG.MISSION_XP[def.tier] || 0);
 
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -73,7 +74,8 @@ export function record(state, info) {
     if (m.progress >= def.target) {
       m.progress = def.target;
       m.done = true;
-      finished.push({ def, level: addXP(state, xpFor(def)) });
+      const xp = xpFor(def, state);
+      finished.push({ def, xp, level: addXP(state, xp) });
     }
   }
   if (!state.missions.allDone && state.missions.list.every(m => m.done)) {

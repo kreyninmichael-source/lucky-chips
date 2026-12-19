@@ -88,13 +88,13 @@
         return `<div class="ach secret">
         <div class="ach-icon">${LC.icon('lock')}</div>
         <div class="ach-text"><b>???</b><span>A secret achievement. Keep playing to find it.</span></div>
-        ${a.xp ? `<div class="ach-reward">+${num(a.xp)} XP</div>` : ''}
+        <div class="ach-reward">+${LC.xpNum(LC.achievementXp(a))} XP</div>
       </div>`;
       }
       return `<div class="ach${when ? ' got' : ''}">
         <div class="ach-icon">${LC.icon(a.icon)}</div>
         <div class="ach-text"><b>${esc(a.name)}</b><span>${esc(a.desc)}</span>${extra}</div>
-        ${a.xp ? `<div class="ach-reward">+${num(a.xp)} XP</div>` : ''}
+        ${when ? '' : `<div class="ach-reward">+${LC.xpNum(LC.achievementXp(a))} XP</div>`}
       </div>`;
     }).join('');
     LC.$('#achBody').innerHTML = `

@@ -3,7 +3,7 @@
    (STEP 6 adds one for reaching each new rank tier.) */
 import { CONFIG } from '../../config.js';
 import { approx } from './chips.js';
-import { addXP, totalChips } from './player.js';
+import { addXP, totalChips, rewardXp } from './player.js';
 import { ownedCount } from './shop.js';
 
 const n = approx;
@@ -53,13 +53,14 @@ export const ACHIEVEMENTS = [
   { id: 'busy_day', name: 'Busy Day', desc: 'Finish all 3 daily missions in one day', test: s => (st(s).missionDays || 0) >= 1 },
   { id: 'treasure', name: 'Treasure!', desc: 'Open a mystery chest', test: s => (st(s).chestsOpened || 0) >= 1 },
   // levels
-  { id: 'rising_star', name: 'Rising Star', desc: 'Reach level 1,000', prog: s => [s.level, 1000] },
-  { id: 'regular', name: 'Casino Regular', desc: 'Reach level 100,000', prog: s => [s.level, 100000] },
-  { id: 'veteran', name: 'Veteran', desc: 'Reach level 10 million', prog: s => [s.level, 10000000] },
+  { id: 'rising_star', name: 'Rising Star', desc: 'Reach level 25', prog: s => [s.level, 25] },
+  { id: 'regular', name: 'Casino Regular', desc: 'Reach level 100', prog: s => [s.level, 100] },
+  { id: 'veteran', name: 'Veteran', desc: 'Reach level 300', prog: s => [s.level, 300] },
   { id: 'comeback', name: 'Comeback Kid', desc: 'Go broke and get back in the game', hidden: true, test: s => (st(s).brokeGifts || 0) >= 1 },
 ];
 
-export const xpReward = a => CONFIG.ACHIEVEMENT_XP[a.id] || 0;
+// XP for an achievement at the player's current level (rewards are percent of a level).
+export const xpReward = (a, state) => rewardXp(state, CONFIG.ACHIEVEMENT_XP[a.id] || 0);
 
 export function isDone(state, a) {
   if (a.test) return !!a.test(state);
@@ -67,7 +68,7 @@ export function isDone(state, a) {
   return cur >= target;
 }
 
-// Unlock everything newly earned. Returns [{ achievement, level }] for each unlock.
+// Unlock everything newly earned. Returns [{ achievement, level, xp }] for each unlock.
 export function checkAll(state) {
   const unlocked = [];
   let found = true;
@@ -76,8 +77,9 @@ export function checkAll(state) {
     for (const a of ACHIEVEMENTS) {
       if (state.achievements[a.id] || !isDone(state, a)) continue;
       state.achievements[a.id] = Date.now();
-      const level = addXP(state, xpReward(a));
-      unlocked.push({ achievement: a, level });
+      const xp = xpReward(a, state);
+      const level = addXP(state, xp);
+      unlocked.push({ achievement: a, level, xp });
       found = true;
     }
   }

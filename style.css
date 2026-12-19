@@ -990,7 +990,7 @@ body::before {
 
 .tb-level-num.long { font-size: 0.78rem; letter-spacing: -0.02em; }
 .lv-circle span.long { font-size: 1.9rem; }
-.float-level { position: fixed; z-index: 67; pointer-events: none; translate: -50% 0; font-family: var(--font-display); font-size: 1rem; color: var(--win); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); white-space: nowrap; animation: floatDown 1.2s ease-out forwards; }
+.float-level { position: fixed; z-index: 67; pointer-events: none; translate: -50% 0; font-family: var(--font-display); font-size: 1rem; color: var(--win); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45); white-space: nowrap; animation: floatDown var(--t-xp-float) ease-out forwards; }
 @keyframes floatDown { 0% { opacity: 0; translate: -50% -4px; } 20% { opacity: 1; } 100% { opacity: 0; translate: -50% 26px; } }
 @media (max-width: 560px) { .float-level { left: auto !important; right: 8px; translate: 0 0; } }
 
@@ -998,3 +998,12 @@ body::before {
 .tab { position: relative; }
 .tab.has-dot::after { content: ""; position: absolute; top: 10px; left: calc(50% + 10px); width: 10px; height: 10px; border-radius: 50%; background: var(--loss); box-shadow: 0 0 0 2px var(--panel); }
 @media (min-width: 900px) { .tab.has-dot::after { top: 12px; left: auto; right: 8px; } }
+
+/* "+N XP" after every round (smaller and softer than "+N levels") */
+.float-xp { font-size: 0.85rem; color: var(--text); opacity: 0.9; display: flex; align-items: center; gap: 6px; }
+.float-xp .streak { display: inline-flex; align-items: center; gap: 2px; color: var(--gold); }
+.float-xp .streak svg { color: #FF8A3D; }
+/* The level ring glows when the next level is close */
+.tb-level.almost .ring-fg { animation: almostGlow var(--t-almost-pulse) ease-in-out infinite; }
+@keyframes almostGlow { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 5px var(--win)); } }
+@media (prefers-reduced-motion: reduce) { .tb-level.almost .ring-fg { animation: none; } }

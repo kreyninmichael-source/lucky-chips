@@ -32,37 +32,44 @@ export function newStats() {
 export const totalChips = state => state.wallet + (state.bank || 0n);
 
 // ------------------------------------------------------------- XP
-// size(x) grows much slower than x: log10(x + 1) x SIZE_SCALE.
-export const size = amount => log10(maxBig(0n, amount) + 1n) * CONFIG.XP.SIZE_SCALE;
-
-// XP for one round. `profit` = what came back minus what was bet. Only profit above 0 counts as winning.
-export function xpForRound(bet, profit) {
-  const x = CONFIG.XP;
-  return x.RATE * (x.BET_SHARE * size(bet) + x.WIN_SHARE * size(maxBig(0n, profit)));
+// XP for one round: every $1 bet is 1 XP, win or lose. (`profit` is kept for callers; it doesn't change XP.)
+export function xpForRound(bet, profit = 0n) {
+  void profit;
+  return Number(maxBig(0n, bet)) * CONFIG.XP.PER_DOLLAR;
 }
+// Kept for older tests/tools: how "big" an amount is on a log scale.
+export const size = amount => log10(maxBig(0n, amount) + 1n) * 10;
 
-// Total XP needed to get from level 1 to `level` (a smooth formula, so huge levels are instant to work out).
+// XP for the next level: BASE x GROWTH^(level - 1). Each level costs 5% more than the last.
+export function xpToNext(level) {
+  const { BASE, GROWTH } = CONFIG.LEVELS;
+  return BASE * Math.pow(GROWTH, level - 1);
+}
+// Total XP needed to get from level 1 to `level` (a formula, so huge jumps are instant to work out).
 export function totalXpTo(level) {
-  const { BASE, POWER } = CONFIG.LEVELS;
-  return (BASE * (Math.pow(level, POWER + 1) - 1)) / (POWER + 1);
+  const { BASE, GROWTH } = CONFIG.LEVELS;
+  return (BASE * (Math.pow(GROWTH, level - 1) - 1)) / (GROWTH - 1);
 }
-export const xpToNext = level => totalXpTo(level + 1) - totalXpTo(level);
+
+// Rewards (achievements, missions, chests) are given in percent of a level at the current level.
+export const rewardXp = (state, percent) => (percent / 100) * xpToNext(state.level);
 
 // The level reached with this much total XP.
 export function levelForXp(total) {
-  const { BASE, POWER, MAX } = CONFIG.LEVELS;
-  let L = Math.floor(Math.pow((total * (POWER + 1)) / BASE + 1, 1 / (POWER + 1)));
+  const { BASE, GROWTH, MAX } = CONFIG.LEVELS;
+  let L = 1 + Math.floor(Math.log(1 + (total * (GROWTH - 1)) / BASE) / Math.log(GROWTH));
+  if (!Number.isFinite(L)) L = MAX;
   L = Math.max(1, Math.min(MAX, L));
-  while (L < MAX && totalXpTo(L + 1) <= total) L++;
-  while (L > 1 && totalXpTo(L) > total) L--;
+  const t = total * (1 + 1e-12) + 1e-9; // a bar filled to exactly 100% counts as full (rounding)
+  while (L < MAX && totalXpTo(L + 1) <= t) L++;
+  while (L > 1 && totalXpTo(L) > t) L--;
   return L;
 }
 
-// Level badges earned so far: at level 100, 1,000, 10,000 ... up to 1 billion.
-export function rewardLevels(upTo = CONFIG.LEVELS.MAX) {
-  const out = [];
-  for (let l = CONFIG.LEVEL_REWARD_FROM; l <= Math.min(upTo, CONFIG.LEVELS.MAX); l *= 10) out.push(l);
-  return out;
+// Level badges: one every LEVEL_REWARD_EVERY levels (100, 200, 300 ...).
+export function rewardLevels(upTo) {
+  const every = CONFIG.LEVEL_REWARD_EVERY;
+  return Array.from({ length: Math.floor(Math.min(upTo, CONFIG.LEVELS.MAX) / every) }, (_, i) => (i + 1) * every);
 }
 export const levelBadges = state => rewardLevels(state.level);
 
@@ -92,7 +99,7 @@ export function addXP(state, amount) {
   const total = totalXpTo(state.level) + state.xp + amount;
   const to = levelForXp(total);
   state.level = to;
-  state.xp = isMaxLevel(state) ? 0 : total - totalXpTo(to);
+  state.xp = isMaxLevel(state) ? 0 : Math.max(0, total - totalXpTo(to));
   const every = CONFIG.LEVEL_BONUS.EVERY;
   let events = Math.floor(to / every) - Math.floor(from / every);
   while (events > 0) {

@@ -202,7 +202,7 @@ LC.enqueue = enqueue;
 LC.queueIdle = () => !running && !queue.length;
 
 // A notice card at the top (achievements, level ups, short messages).
-LC.notice = function ({ icon: ic = 'info', title = '', text = '', kicker = '', kind = '', ms = 2600, sound = null } = {}) {
+LC.notice = function ({ icon: ic = 'info', title = '', text = '', kicker = '', kind = '', ms = 1900, sound = null } = {}) {
   enqueue(() => new Promise(resolve => {
     const layer = $('#noticeLayer');
     const n = document.createElement('div');
@@ -264,8 +264,8 @@ LC.modalOpen = () => !$('#modal').classList.contains('hidden');
 LC.xpToNext = Player.xpToNext;
 
 // Level ups: one animation for the final level and the total bonus, even if several happen together
-// (for example a big win plus an achievement). Levels come almost every spin, so the big animation
-// plays at most every 15 seconds; in between, the level circle bursts and "+N levels" floats up.
+// (for example a big win plus an achievement). The big animation plays at most every BIG_LEVEL_UP_GAP_SECONDS;
+// in between, the level circle bursts with a chime and "+N levels" floats up.
 // Then chests and the level 100 / 1,000 / 10,000 ... rewards.
 let pendingLevel = null;
 let lastBigLevelUp = 0;
@@ -284,7 +284,7 @@ function announceLevel(result) {
       pendingLevel = null;
       const themes = (LC.slotThemes || []).filter(t => t.level > p.from && t.level <= p.to);
       const note = themes.length ? `New slot theme: ${themes.map(t => t.name).join(', ')}` : '';
-      if (Date.now() - lastBigLevelUp < 15000 && !note && p.bonus === 0n) return LC.fx.levelTick({ levels: p.to - p.from });
+      if (Date.now() - lastBigLevelUp < CONFIG.BIG_LEVEL_UP_GAP_SECONDS * 1000 && !note) return LC.fx.levelTick({ levels: p.to - p.from, bonus: p.bonus });
       lastBigLevelUp = Date.now();
       return LC.fx.levelUp({ level: p.to, bonus: p.bonus, levels: p.to - p.from, note });
     });
@@ -293,7 +293,7 @@ function announceLevel(result) {
   for (const lv of Player.rewardLevels(result.to).filter(l => l > result.from)) {
     const reward = Shop.grantLevelReward(state, CONFIG.LEVEL_REWARD_MIN_RARITY);
     LC.notice({
-      icon: 'award', kicker: `Level ${num(lv)} reward`, title: `Level ${compactLevel(lv)} badge`, kind: 'level', ms: 3600, sound: 'rankup_division',
+      icon: 'award', kicker: `Level ${num(lv)} reward`, title: `Level ${compactLevel(lv)} badge`, kind: 'level', ms: 2600, sound: 'rankup_division',
       text: reward.item ? `+ ${reward.item.name} (${reward.item.rarity}) · find it in the Shop` : 'You already own every item!',
     });
   }
@@ -301,7 +301,7 @@ function announceLevel(result) {
   const chests = Shop.chestsForLevels(result.from, result.to);
   if (chests > 0) {
     state.cosmetics.chests += chests;
-    LC.notice({ icon: 'gift', kicker: 'Mystery chest', title: chests > 1 ? `${chests} mystery chests!` : 'Mystery chest!', text: 'Open it in Me → Shop', ms: 2400, sound: 'chest_open' });
+    LC.notice({ icon: 'gift', kicker: 'Mystery chest', title: chests > 1 ? `${chests} mystery chests!` : 'Mystery chest!', text: 'Open it in Me → Shop', ms: 1800 });
   }
   LC.emit('level', result.to);
 }
@@ -316,16 +316,25 @@ const ACH_ICONS = {
   fashionista: 'shopping-bag', collector: 'award', busy_day: 'calendar-check', treasure: 'gift',
   rising_star: 'star', regular: 'stars', veteran: 'medal', comeback: 'refresh-cw',
 };
-LC.achievements = Ach.ACHIEVEMENTS.map(a => ({ ...a, icon: ACH_ICONS[a.id] || 'award', xp: Ach.xpReward(a) }));
+LC.achievements = Ach.ACHIEVEMENTS.map(a => ({ ...a, icon: ACH_ICONS[a.id] || 'award' }));
+// XP shown for a reward (big numbers get short: 1.2M XP).
+const xpNum = x => (x < 1e6 ? num(Math.max(1, Math.round(x))) : fmtShortPlain(BigInt(Math.round(x))));
+LC.xpNum = xpNum;
+LC.achievementXp = a => Ach.xpReward(a, state);
 LC.achDone = a => Ach.isDone(state, a);
 
+// Several achievements at once show as one note.
 function checkAchievements() {
   const unlocked = Ach.checkAll(state);
-  unlocked.forEach(({ achievement: a, level }) => {
-    LC.notice({ icon: ACH_ICONS[a.id] || 'award', kicker: 'Achievement unlocked', title: a.name, text: `${a.desc} · +${num(Ach.xpReward(a))} XP`, ms: 2800, sound: 'rankup_division' });
-    announceLevel(level);
-    LC.emit('achievement', a);
-  });
+  if (!unlocked.length) return;
+  const xp = unlocked.reduce((s, u) => s + u.xp, 0);
+  if (unlocked.length === 1) {
+    const a = unlocked[0].achievement;
+    LC.notice({ icon: ACH_ICONS[a.id] || 'award', kicker: 'Achievement unlocked', title: a.name, text: `${a.desc} · +${xpNum(xp)} XP`, ms: 2000, sound: 'rankup_division' });
+  } else {
+    LC.notice({ icon: 'award', kicker: `${unlocked.length} achievements unlocked`, title: unlocked.map(u => u.achievement.name).join(', '), text: `+${xpNum(xp)} XP`, ms: 2400, sound: 'rankup_division' });
+  }
+  unlocked.forEach(({ achievement: a, level }) => { announceLevel(level); LC.emit('achievement', a); });
 }
 
 // --------------------------------------------------- leaderboard "runs" (STEP 9 replaces this)
@@ -437,8 +446,8 @@ function settle(game, bet, payout, opts = {}) {
   // Daily missions
   Missions.ensureToday(state, account.uid);
   const done = Missions.record(state, { game, bet, payout, net: result.net, ratio, extra: opts.extra || {} });
-  done.forEach(({ def, level }) => {
-    LC.notice({ icon: 'calendar-check', kicker: 'Mission complete', title: def.text, text: `+${num(Missions.xpFor(def))} XP`, kind: 'level', ms: 2600, sound: 'rankup_division' });
+  done.forEach(({ def, level, xp }) => {
+    LC.notice({ icon: 'calendar-check', kicker: 'Mission complete', title: def.text, text: `+${xpNum(xp)} XP`, kind: 'level', ms: 2000, sound: 'rankup_division' });
     announceLevel(level);
   });
   // Celebrate first; the wallet rolls up while it plays. Level ups and achievements wait in the queue.
@@ -453,6 +462,11 @@ function settle(game, bet, payout, opts = {}) {
   }
   walletRoll(before, state.wallet, result.net > 0n);
   announceLevel(result.level);
+  // Every round: "+N XP" pops from the level ring (and "3 in a row" on a win streak). Level ups show their own burst.
+  if (!opts.quiet && result.xp > 0 && !(result.level && result.level.levels)) {
+    const streak = result.net > 0n && state.stats.winStreak >= CONFIG.SHOW_STREAK_FROM ? state.stats.winStreak : 0;
+    LC.fx.xpGain({ text: `+${xpNum(result.xp)} XP`, streak });
+  }
   afterChange();
   checkBroke();
   return result.net;
@@ -572,6 +586,7 @@ function renderHeader() {
   const need = Player.xpToNext(state.level);
   const frac = max ? 1 : Math.min(1, state.xp / need);
   $('#tbRing').style.strokeDashoffset = String(119.38 * (1 - frac));
+  $('#tbLevel').classList.toggle('almost', !max && frac >= CONFIG.ALMOST_LEVEL_AT);
   $('#tbLevelNum').textContent = max ? 'MAX' : shortLevel(state.level);
   $('#tbLevelNum').classList.toggle('long', !max && shortLevel(state.level).length > 3);
   $('#tbLevel').classList.toggle('max', max);
@@ -659,7 +674,7 @@ function renderMissions() {
     return `<div class="mission${m.done ? ' done' : ''}">
       <span class="m-check">${icon(m.done ? 'check' : 'target', { size: 18 })}</span>
       <span class="m-body"><b>${esc(def.text)}</b><span class="progress"><i style="width:${p}%"></i></span></span>
-      <span class="m-xp">${m.done ? 'Done' : `${num(m.progress)}/${num(def.target)}`}<small>+${num(Missions.xpFor(def))} XP</small></span>
+      <span class="m-xp">${m.done ? 'Done' : `${num(m.progress)}/${num(def.target)}`}<small>+${xpNum(Missions.xpFor(def, state))} XP</small></span>
     </div>`;
   }).join('');
   const now = new Date();
@@ -669,13 +684,13 @@ function renderMissions() {
 
 function renderMe() {
   $('#meTitle').textContent = account.displayName;
-  // Level badges: level 100, 1,000, 10,000 ... 1 billion.
-  const all = Player.rewardLevels();
-  const tier = b => Math.min(5, Math.floor((Math.log10(b) - 2) / 1.5));
-  $('#meBadges').innerHTML = `<div class="card-head"><h2 class="card-title">Level badges</h2><small class="muted">Level 100, 1K, 10K ... 1B</small></div>
-    <div class="badge-row">${all.map(b => b <= state.level
-      ? `<span class="lvl-badge t${tier(b)}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`
-      : `<span class="lvl-badge locked" title="Reach level ${num(b)}">${icon('lock', { size: 16 })}<small>${compactLevel(b)}</small></span>`).join('')}</div>`;
+  // Level badges: one every 100 levels, plus the next one to earn.
+  const earned = Player.levelBadges(state);
+  const next = (earned.length + 1) * CONFIG.LEVEL_REWARD_EVERY;
+  const tier = b => Math.min(4, Math.floor(b / 300) + (b >= 1000 ? 1 : 0));
+  $('#meBadges').innerHTML = `<div class="card-head"><h2 class="card-title">Level badges</h2><small class="muted">One every ${CONFIG.LEVEL_REWARD_EVERY} levels</small></div>
+    <div class="badge-row">${earned.map(b => `<span class="lvl-badge t${tier(b)}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`).join('')}
+    <span class="lvl-badge locked" title="Reach level ${num(next)}">${icon('lock', { size: 16 })}<small>${compactLevel(next)}</small></span></div>`;
   const unlocked = LC.achievements.filter(a => state.achievements[a.id]).length;
   $('#meAch').textContent = `${unlocked} / ${LC.achievements.length} unlocked`;
   $('#meStats').textContent = state.stats.biggestWin > 0n ? `Biggest win ${fmtShort(state.stats.biggestWin)}` : 'Your records';

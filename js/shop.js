@@ -124,7 +124,7 @@ import * as Shop from './logic/shop.js';
       stage.insertAdjacentHTML('beforeend', `<div class="chest-beam" style="--beam:${color}"></div>
         <div class="chest-item" style="--beam:${color}">${it ? preview(it) : LC.icon('star', { size: 54 })}</div>`);
       LC.fx.confetti({ count: 40 + rIndex * 50, colors: [color, '#fff', '#FFC83D'] });
-      ov.querySelector('.chest-title').textContent = it ? it.name : `+${res.xp} XP`;
+      ov.querySelector('.chest-title').textContent = it ? it.name : `+${LC.xpNum(res.xp)} XP`;
       ov.querySelector('.chest-kicker').innerHTML = it ? `<span style="color:${color}">${RARITY_LABEL[it.rarity]}</span> · ${Shop.TYPES[it.type]}` : 'You already own every item!';
       ov.querySelector('.chest-actions').innerHTML = it
         ? `<button class="btn btn-secondary" data-chest="close">Nice!</button><button class="btn btn-main" data-chest="equip" data-id="${it.id}">Equip</button>`

@@ -69,16 +69,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Every 100 levels: a level badge (shown on the Me tab) and a cosmetic item, Rare or better (notice + it's in your Shop). Tap the level circle to see your XP.
   - Tests: level curve always rising, milestone times, several levels at once, max level, the every-100 reward.
 
-- **Leveling made way easier (your requests after STEP 5):**
-  - XP RATE 4 (4x XP every round).
-  - Max level **1 billion**. Total XP to reach level L = 0.469 x (L^1.195 - 1) / 1.195: one $10 spin (even a loss) reaches about level 7, about 10 minutes of play reaches level 1,000, and level 1 billion would take a lifetime (levels just keep coming, about 10 per spin late in the game).
-  - Level-up bonus: now every 100 levels (1% of total chips, capped at 20x the average bet). Paying every level would be endless free chips at this speed.
-  - Chests at level 10, 25, 50, 100, 250, 500, 1,000 ... (25 in total, about the size of the shop). Earning one shows a short note and a dot on the Me tab; you open it in the Shop (no pop-up interrupting play).
-  - Level badges + a free Rare-or-better item at level 100, 1K, 10K ... 1B (8 badges).
-  - The big LEVEL UP animation plays at most every 15 seconds (or with a bonus or a new slot theme); in between, the level circle bursts and "+N levels" floats up. It never blocks taps.
-  - Big levels show short in the circle (123.4K). Level achievements moved to level 1,000, 100,000 and 10 million.
-  - Roulette XP counts the money really at risk, so betting both red and black can't farm XP (that exploit came back with the higher XP rate).
-- **Ranks (for STEP 6, your request):** make ranks much harder, with the top ranks in the **quadrillions** of chips (instead of the prompt's $10 trillion for Radiant 10), and spread the rank level requirements over the new 1-billion level range.
+- **Leveling (your requests after STEP 5, latest version):**
+  - **Every $1 bet = 1 XP**, win or lose. Roulette counts only the money really at risk (so red + black can't farm XP).
+  - **Each level costs 5% more than the last.** Level 1→2 = 10 XP. Total bet to reach level 7 ≈ $68, 100 ≈ $25K, 200 ≈ $3.2M, 300 ≈ $430M, 500 ≈ $7.4T, 700 ≈ $130 quadrillion. Max level 1 billion.
+  - Level-up bonus chips every level (1% of total, capped at 20x the average bet). A mystery chest every 25 levels (a short note + a dot on the Me tab, opened in the Shop). A badge + free Rare-or-better item every 100 levels.
+  - **Feel-good feedback ("make it dopamine inducing but slightly hard"):** achievement, mission and chest rewards are now a % of a level at your current level (a hard mission is always about 4–5 levels), so they never stop feeling big. "+N XP" pops from the level ring after every round, with "3 in a row" and a flame on win streaks. The ring glows when you're 85% of the way to the next level. The big LEVEL UP animation plays at most every 20 seconds; in between, the ring bursts with a chime and "+N levels · +$bonus" floats up. All of these numbers are in config.js.
+  - Fewer, shorter notifications: notes last ~2 seconds, several achievements at once show as one note, chests don't pop up.
+  - Odds stay fair: no fake near-misses or other tricks.
+- **Ranks (for STEP 6, your request):** make ranks much harder, with the top ranks in the **quadrillions** of chips (instead of the prompt's $10 trillion for Radiant 10), with rank level requirements that fit the 5%-per-level curve.
 
 ## Decisions
 - Steps run in this order: 1, 2, 0, 3, 4 … 12, Finish (accounts come after the bug fixes so they save the final BigInt format).
