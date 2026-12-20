@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Lucky Chips design options</title>
+<link rel="stylesheet" href="../theme.css">
+<style>
+  /* Design options board (not linked from the game): pick a style for each small detail. */
+  body { margin: 0; background: #0c0820; color: #fff; font-family: var(--font-body); font-weight: 600; }
+  section { padding: 28px 32px 34px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; margin: 0 0 4px; color: var(--gold); }
+  h2 { font-family: var(--font-display); font-weight: 400; font-size: 26px; margin: 0 0 16px; }
+  .opt { display: flex; align-items: center; gap: 18px; padding: 14px 18px; margin-bottom: 14px; border-radius: 18px;
+    background: radial-gradient(120% 140% at 0% 0%, rgba(124,92,255,0.18), transparent 60%), #15102e; border: 1px solid rgba(255,210,110,0.18); }
+  .tag { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-family: var(--font-display); font-size: 26px; color: #2a1800;
+    background: linear-gradient(180deg, #ffe9a6, #ffb020); box-shadow: 0 4px 0 #a8650a; }
+  .label { flex: none; width: 150px; font-size: 15px; color: #d6ccf5; line-height: 1.3; }
+  .label b { display: block; color: #fff; font-family: var(--font-display); font-weight: 400; font-size: 19px; }
+  .row { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #b8b3e0; }
+  .phones { display: flex; gap: 26px; }
+  .phone { width: 300px; flex: none; }
+  .phone .lab { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .frame { width: 300px; height: 620px; border-radius: 36px; padding: 8px; background: linear-gradient(150deg, #ffeaa8, #b8801e 40%, #6b4510 70%, #ffd76a); box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .screen { width: 100%; height: 100%; border-radius: 29px; overflow: hidden; position: relative; font-size: 12px; }
+  img { display: block; }
+</style>
+</head>
+<body>
+<section id="s-ranks">
+  <h1>Pick the look you like best</h1>
+  <h2>Rank badges</h2>
+  <div id="ranks"></div>
+</section>
+<section id="s-icons"><h2>Game icons</h2><div id="icons"></div></section>
+<section id="s-home"><h2>Home page</h2><div class="phones" id="homes"></div></section>
+<section id="s-extras"><h2>Chips and level badge</h2><div id="extras"></div></section>
+
+<script type="module">
+  let uid = 0;
+  const id = p => `${p}${++uid}`;
+  const TIERS = [
+    ['Wood', '#a06a3a', '#5a3412'], ['Silver', '#e4e9f0', '#7d8694'], ['Gold', '#ffd84f', '#b07a0a'],
+    ['Diamond', '#7cc4ff', '#1f5fbf'], ['Emerald', '#4ff09a', '#0f7a43'], ['Radiant', '#fff6d6', '#ffb300'],
+  ];
+  const lighten = (hex, k) => { const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r += (255 - r) * k; g += (255 - g) * k; b += (255 - b) * k; return `rgb(${r|0},${g|0},${b|0})`; };
+
+  // ---------------- Rank badge style 1: jeweled shield (metal bevel, faceted gem, wings grow with the tier)
+  function shield([name, c1, c2], t) {
+    const m = id('m'), gm = id('g'), sh = id('s');
+    const wings = t >= 2 ? `<g fill="url(#${m})" stroke="${c2}" stroke-width="1.5">
+      ${[0, 1, 2].slice(0, Math.min(3, t - 1)).map(i => `<path d="M30 ${40 + i * 9} C${12 - i * 6} ${34 + i * 9} ${4 - i * 6} ${46 + i * 9} ${-2 - i * 5} ${58 + i * 9} C${10 - i * 4} ${54 + i * 9} ${20} ${54 + i * 7} 30 ${52 + i * 8}Z"/>
+      <path d="M90 ${40 + i * 9} C${108 + i * 6} ${34 + i * 9} ${116 + i * 6} ${46 + i * 9} ${122 + i * 5} ${58 + i * 9} C${110 + i * 4} ${54 + i * 9} ${100} ${54 + i * 7} 90 ${52 + i * 8}Z"/>`).join('')}</g>` : '';
+    const crown = t >= 4 ? `<path d="M44 20 L50 6 L56 16 L60 2 L64 16 L70 6 L76 20Z" fill="url(#${m})" stroke="${c2}" stroke-width="1.5"/>` : '';
+    const rays = t === 5 ? `<g opacity="0.75">${Array.from({ length: 16 }, (_, i) => `<rect x="59" y="-6" width="2" height="26" fill="#ffe27a" transform="rotate(${i * 22.5} 60 64)"/>`).join('')}</g>` : '';
+    return `<svg width="104" height="112" viewBox="-6 -8 132 140"><defs>
+      <linearGradient id="${m}" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="${lighten(c1, 0.55)}"/><stop offset="0.45" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+      <linearGradient id="${gm}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.35" stop-color="${lighten(c1, 0.3)}"/><stop offset="1" stop-color="${c2}"/></linearGradient>
+      <filter id="${sh}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity="0.5"/><feDropShadow dx="0" dy="0" stdDeviation="${t >= 3 ? 5 : 0}" flood-color="${c1}" flood-opacity="0.65"/></filter></defs>
+      ${rays}<g filter="url(#${sh})">${wings}${crown}
+      <path d="M60 18 L98 30 L94 78 C90 98 76 110 60 118 C44 110 30 98 26 78 L22 30Z" fill="url(#${m})" stroke="${c2}" stroke-width="2.5"/>
+      <path d="M60 27 L89 36 L86 76 C83 92 72 101 60 108 C48 101 37 92 34 76 L31 36Z" fill="none" stroke="${lighten(c1, 0.7)}" stroke-opacity="0.55" stroke-width="2"/>
+      <g transform="translate(60 66)"><path d="M0 -22 L18 -6 L11 18 L-11 18 L-18 -6Z" fill="url(#${gm})" stroke="${c2}" stroke-width="1.5"/>
+        <path d="M0 -22 L5 -6 L0 18 L-5 -6Z M-18 -6 L18 -6" fill="none" stroke="#fff" stroke-opacity="0.45" stroke-width="1.2"/></g>
+      <ellipse cx="46" cy="40" rx="12" ry="5" fill="#fff" opacity="0.35" transform="rotate(-18 46 40)"/></g></svg>`;
+  }
+  // ---------------- Rank badge style 2: medallion with laurels and a ribbon
+  function medallion([name, c1, c2], t) {
+    const m = id('m'), r = id('r'), sh = id('s');
+    const leaves = t >= 2 ? Array.from({ length: 7 }, (_, i) => {
+      const a = 200 + i * 18;
+      return `<ellipse cx="60" cy="10" rx="5" ry="10" fill="${t >= 3 ? '#ffd84f' : '#c9d2dc'}" stroke="#7a5200" stroke-width="0.8" transform="rotate(${a - 180} 60 62) "/>
+              <ellipse cx="60" cy="10" rx="5" ry="10" fill="${t >= 3 ? '#ffd84f' : '#c9d2dc'}" stroke="#7a5200" stroke-width="0.8" transform="rotate(${180 - a + 0} 60 62)"/>`;
+    }).join('') : '';
+    const nStars = Math.min(3, t) || 1;
+    const stars = Array.from({ length: nStars }, (_, i) => {
+      const x = 60 + (i - (nStars - 1) / 2) * 18;
+      return `<path d="M${x} 48 l3.2 6.6 7.2 1 -5.2 5 1.3 7.2 -6.5 -3.4 -6.5 3.4 1.3 -7.2 -5.2 -5 7.2 -1z" fill="#fff8d6" stroke="#8a5a00" stroke-width="0.8"/>`;
+    }).join('');
+    return `<svg width="112" height="118" viewBox="0 -4 120 132"><defs>
+      <radialGradient id="${m}" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="${lighten(c1, 0.6)}"/><stop offset="0.55" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient>
+      <linearGradient id="${r}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a7a"/><stop offset="1" stop-color="#a3123a"/></linearGradient>
+      <filter id="${sh}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity="0.5"/><feDropShadow stdDeviation="${t >= 3 ? 6 : 0}" flood-color="${c1}" flood-opacity="0.6"/></filter></defs>
+      <g filter="url(#${sh})">${leaves}
+      <circle cx="60" cy="62" r="38" fill="url(#${m})" stroke="${c2}" stroke-width="3"/>
+      <circle cx="60" cy="62" r="33" fill="none" stroke="${lighten(c1, 0.75)}" stroke-width="2" stroke-dasharray="3 3" opacity="0.8"/>
+      <circle cx="60" cy="62" r="25" fill="${c2}" opacity="0.35"/>${stars}
+      <path d="M22 98 L98 98 L92 108 L98 118 L22 118 L28 108Z" fill="url(#${r})" stroke="#6e0a24" stroke-width="1.5"/>
+      <text x="60" y="113" text-anchor="middle" font-family="Lilita One" font-size="13" fill="#fff">${name.toUpperCase()}</text>
+      <ellipse cx="48" cy="40" rx="12" ry="5" fill="#fff" opacity="0.35" transform="rotate(-25 48 40)"/></g></svg>`;
+  }
+  // ---------------- Rank badge style 3: faceted crystal hexagon (modern esports look)
+  function crystal([name, c1, c2], t) {
+    const sh = id('s');
+    const pts = Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 6 + i * Math.PI / 3; return [60 + Math.cos(a) * 44, 60 + Math.sin(a) * 44]; });
+    const inner = pts.map(([x, y]) => [60 + (x - 60) * 0.55, 60 + (y - 60) * 0.55]);
+    const shades = [0.55, 0.25, -0.1, -0.3, -0.05, 0.35];
+    const facet = (i) => { const k = shades[i]; return k >= 0 ? lighten(c1, k) : c2; };
+    const facets = pts.map((p, i) => { const q = pts[(i + 1) % 6], a = inner[i], b = inner[(i + 1) % 6];
+      return `<path d="M${p} L${q} L${b} L${a}Z" fill="${facet(i)}" stroke="${c2}" stroke-width="1"/>`; }).join('');
+    const core = inner.map((p, i) => `<path d="M60 60 L${p} L${inner[(i + 1) % 6]}Z" fill="${i % 2 ? lighten(c1, 0.15) : lighten(c1, 0.45)}"/>`).join('');
+    const spikes = t >= 3 ? pts.map(([x, y]) => `<path d="M${60 + (x - 60) * 1.08} ${60 + (y - 60) * 1.08} L${60 + (x - 60) * 1.3} ${60 + (y - 60) * 1.3}" stroke="${lighten(c1, 0.5)}" stroke-width="${t >= 4 ? 4 : 3}" stroke-linecap="round"/>`).join('') : '';
+    const halo = t >= 5 ? `<circle cx="60" cy="60" r="56" fill="none" stroke="#ffe27a" stroke-width="2" stroke-dasharray="2 5" opacity="0.9"/>` : '';
+    return `<svg width="104" height="104" viewBox="0 0 120 120"><defs><filter id="${sh}" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dy="3" stdDeviation="3" flood-opacity="0.5"/><feDropShadow stdDeviation="${2 + t}" flood-color="${c1}" flood-opacity="0.7"/></filter></defs>
+      <g filter="url(#${sh})">${halo}${spikes}${facets}${core}
+      <path d="M${pts.join(' L')}Z" fill="none" stroke="${lighten(c1, 0.8)}" stroke-width="1.5" stroke-opacity="0.7"/>
+      <path d="M40 34 L60 26 L70 30" fill="none" stroke="#fff" stroke-width="2" opacity="0.6" stroke-linecap="round"/></g></svg>`;
+  }
+
+  const rankOpts = [['A', 'Jeweled shield', 'Metal bevel, a cut gem, wings and a crown on higher tiers', shield],
+    ['B', 'Medallion', 'A coin with laurels, stars and a ribbon with the rank name', medallion],
+    ['C', 'Crystal', 'A faceted gem that grows spikes and a halo', crystal]];
+  document.getElementById('ranks').innerHTML = rankOpts.map(([k, n, d, fn]) => `<div class="opt"><div class="tag">${k}</div><div class="label"><b>${n}</b>${d}</div>
+    <div class="row">${TIERS.map((tier, i) => `<div class="cell">${fn(tier, i)}<span>${tier[0]}</span></div>`).join('')}</div></div>`).join('');
+
+  // ---------------- Game icons
+  const GAMES = [['Slots', '#7c3aed', '#3b0f8a'], ['Blackjack', '#16a34a', '#064e2a'], ['Roulette', '#e11d48', '#6b0a22'],
+    ['Plinko', '#2563eb', '#0b2a6b'], ['Mines', '#9333ea', '#3a0b66'], ['Crash', '#f97316', '#7a2a05']];
+  const glyph = (g, col, stroke = 'none', sw = 0) => ({
+    Slots: `<rect x="22" y="38" width="76" height="46" rx="8" fill="${stroke === 'none' ? '#fff8e6' : 'none'}" stroke="${stroke === 'none' ? '#5a3a00' : col}" stroke-width="${sw || 3}"/>
+      ${[0, 1, 2].map(i => `<text x="${36 + i * 24}" y="72" text-anchor="middle" font-family="Lilita One" font-size="26" fill="${stroke === 'none' ? '#d1102e' : col}">7</text>`).join('')}
+      <rect x="26" y="26" width="68" height="10" rx="5" fill="${stroke === 'none' ? '#ffd84f' : 'none'}" stroke="${stroke === 'none' ? 'none' : col}" stroke-width="${sw}"/>`,
+    Blackjack: `<g transform="rotate(-12 50 64)"><rect x="26" y="30" width="40" height="56" rx="6" fill="${stroke === 'none' ? '#fff' : 'none'}" stroke="${stroke === 'none' ? '#333' : col}" stroke-width="${sw || 1.5}"/><text x="35" y="48" font-family="Lilita One" font-size="15" fill="${stroke === 'none' ? '#d1102e' : col}">A</text><path d="M46 66 c-6-8 -14-2 -8 6 l8 8 8-8 c6-8 -2-14 -8-6z" fill="${stroke === 'none' ? '#d1102e' : 'none'}" stroke="${stroke === 'none' ? 'none' : col}" stroke-width="${sw}"/></g>
+      <g transform="rotate(12 70 64)"><rect x="54" y="30" width="40" height="56" rx="6" fill="${stroke === 'none' ? '#fff' : 'none'}" stroke="${stroke === 'none' ? '#333' : col}" stroke-width="${sw || 1.5}"/><text x="63" y="48" font-family="Lilita One" font-size="15" fill="${stroke === 'none' ? '#111' : col}">K</text><path d="M74 58 l9 12 h-18z M74 70 v8" fill="${stroke === 'none' ? '#111' : 'none'}" stroke="${stroke === 'none' ? '#111' : col}" stroke-width="${sw || 2}"/></g>`,
+    Roulette: `<circle cx="60" cy="60" r="34" fill="${stroke === 'none' ? '#3a1d0c' : 'none'}" stroke="${stroke === 'none' ? '#ffd84f' : col}" stroke-width="${sw || 4}"/>
+      ${stroke === 'none' ? Array.from({ length: 12 }, (_, i) => `<path d="M60 60 L${60 + 28 * Math.cos(i * Math.PI / 6)} ${60 + 28 * Math.sin(i * Math.PI / 6)} A28 28 0 0 1 ${60 + 28 * Math.cos((i + 1) * Math.PI / 6)} ${60 + 28 * Math.sin((i + 1) * Math.PI / 6)}Z" fill="${i % 2 ? '#1a1a1a' : '#c62828'}"/>`).join('') : Array.from({ length: 12 }, (_, i) => `<path d="M${60 + 16 * Math.cos(i * Math.PI / 6)} ${60 + 16 * Math.sin(i * Math.PI / 6)} L${60 + 30 * Math.cos(i * Math.PI / 6)} ${60 + 30 * Math.sin(i * Math.PI / 6)}" stroke="${col}" stroke-width="${sw}"/>`).join('')}
+      <circle cx="60" cy="60" r="13" fill="${stroke === 'none' ? '#ffd84f' : 'none'}" stroke="${stroke === 'none' ? '#7a5200' : col}" stroke-width="${sw || 2}"/><circle cx="80" cy="38" r="5" fill="#fff"/>`,
+    Plinko: `${Array.from({ length: 4 }, (_, r) => Array.from({ length: r + 2 }, (_, i) => `<circle cx="${60 + (i - (r + 1) / 2) * 16}" cy="${40 + r * 14}" r="3.6" fill="${stroke === 'none' ? '#e8ecff' : col}"/>`).join('')).join('')}
+      <circle cx="60" cy="28" r="7" fill="${stroke === 'none' ? '#ffd84f' : 'none'}" stroke="${stroke === 'none' ? '#7a5200' : col}" stroke-width="${sw || 1.5}"/>
+      ${[0, 1, 2, 3, 4].map(i => `<rect x="${24 + i * 15}" y="92" width="12" height="8" rx="2" fill="${stroke === 'none' ? ['#ff4d6d', '#ffb347', '#4fa8ff', '#ffb347', '#ff4d6d'][i] : 'none'}" stroke="${stroke === 'none' ? 'none' : col}" stroke-width="${sw}"/>`).join('')}`,
+    Mines: `<path d="M44 34 L60 26 L76 34 L72 56 L60 66 L48 56Z" fill="${stroke === 'none' ? '#3effb0' : 'none'}" stroke="${stroke === 'none' ? '#0b6a45' : col}" stroke-width="${sw || 2}"/>
+      <path d="M44 34 L76 34 M60 26 L60 66" stroke="#fff" stroke-opacity="${stroke === 'none' ? 0.6 : 0}" stroke-width="1.5"/>
+      <circle cx="66" cy="82" r="14" fill="${stroke === 'none' ? '#1a1a22' : 'none'}" stroke="${stroke === 'none' ? '#000' : col}" stroke-width="${sw || 1}"/><path d="M74 70 q6 -6 10 -2" fill="none" stroke="${stroke === 'none' ? '#ffb347' : col}" stroke-width="3" stroke-linecap="round"/>`,
+    Crash: `<path d="M22 96 Q52 92 70 58" fill="none" stroke="${stroke === 'none' ? '#ff8a3d' : col}" stroke-width="${sw || 5}" stroke-linecap="round"/>
+      <g transform="translate(76 44) rotate(40)"><path d="M0 -20 C8 -12 8 6 6 14 L-6 14 C-8 6 -8 -12 0 -20Z" fill="${stroke === 'none' ? '#f4f4ff' : 'none'}" stroke="${stroke === 'none' ? '#666' : col}" stroke-width="${sw || 1.2}"/>
+      <circle cy="-4" r="4" fill="${stroke === 'none' ? '#4fa8ff' : 'none'}" stroke="${stroke === 'none' ? 'none' : col}" stroke-width="${sw}"/><path d="M-6 10 L-12 20 L-5 16Z M6 10 L12 20 L5 16Z" fill="${stroke === 'none' ? '#ff4d6d' : col}"/></g>`,
+  })[g];
+  function glossy([g, c1, c2]) {
+    const bg = id('b');
+    return `<svg width="96" height="96" viewBox="0 0 120 120"><defs><linearGradient id="${bg}" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="${lighten(c1, 0.25)}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>
+      <rect x="4" y="6" width="112" height="112" rx="28" fill="#000" opacity="0.35"/><rect x="4" y="2" width="112" height="112" rx="28" fill="url(#${bg})"/>
+      <rect x="4" y="2" width="112" height="112" rx="28" fill="none" stroke="#fff" stroke-opacity="0.25" stroke-width="2"/>
+      <g transform="translate(0 -2)">${glyph(g)}</g>
+      <path d="M4 40 C30 20 90 20 116 40 L116 30 C116 14 104 2 88 2 L32 2 C16 2 4 14 4 30Z" fill="#fff" opacity="0.18"/></svg>`;
+  }
+  function neon([g, c1]) {
+    const f = id('f');
+    const col = lighten(c1, 0.35);
+    return `<svg width="96" height="96" viewBox="0 0 120 120"><defs><filter id="${f}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <rect x="4" y="2" width="112" height="112" rx="24" fill="#0b0618" stroke="${col}" stroke-opacity="0.35" stroke-width="2"/>
+      <g filter="url(#${f})" fill="none">${glyph(g, col, col, 2.6)}</g></svg>`;
+  }
+  function coin([g]) {
+    const m = id('m');
+    return `<svg width="96" height="96" viewBox="0 0 120 120"><defs><radialGradient id="${m}" cx="0.35" cy="0.3" r="0.85"><stop offset="0" stop-color="#fff3b0"/><stop offset="0.5" stop-color="#ffc83d"/><stop offset="1" stop-color="#9a6206"/></radialGradient></defs>
+      <circle cx="60" cy="63" r="54" fill="#000" opacity="0.35"/><circle cx="60" cy="60" r="54" fill="url(#${m})" stroke="#7a4a00" stroke-width="3"/>
+      <circle cx="60" cy="60" r="46" fill="none" stroke="#fff1a8" stroke-width="2" stroke-dasharray="2 4" opacity="0.8"/>
+      <g opacity="0.92" transform="translate(6 6) scale(0.9)">${glyph(g, '#6a3e00', '#6a3e00', 3.2)}</g>
+      <ellipse cx="42" cy="34" rx="16" ry="6" fill="#fff" opacity="0.35" transform="rotate(-25 42 34)"/></svg>`;
+  }
+  const iconOpts = [['A', 'Glossy app icons', 'Bright rounded squares with a shiny top, like phone apps', glossy],
+    ['B', 'Neon signs', 'Glowing outlines on black, like a casino strip at night', neon],
+    ['C', 'Gold coins', 'Each game stamped into a polished gold coin', coin]];
+  document.getElementById('icons').innerHTML = iconOpts.map(([k, n, d, fn]) => `<div class="opt"><div class="tag">${k}</div><div class="label"><b>${n}</b>${d}</div>
+    <div class="row">${GAMES.map(gm => `<div class="cell">${fn(gm)}<span>${gm[0]}</span></div>`).join('')}</div></div>`).join('');
+
+  // ---------------- Home page mockups (phone size)
+  const T = g => `../assets/tiles/${g}.jpg`;
+  const goldBtn = 'background:linear-gradient(180deg,#ffe27a,#ffb020);color:#3a1d00;box-shadow:0 3px 0 #a8650a';
+  const greenBtn = 'background:#2EE59D;color:#0E3B2A;box-shadow:0 3px 0 #1a9b69';
+  const wallet = `<div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px">
+      <div style="width:30px;height:30px;border-radius:50%;background:#7c5cff;display:grid;place-items:center;font-family:Lilita One;font-size:15px;box-shadow:0 0 0 2px #ffc83d">M</div>
+      <div style="padding:4px 14px;border-radius:14px;border:1px solid rgba(255,210,110,.45);text-align:center;line-height:1"><b style="font-family:Lilita One;font-weight:400;font-size:20px;color:#ffc83d">$48.2K</b><div style="font-size:9px;color:#4fa8ff">Bank $12K</div></div>
+      <div style="width:30px;height:30px;border-radius:50%;border:3px solid #2ee59d;display:grid;place-items:center;font-family:Lilita One;font-size:11px">42</div></div>`;
+  const tile = (g, name) => `<div style="border-radius:14px;overflow:hidden;border:1px solid rgba(255,210,110,.45);background:#1c1640"><img src="${T(g)}" style="width:100%;aspect-ratio:4/3;object-fit:cover"><div style="padding:6px 8px 8px;font-family:Lilita One;font-size:14px">${name}</div></div>`;
+  const tabs = `<div style="position:absolute;left:0;right:0;bottom:0;height:52px;display:flex;justify-content:space-around;align-items:center;background:rgba(12,8,32,.92);border-top:1px solid rgba(255,255,255,.08);font-size:9px;color:#b8b3e0">${['Play', 'Bank', 'Ranks', 'Leaders', 'Me'].map((t, i) => `<div style="text-align:center;${i === 0 ? 'color:#ffc83d' : ''}"><div style="width:18px;height:18px;margin:0 auto 3px;border-radius:5px;background:${i === 0 ? '#ffc83d' : 'rgba(255,255,255,.25)'}"></div>${t}</div>`).join('')}</div>`;
+  const bg = 'background:radial-gradient(120% 70% at 20% 0%,#3a2a8a 0,transparent 60%),linear-gradient(180deg,#160f3a,#0c0820)';
+  const homeA = `<div class="screen" style="${bg}">${wallet}
+    <div style="padding:2px 14px 8px"><div style="font-family:Lilita One;font-size:20px">Hey, Misha</div><div style="color:#b8b3e0;font-size:10px">Pick a game and good luck</div></div>
+    <div style="margin:0 12px 10px;padding:10px 12px;border-radius:14px;background:rgba(34,30,74,.8);border:1px solid rgba(255,255,255,.1)">
+      <div style="font-family:Lilita One;font-size:13px;margin-bottom:6px">Daily missions</div>${['Spin the slots 10 times', 'Win 3 rounds in a row'].map((m, i) => `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:10px"><span>${m}</span><b style="color:${i ? '#b8b3e0' : '#2ee59d'}">${i ? '1/3' : 'Done'}</b></div>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;padding:0 12px">${tile('slots', 'Slots')}${tile('blackjack', 'Blackjack')}${tile('roulette', 'Roulette')}${tile('crash', 'Crash')}</div>${tabs}</div>`;
+  const homeB = `<div class="screen" style="${bg}">${wallet}
+    <div style="position:relative;margin:4px 12px 12px;height:200px;border-radius:18px;overflow:hidden;border:1px solid rgba(255,210,110,.6);box-shadow:0 0 24px -6px rgba(255,190,60,.6)">
+      <img src="${T('slots')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+      <div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(10,6,28,.92))"></div>
+      <div style="position:absolute;left:12px;right:12px;bottom:12px"><div style="font-size:9px;color:#ffc83d;letter-spacing:.1em">FEATURED</div>
+        <div style="font-family:Lilita One;font-size:22px;line-height:1">Slots · 210× jackpot</div>
+        <div style="display:inline-block;margin-top:8px;padding:7px 18px;border-radius:12px;font-family:Lilita One;font-size:14px;${greenBtn}">PLAY NOW</div></div></div>
+    <div style="padding:0 14px 6px;font-family:Lilita One;font-size:14px">Popular</div>
+    <div style="display:flex;gap:9px;padding:0 12px 12px;overflow:hidden">${['roulette', 'blackjack', 'plinko'].map(g => `<div style="flex:none;width:112px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,210,110,.35)"><img src="${T(g)}" style="width:100%;aspect-ratio:4/3;object-fit:cover"></div>`).join('')}</div>
+    <div style="padding:0 14px 6px;font-family:Lilita One;font-size:14px">New</div>
+    <div style="display:flex;gap:9px;padding:0 12px;overflow:hidden">${['mines', 'crash', 'slots'].map(g => `<div style="flex:none;width:112px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,210,110,.35)"><img src="${T(g)}" style="width:100%;aspect-ratio:4/3;object-fit:cover"></div>`).join('')}</div>${tabs}</div>`;
+  const row = (g, name, sub) => `<div style="display:flex;align-items:center;gap:10px;padding:7px;margin:0 12px 8px;border-radius:14px;background:rgba(34,30,74,.75);border:1px solid rgba(255,210,110,.25)">
+      <img src="${T(g)}" style="width:62px;height:46px;border-radius:9px;object-fit:cover"><div style="flex:1;min-width:0"><div style="font-family:Lilita One;font-size:14px">${name}</div><div style="font-size:9.5px;color:#b8b3e0">${sub}</div></div>
+      <div style="padding:6px 12px;border-radius:10px;font-family:Lilita One;font-size:12px;${greenBtn}">PLAY</div></div>`;
+  const homeC = `<div class="screen" style="${bg}">
+    <div style="margin:14px 12px 10px;padding:14px;border-radius:18px;background:linear-gradient(150deg,#3b1f9a,#1a0f48);border:1px solid rgba(255,210,110,.5);box-shadow:0 0 24px -6px rgba(255,190,60,.5)">
+      <div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:10px;color:#d6ccf5">Hey, Misha · Gold 2</div><div style="font-family:Lilita One;font-size:30px;color:#ffc83d;line-height:1.05">$48,215</div><div style="font-size:10px;color:#4fa8ff">Bank $12,000</div></div>
+        <div style="width:52px;height:52px;border-radius:50%;background:conic-gradient(#2ee59d 0 70%,rgba(255,255,255,.12) 0);display:grid;place-items:center"><div style="width:42px;height:42px;border-radius:50%;background:#1a0f48;display:grid;place-items:center;font-family:Lilita One;font-size:16px">42</div></div></div>
+      <div style="display:flex;gap:6px;margin-top:10px">${['Missions 2/3', 'Bank', 'Shop'].map((t, i) => `<div style="flex:1;text-align:center;padding:7px 0;border-radius:10px;font-family:Lilita One;font-size:11px;${i ? 'background:rgba(255,255,255,.1)' : goldBtn}">${t}</div>`).join('')}</div></div>
+    ${row('slots', 'Slots', '210× jackpot · pays back 115%')}${row('roulette', 'Roulette', 'European wheel · 35 to 1')}${row('blackjack', 'Blackjack', 'Pays 5 to 2')}${row('crash', 'Crash', 'Cash out before it crashes')}${row('mines', 'Mines', 'Find gems, dodge mines')}${tabs}</div>`;
+  const homes = [['A', 'Clean grid', 'Missions on top, big game cards in a grid (today’s layout, refined)', homeA],
+    ['B', 'Featured', 'One big featured game, then swipeable rows', homeB], ['C', 'Lounge', 'A big wallet card with rank and level, quick buttons, a game list', homeC]];
+  document.getElementById('homes').innerHTML = homes.map(([k, n, d, html]) => `<div class="phone"><div class="lab"><div class="tag">${k}</div><div class="label" style="flex:1;min-width:0;width:auto"><b>${n}</b>${d}</div></div><div class="frame">${html}</div></div>`).join('');
+
+  // ---------------- Chips and level badge
+  const CH = [['1', '#f5f5f5', '#9e9e9e', '#222'], ['25', '#43a047', '#fff', '#fff'], ['100', '#212121', '#ffc83d', '#fff'], ['1K', '#fdd835', '#fff', '#222'], ['10K', '#ffb300', '#fff', '#3a2600']];
+  function chipA([v, c, s, t]) { return `<svg width="84" height="84" viewBox="0 0 64 64"><circle cx="32" cy="34" r="28" fill="#000" opacity=".35"/><circle cx="32" cy="32" r="28" fill="${c}"/>
+      ${Array.from({ length: 6 }, (_, i) => `<rect x="29" y="4" width="6" height="11" rx="1" fill="${s}" transform="rotate(${i * 60} 32 32)"/>`).join('')}<circle cx="32" cy="32" r="18" fill="${c}" stroke="${s}" stroke-width="2"/>
+      <text x="32" y="37" text-anchor="middle" font-family="Lilita One" font-size="${v.length > 2 ? 12 : 14}" fill="${t}">${v}</text></svg>`; }
+  function chipB([v, c, s, t]) { const g = id('g'); return `<svg width="84" height="84" viewBox="0 0 64 64"><defs><radialGradient id="${g}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="${lighten(c, .45)}"/><stop offset="1" stop-color="${c}"/></radialGradient></defs>
+      <circle cx="32" cy="35" r="28" fill="#000" opacity=".35"/><circle cx="32" cy="32" r="28" fill="url(#${g})" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>
+      <circle cx="32" cy="32" r="24.5" fill="none" stroke="${s}" stroke-width="4.5" stroke-dasharray="5.5 4.1"/><circle cx="32" cy="32" r="17" fill="${lighten(c, .15)}" stroke="#ffd84f" stroke-width="1.6"/>
+      <circle cx="32" cy="32" r="14.5" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="1"/><text x="32" y="37" text-anchor="middle" font-family="Lilita One" font-size="${v.length > 2 ? 11 : 13}" fill="${t}">${v}</text>
+      <ellipse cx="24" cy="19" rx="9" ry="3.5" fill="#fff" opacity=".35" transform="rotate(-25 24 19)"/></svg>`; }
+  function chipC([v, c]) { const f = id('f'), col = c === '#212121' ? '#b69cff' : lighten(c, .3); return `<svg width="84" height="84" viewBox="0 0 64 64"><defs><filter id="${f}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+      <circle cx="32" cy="32" r="27" fill="#0b0618"/><g filter="url(#${f})" fill="none" stroke="${col}"><circle cx="32" cy="32" r="26" stroke-width="2.5"/><circle cx="32" cy="32" r="19" stroke-width="1.5" stroke-dasharray="3 3"/></g>
+      <text x="32" y="37" text-anchor="middle" font-family="Lilita One" font-size="${v.length > 2 ? 12 : 14}" fill="${col}" filter="url(#${f})">${v}</text></svg>`; }
+  function lvlA(n) { return `<svg width="84" height="84" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#221e4a" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle cx="32" cy="32" r="26" fill="none" stroke="#2ee59d" stroke-width="5" stroke-linecap="round" stroke-dasharray="${0.68 * 163} 163" transform="rotate(-90 32 32)"/><text x="32" y="38" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#fff">${n}</text></svg>`; }
+  function lvlB(n) { const f = id('f'); return `<svg width="84" height="84" viewBox="0 0 64 64"><defs><filter id="${f}"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle cx="32" cy="32" r="23" fill="#120c2a"/>
+      ${Array.from({ length: 20 }, (_, i) => `<rect x="30.5" y="2" width="3" height="8" rx="1.5" fill="${i < 14 ? '#2ee59d' : 'rgba(255,255,255,.15)'}" transform="rotate(${i * 18} 32 32)" ${i < 14 ? `filter="url(#${f})"` : ''}/>`).join('')}<text x="32" y="38" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#fff">${n}</text></svg>`; }
+  function lvlC(n) { const g = id('g'); const pts = Array.from({ length: 6 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 3; return `${32 + 27 * Math.cos(a)},${32 + 27 * Math.sin(a)}`; }).join(' ');
+    return `<svg width="84" height="84" viewBox="0 0 64 64"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".5" stop-color="#ffc83d"/><stop offset="1" stop-color="#a86a06"/></linearGradient></defs>
+      <polygon points="${pts}" fill="url(#${g})" stroke="#7a4a00" stroke-width="2"/><polygon points="${pts}" fill="#1a1238" transform="translate(32 32) scale(.78) translate(-32 -32)"/><text x="32" y="38" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#ffc83d">${n}</text></svg>`; }
+  const extras = [['A', 'Classic chips', 'Flat chips with six edge stripes (today)', CH.map(chipA).join('')],
+    ['B', 'Casino clay chips', 'Shiny chips with an edge ring and a gold inlay', CH.map(chipB).join('')],
+    ['C', 'Neon chips', 'Glowing outline chips', CH.map(chipC).join('')],
+    ['D', 'Level ring', 'Smooth ring (today)', lvlA(42)], ['E', 'Level dial', 'Glowing segments, like a power meter', lvlB(42)], ['F', 'Level hex', 'A gold hexagon badge', lvlC(42)]];
+  document.getElementById('extras').innerHTML = extras.map(([k, n, d, html]) => `<div class="opt"><div class="tag">${k}</div><div class="label"><b>${n}</b>${d}</div><div class="row">${html}</div></div>`).join('');
+  document.title = 'ready';
+</script>
+</body>
+</html>

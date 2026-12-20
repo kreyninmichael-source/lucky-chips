@@ -12,6 +12,7 @@ import * as Ranks from './logic/ranks.js';
 import { rankBadge, tierBadge, tierColor } from './rankart.js';
 import * as Sound from './sound.js';
 import { icon } from './icons.js';
+import { dialSvg, setDial } from './dial.js';
 
 const LC = (window.LC = window.LC || {});
 
@@ -141,6 +142,7 @@ function load(user, cloud) {
   // Old free-chip features are gone (no daily bonus, no refills).
   delete state.daily; delete state.lastRefill;
   if (!state.cosmetics || !state.cosmetics.owned) state.cosmetics = Shop.defaultCosmetics();
+  Shop.addFreeItems(state);
   Ranks.ensureRank(state); // a save from before ranks gets its rank quietly
   shownRank = null;
   Sound.setSettings(state.settings);
@@ -624,7 +626,8 @@ function renderHeader() {
   const max = Player.isMaxLevel(state);
   const need = Player.xpToNext(state.level);
   const frac = max ? 1 : Math.min(1, state.xp / need);
-  $('#tbRing').style.strokeDashoffset = String(119.38 * (1 - frac));
+  if (!$('#tbLevel .dial')) $('#tbLevel').insertAdjacentHTML('afterbegin', dialSvg());
+  setDial($('#tbLevel .dial'), frac, max);
   $('#tbLevelNum').textContent = max ? 'MAX' : shortLevel(state.level);
   $('#tbLevelNum').classList.toggle('long', !max && shortLevel(state.level).length > 3);
   $('#tbLevel').classList.toggle('max', max);
@@ -632,11 +635,23 @@ function renderHeader() {
   $('#tbLevel').title = max ? 'Max level' : `Level ${num(state.level)}: ${xpText(state.xp)} / ${xpText(need)} XP`;
   $('#tbLevel').dataset.full = max ? `Level ${num(CONFIG.LEVELS.MAX)} · MAX` : `Level ${num(state.level)} · ${xpText(state.xp)} / ${xpText(need)} XP`;
   $('#tbAvatar').textContent = (account.displayName || '?')[0].toUpperCase();
+  // Lounge card on the Play tab: the same numbers, bigger
+  if ($('#playHero')) {
+    $('#lhWallet').textContent = fmtFull(state.wallet);
+    $('#lhBank').textContent = `Bank ${fmtFull(state.bank)}`;
+    if (!$('#lhLevel .dial')) $('#lhLevel').insertAdjacentHTML('afterbegin', dialSvg());
+    setDial($('#lhLevel .dial'), frac, max);
+    $('#lhLevelNum').textContent = max ? 'MAX' : shortLevel(state.level);
+    $('#lhLevelNum').classList.toggle('long', max || shortLevel(state.level).length > 3);
+    $('#lhLevel').title = $('#tbLevel').dataset.full;
+    $('#lhXp').textContent = $('#tbLevel').dataset.full;
+  }
   if (shownRank !== state.rank) {
     shownRank = state.rank;
     $('#tbRank').innerHTML = `${rankBadge(state.rank, { size: 20 })}<small>${Ranks.rankAt(state.rank).name}</small>`;
     $('#tbRank').title = Ranks.rankAt(state.rank).name;
     $('#tbAvatarRank').innerHTML = rankBadge(state.rank, { size: 20 }); // phones: on the avatar (the name is hidden)
+    if ($('#lhRank')) $('#lhRank').innerHTML = `${rankBadge(state.rank, { size: 22 })}<span>${Ranks.rankAt(state.rank).name}</span>`;
   }
   const chestsWaiting = (state.cosmetics && state.cosmetics.chests) || 0;
   $('.tab[data-tab="me"]').classList.toggle('has-dot', chestsWaiting > 0);
@@ -723,6 +738,8 @@ function renderMissions() {
   }).join('');
   const now = new Date();
   const left = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
+  const done = state.missions.list.filter(m => m.done).length;
+  if ($('#lhMissionsTxt')) $('#lhMissionsTxt').textContent = `Missions ${done}/${state.missions.list.length}`;
   card.innerHTML = `<div class="card-head"><h2 class="card-title">Daily missions</h2><small class="muted">New in ${fmtTime(left).replace(/:\d\d$/, '')}</small></div>${list}`;
 }
 
@@ -825,7 +842,7 @@ function tick() {
 }
 
 // Every tap: the bounce animation and the bubble pop sound (chips play their own clack).
-const TAPPABLE = '.btn, .icon-btn, .tab, .tile, .me-btn, .theme-btn, .tb-wallet, .bcell, .mtile, .pw-eye';
+const TAPPABLE = '.btn, .icon-btn, .tab, .tile, .game-row, .lh-btn, .lh-rank, .me-btn, .theme-btn, .tb-wallet, .bcell, .mtile, .pw-eye';
 function onTap(e) {
   const el = e.target.closest(TAPPABLE);
   if (!el || el.disabled) return;

@@ -217,6 +217,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Fixed: 3D Slots could show a different symbol on the payline than the one the game paid for (the reels turned the wrong way when lining up). Fixed: a camera left mid-move by a cinematic now goes back to its spot when the game opens.
   - Money: the level-up bonus is 0.5% of your chips (was 0.3%) and the out-of-chips gift is $300 (was $200). Emerald needs a bit more level so it stays rare (0.5% in the first month).
 
+- **V3.5: the looks you picked from the design sheet (tools/design-options.html)**
+  - Rank badges are now faceted **crystals** (all 11 tiers): side shards from Silver, a sparkle from Platinum, a crown of shards at Onyx, a glow at Emerald, a halo at Ascendant, flames at Immortal, turning light rays at Radiant. Stars still show the division.
+  - **Neon game icons** (glowing outlines) in the lobby list and next to each game's title.
+  - **Lounge home page**: a big card with your chips, bank, rank and a level dial, quick buttons (Missions 2/3 glides down to today's missions, Bank, Shop), then a list of games over pictures of the real 3D games, then the missions.
+  - **Glowing level dial** in the top bar and on the Lounge card: 24 segments light up as XP fills, the next one pulses, all gold at max level.
+  - **Neon chips** are the free default look. The old flat chips are still free in the shop as "Classic Chips"; the old epic Neon item became "Hyper Neon Chips" (the colors slowly cycle). Players who equipped another design keep it.
+  - New dev page tools/art-preview.html shows every rank badge and game icon (not linked from the game).
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

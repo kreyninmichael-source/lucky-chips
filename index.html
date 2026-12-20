@@ -45,10 +45,6 @@
         <span class="tb-bank" id="tbBank">Bank $0</span>
       </button>
       <div class="tb-level" id="tbLevel" title="Level 1">
-        <svg viewBox="0 0 44 44" aria-hidden="true">
-          <circle class="ring-bg" cx="22" cy="22" r="19"/>
-          <circle class="ring-fg" id="tbRing" cx="22" cy="22" r="19"/>
-        </svg>
         <span class="tb-level-num" id="tbLevelNum">1</span>
       </div>
     </div>
@@ -66,10 +62,26 @@
   <main id="app">
     <!-- ===== PLAY TAB ===== -->
     <section class="screen" id="screen-play" data-tab="play">
-      <div class="hello-row"><h1 class="hello" id="hello">Hey!</h1><span class="muted">Pick a game and good luck</span></div>
-      <div class="panel missions-card" id="missionsCard"></div>
+      <!-- Lounge: your wallet, rank and level up top, then the games, then today's missions -->
+      <div class="lounge-hero" id="playHero">
+        <div class="lh-top">
+          <div class="lh-left">
+            <div class="lh-hello"><h1 class="hello" id="hello">Hey!</h1><button class="lh-rank" id="lhRank" data-nav="ranks" aria-label="Your rank. Open ranks."></button></div>
+            <div class="lh-wallet" id="lhWallet">$0</div>
+            <div class="lh-bank" id="lhBank">Bank $0</div>
+          </div>
+          <div class="lh-level" id="lhLevel" title="Level"><span class="lh-level-txt"><small>LEVEL</small><b id="lhLevelNum">1</b></span></div>
+        </div>
+        <div class="lh-xp" id="lhXp"></div>
+        <div class="lh-actions">
+          <button class="lh-btn gold" id="lhMissions" aria-label="Jump to today's missions"><i data-icon="target"></i><span id="lhMissionsTxt">Missions</span></button>
+          <button class="lh-btn" data-nav="bank"><i data-icon="landmark"></i><span>Bank</span></button>
+          <button class="lh-btn" data-nav="shop"><i data-icon="shopping-bag"></i><span>Shop</span></button>
+        </div>
+      </div>
       <h2 class="section-title">Games</h2>
-      <div class="tile-grid" id="tileGrid"></div>
+      <div class="game-list" id="tileGrid"></div>
+      <div class="panel missions-card" id="missionsCard"></div>
       <p class="fine-print">Fake chips only. No real money, nothing to buy, no prizes.</p>
     </section>
 

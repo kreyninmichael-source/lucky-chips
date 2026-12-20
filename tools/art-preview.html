@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Lucky Chips art preview</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="../polish.css">
+<style>
+  /* Dev page (not linked from the game): every rank badge and game icon at the sizes the game uses. */
+  body { margin: 0; padding: 20px; background: #14102e; color: #fff; font-family: var(--font-body); }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-bottom: 18px; }
+  h2 { font-family: var(--font-display); font-weight: 400; margin: 6px 0 10px; }
+</style>
+</head>
+<body>
+<h2>Rank badges</h2>
+<div class="row" id="big"></div>
+<div class="row" id="small"></div>
+<h2>Game icons</h2>
+<div class="row" id="icons"></div>
+<script type="module">
+  import { rankBadge } from '../js/rankart.js';
+  const tiers = [0, 9, 14, 19, 24, 29, 34, 39, 44, 49, 55];
+  document.getElementById('big').innerHTML = tiers.map(i => rankBadge(i, { size: 96 })).join('');
+  document.getElementById('small').innerHTML = tiers.map(i => rankBadge(i, { size: 30 })).join('') + tiers.map(i => rankBadge(i + 2, { size: 20 })).join('');
+  try {
+    const { GAME_ICON } = await import('../js/art.js');
+    if (GAME_ICON) document.getElementById('icons').innerHTML = Object.keys(GAME_ICON).map(g => `<span style="width:64px;height:64px;display:block">${GAME_ICON[g]}</span><span style="width:28px;height:28px;display:block">${GAME_ICON[g]}</span>`).join('');
+  } catch (e) { /* icons not added yet */ }
+  document.title = 'ready';
+</script>
+</body>
+</html>

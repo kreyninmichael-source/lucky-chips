@@ -156,9 +156,7 @@ code { background: rgba(0, 0, 0, 0.3); padding: 1px 6px; border-radius: 6px; fon
 @keyframes walletDown { 40% { scale: 0.94; } }
 .tb-bank { margin-top: 3px; font-size: 0.78rem; font-weight: var(--weight-bold); color: var(--bank); }
 .tb-level { justify-self: end; position: relative; width: 46px; height: 46px; }
-.tb-level svg { width: 46px; height: 46px; transform: rotate(-90deg); }
-.ring-bg { fill: var(--panel); stroke: rgba(255, 255, 255, 0.12); stroke-width: 4; }
-.ring-fg { fill: none; stroke: var(--win); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 119.38; stroke-dashoffset: 119.38; transition: stroke-dashoffset 0.6s ease; }
+.tb-level .dial { position: absolute; inset: 0; width: 46px; height: 46px; }
 .tb-level-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 1.05rem; }
 .tb-level.max .tb-level-num { font-size: 0.7rem; color: var(--gold); }
 .chip-mini, .logo-chip {
@@ -998,7 +996,7 @@ body::before {
 
 /* ================= STEP 6: ranks ================= */
 .rank-badge { display: block; flex: none; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
-.rank-badge.rb-t10 .rb-rays { transform-origin: 32px 32px; animation: rays 14s linear infinite; }
+.rank-badge.rb-t10 .rb-rays { transform-origin: 32px 30px; animation: rays 14s linear infinite; }
 /* top bar: badge + rank name under the username */
 .rank-slot { display: flex; align-items: center; gap: 4px; font-size: 0.74rem; font-weight: var(--weight-bold); color: var(--text-2); white-space: nowrap; }
 .rank-slot.rank-pop .rank-badge { animation: rankPop var(--t-rank-division) cubic-bezier(0.2, 1.4, 0.4, 1); }
