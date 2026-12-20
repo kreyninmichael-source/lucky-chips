@@ -549,3 +549,15 @@ html, body { overscroll-behavior-y: none; }
   .gr-play { padding: 10px 22px; font-size: 1.08rem; border-radius: 14px; }
   .section-title { font-size: 1.5rem; margin-top: 24px; }
 }
+
+/* =================================================================== V4: lucky ALL IN */
+.bp-allin { flex-direction: column; gap: 3px; line-height: 1; }
+.allin-sub { font-family: var(--font-body); font-weight: 800; font-size: 0.56rem; letter-spacing: 0.24em; padding: 2px 7px 1px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22); color: #fff; text-shadow: none; }
+.bp-allin:disabled .allin-sub { opacity: 0.5; }
+/* a slow glint across the button so it invites a tap */
+.bp-allin:not(:disabled)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.45) 50%, transparent 62%) no-repeat; background-size: 250% 100%;
+  animation: allinGlint 3.2s ease-in-out infinite; }
+@keyframes allinGlint { 0%, 55% { background-position: 130% 0; } 100% { background-position: -30% 0; } }
+@media (prefers-reduced-motion: reduce) { .bp-allin:not(:disabled)::after { animation: none; display: none; } }

@@ -246,6 +246,30 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Blackjack on tall screens (phones, upright iPads): the camera looks down more steeply so the table fills the screen instead of the empty wall.
   - Checked at iPhone SE (375x667), iPhone 15 (393x852) and iPad (820x1180) sizes in the browser; needs a final check on a real iPhone/iPad.
 
+- **V4.0: lucky ALL IN (branch v4)**
+  - Lucky Draw (js/logic/allin.js): an ALL IN round draws a few fair results and keeps the first one you win; the animation plays that real result. Slots 12 tries, Roulette 4, Plinko 10, Blackjack 4 (shuffles the rest of the shoe until basic strategy wins), Crash = best of 4 rockets, Mines can't blow up until the cash-out would pass 2x.
+  - ALL IN wins pay +25% of their profit (ALL IN bonus); ALL IN losses give 50% back (ALL IN Shield). Both float up on screen.
+  - Makes money on ALL IN: Slots 92%, Roulette red 93%, Plinko 91%, Crash at 2x 97%, Blackjack 94%, Mines (2x or less) 100%. Roulette single numbers stay long shots (10%).
+  - Can't be abused: covering every roulette number never wins, and 24 mines + 1 pick (29x) is not protected.
+  - ALL IN button shows a LUCKY tag with a slow glint. New tests in the ALL IN group.
+
+- **V4.1: ranks never go down.** Once reached, a rank is kept even if chips are lost; saves that dropped before get their best rank back.
+- **V4.2: Gems and World 2, the Space Station**
+  - Gems (◆) are a second currency. Every player starts with 50. Earned: +3 per level up, +25 per daily mission, +10 for a Big Win and +40 for a Mega Win in the Casino. Bank: Gem exchange, 1 Gem = $100 both ways.
+  - World switch (Casino / Space Station) at the top of the Play tab. In World 2 the top bar shows Gems (chips underneath) and the background turns into space (stars, a planet, no seasonal snow).
+  - Four new Gem games, each about 112-115% payback with the same rank perks and lucky ALL IN:
+    - Dice: roll under or over a number you pick (2 to 98), 1.14x to 56x.
+    - Prize Wheel: low, medium or high risk, 20 segments, up to 23x.
+    - Tower: 8 floors, easy/medium/hard/expert, cash out any time, up to 7,348x.
+    - Hi-Lo: higher-or-same or lower-or-same, endless deck, cash out any time.
+  - ALL IN in World 2: Dice and the Wheel use the Lucky Draw (94% and 99% wins); Tower and Hi-Lo can't fail until the cash-out passes 2x.
+  - Results are decided and saved before they are shown (a refresh can't change them); leaving mid-round cashes out. Code: js/logic/{gems,dice,wheel,tower,hilo}.js, js/w2/*.js, world2.css. Tests in the Gems group.
+  - World 2 games are 2D for now (no 3D scenes yet).
+
+- **V4.3: a real risk again (your request: "the adrenaline of risk")**
+  - Lucky ALL IN toned down: fewer tries (Slots 4, Roulette 2, Plinko 4, Blackjack 2, Crash best of 2, Dice 2, Wheel 2); Mines, Tower and Hi-Lo only protected up to 1.3x; the ALL IN Shield gives back 25% (was 50%). ALL IN now makes money about 55-80% of the time (was 90-100%).
+  - Paybacks a little lower: Slots 116.9%, Plinko 111.5%, Crash 110-114%, Mines 110-112%, Blackjack about 108% (win bonus 8%), Roulette red about 107% (win bonus 15%). World 2: Dice, Tower and Hi-Lo 106%, Prize Wheel 105-108% (high risk top prize 21x).
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

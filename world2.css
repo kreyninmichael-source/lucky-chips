@@ -1,0 +1,194 @@
+/* Lucky Chips: World 2, the Space Station (V4). Gems, the world switch and the four Gem games.
+   Loaded after polish.css. Everything space-themed hangs off body[data-world="2"]. */
+
+/* =================================================================== Space Station colors */
+body[data-world="2"] {
+  --bg-top: #040817;
+  --bg-bottom: #0b1a42;
+  --panel: #0f1b40;
+  --panel-border: #2a4380;
+  --primary: #3d7bff;
+  --accent: #7fe3ff;
+  --text-2: #aebde6;
+  --tab-pill: rgba(127, 227, 255, 0.16);
+  --gem: #7fe3ff;
+}
+/* Stars, a planet glow and a nebula instead of the casino background */
+body[data-world="2"]::before {
+  background:
+    radial-gradient(1.2px 1.2px at 12% 18%, #fff 60%, transparent 100%),
+    radial-gradient(1px 1px at 28% 72%, #cfe6ff 60%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 46% 34%, #fff 60%, transparent 100%),
+    radial-gradient(1px 1px at 63% 82%, #fff 60%, transparent 100%),
+    radial-gradient(1.3px 1.3px at 78% 26%, #dff3ff 60%, transparent 100%),
+    radial-gradient(1px 1px at 91% 64%, #fff 60%, transparent 100%),
+    radial-gradient(1px 1px at 6% 88%, #fff 60%, transparent 100%),
+    radial-gradient(520px 520px at 108% 112%, rgba(61, 123, 255, 0.45), rgba(61, 123, 255, 0.12) 45%, transparent 70%),
+    radial-gradient(700px 420px at -10% 0%, rgba(155, 92, 255, 0.28), transparent 70%),
+    radial-gradient(600px 380px at 60% -10%, rgba(127, 227, 255, 0.14), transparent 70%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.35) 0.6px, transparent 1px) 0 0 / 46px 46px;
+}
+body[data-world="2"] #themeFx, body[data-world="2"] #themeTrail { display: none; } /* no snow or leaves in space */
+body[data-world="2"] .topbar::after { display: none; } /* no icicles either */
+body[data-world="2"] .chip-mini { background: conic-gradient(from 45deg, #bff4ff, #4fb6ff, #7f6bff, #bff4ff); clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%); border-radius: 0; box-shadow: none; filter: drop-shadow(0 0 4px rgba(127, 227, 255, 0.8)); }
+body[data-world="2"] .tb-amount { color: var(--gem); text-shadow: 0 0 14px rgba(127, 227, 255, 0.45); }
+
+/* =================================================================== Gem icon */
+.gem-ico { display: inline-block; width: 0.9em; height: 0.9em; vertical-align: -0.08em;
+  background: conic-gradient(from 45deg, #e8fbff, #6fd2ff, #6a5cff, #b8f0ff, #e8fbff);
+  clip-path: polygon(50% 0, 100% 38%, 50% 100%, 0 38%); filter: drop-shadow(0 0 6px rgba(127, 227, 255, 0.7)); }
+
+/* =================================================================== World switch */
+.world-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 12px; border-radius: 16px;
+  background: rgba(0, 0, 0, 0.28); border: 1px solid var(--hairline-strong); }
+.ws-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 12px;
+  font-family: var(--font-display); font-size: 1rem; color: var(--text-2); -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  transition: background-color var(--t-hover) ease, color var(--t-hover) ease, scale var(--t-press) var(--ease-out); }
+.ws-btn:active { scale: 0.97; }
+.ws-btn.on { color: #fff; background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06)); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 4px 14px -6px rgba(0, 0, 0, 0.6); }
+.ws-btn[data-world-btn="2"].on { background: linear-gradient(180deg, rgba(127, 227, 255, 0.28), rgba(61, 123, 255, 0.18)); box-shadow: inset 0 0 0 1px rgba(127, 227, 255, 0.5), 0 0 18px -6px rgba(127, 227, 255, 0.8); }
+.ws-ico { font-size: 1.1rem; }
+@media (hover: hover) and (pointer: fine) { .ws-btn:not(.on):hover { color: #fff; background: rgba(255, 255, 255, 0.06); } }
+
+/* =================================================================== World 2 lobby */
+.w2-hero { position: relative; overflow: hidden; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px 14px;
+  padding: 20px 20px 16px; border-radius: 22px; border: 1px solid transparent;
+  background:
+    radial-gradient(260px 200px at 100% 0%, rgba(127, 227, 255, 0.35), transparent 70%) padding-box,
+    radial-gradient(300px 220px at 0% 120%, rgba(155, 92, 255, 0.35), transparent 70%) padding-box,
+    linear-gradient(150deg, #13245a, #070d26) padding-box,
+    linear-gradient(150deg, rgba(191, 244, 255, 0.9), rgba(79, 182, 255, 0.5) 35%, rgba(106, 92, 255, 0.4) 70%, rgba(191, 244, 255, 0.8)) border-box;
+  box-shadow: var(--shadow-panel), 0 0 26px -8px rgba(127, 227, 255, 0.55); }
+.w2-hero::after { content: ""; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff 0, #7fe3ff 18%, #2a4fc4 55%, #0a1030 75%); opacity: 0.55;
+  box-shadow: 0 0 60px rgba(127, 227, 255, 0.5); }
+.w2-hero-text { position: relative; z-index: 1; min-width: 0; }
+.w2-kicker { font-size: 0.68rem; letter-spacing: 0.18em; color: var(--accent); font-weight: var(--weight-bold); }
+.w2-gems { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-family: var(--font-display); font-size: clamp(2.1rem, 9vw, 3rem); line-height: 1.05;
+  color: #e8fbff; text-shadow: 0 0 22px rgba(127, 227, 255, 0.5); overflow-wrap: anywhere; }
+.w2-chips { color: var(--gold); font-weight: var(--weight-bold); font-size: 0.86rem; margin-top: 2px; }
+.w2-actions { position: relative; z-index: 1; }
+.w2-actions .lh-btn { padding: 11px 16px; }
+.w2-earn { grid-column: 1 / -1; margin: 4px 0 0; font-size: 0.78rem; color: var(--text-2); position: relative; z-index: 1; }
+.w2-row .gr-shot svg { width: 100%; height: 100%; display: block; }
+.w2-row .gr-shot { opacity: 0.95; }
+
+/* =================================================================== Game screens: shared */
+.w2-tag { margin-left: auto; padding: 6px 12px; border-radius: 999px; font-family: var(--font-display); font-size: 0.9rem; color: #e8fbff;
+  background: rgba(127, 227, 255, 0.12); border: 1px solid rgba(127, 227, 255, 0.4); box-shadow: 0 0 14px -6px rgba(127, 227, 255, 0.9); }
+.w2-stage { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 16px; position: relative; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(61, 123, 255, 0.18), transparent 60%), var(--glass); }
+.w2-seg { max-width: 520px; }
+.w2-seg.seg { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+.w2-seg .seg-btn.on { background: linear-gradient(180deg, #4f8bff, #2b5fd9); color: #fff; box-shadow: 0 0 16px -6px rgba(127, 227, 255, 0.9); }
+.w2-seg .seg-btn:disabled { opacity: 0.5; }
+.w2-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 520px; }
+.w2-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 6px; border-radius: 14px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--hairline); }
+.w2-stats small { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); font-weight: var(--weight-bold); }
+.w2-stats b { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; }
+.bp-gems .bp-amount { color: var(--gem, #7fe3ff); text-shadow: 0 0 14px rgba(127, 227, 255, 0.45); }
+.float-win.gems { color: #bff4ff; text-shadow: 0 0 12px rgba(127, 227, 255, 0.9), 0 2px 0 rgba(0, 0, 0, 0.5); }
+
+/* =================================================================== Dice */
+.dice-roll { font-family: var(--font-display); font-size: clamp(3.4rem, 16vw, 5.6rem); line-height: 1; letter-spacing: 0.02em; color: #e8fbff;
+  font-variant-numeric: tabular-nums; text-shadow: 0 0 30px rgba(127, 227, 255, 0.45), 0 4px 0 rgba(0, 0, 0, 0.35); transition: color 200ms ease; }
+.dice-roll.win { color: var(--win); text-shadow: 0 0 30px rgba(46, 229, 157, 0.6), 0 4px 0 rgba(0, 0, 0, 0.35); }
+.dice-roll.lose { color: #8f9bc4; }
+.dice-track { position: relative; width: 100%; max-width: 560px; height: 44px; }
+.dice-bar { position: absolute; left: 0; right: 0; top: 50%; height: 14px; translate: 0 -50%; border-radius: 999px; overflow: hidden;
+  background: linear-gradient(90deg, #ff4d6d, #c2185b); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45); }
+.dice-win { position: absolute; top: 0; bottom: 0; background: linear-gradient(90deg, #2ee59d, #19b87a); box-shadow: 0 0 14px rgba(46, 229, 157, 0.7); transition: left 160ms var(--ease-out), width 160ms var(--ease-out); }
+.dice-ball { position: absolute; top: 50%; width: 30px; height: 30px; translate: -50% -50%; border-radius: 9px; rotate: 45deg; pointer-events: none; z-index: 2;
+  background: linear-gradient(135deg, #fff, #bfe6ff); box-shadow: 0 0 16px rgba(127, 227, 255, 0.9), 0 4px 8px rgba(0, 0, 0, 0.4);
+  transition: left 700ms cubic-bezier(0.2, 0.9, 0.25, 1); }
+.dice-track input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; z-index: 1; cursor: pointer; }
+.dice-track input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 44px; }
+.dice-track input[type="range"]::-moz-range-track { background: transparent; height: 44px; }
+.dice-track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 30px; height: 40px; margin-top: 2px; border-radius: 10px;
+  background: linear-gradient(180deg, #ffffff, #cfd9ff); border: 2px solid #3d7bff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 0 14px rgba(127, 227, 255, 0.6); }
+.dice-track input[type="range"]::-moz-range-thumb { width: 28px; height: 38px; border-radius: 10px; background: linear-gradient(180deg, #ffffff, #cfd9ff); border: 2px solid #3d7bff; }
+.dice-track input[type="range"]:disabled { cursor: default; }
+.dice-scale { display: flex; justify-content: space-between; width: 100%; max-width: 560px; margin-top: -8px; font-size: 0.75rem; color: var(--text-2); font-weight: var(--weight-bold); }
+
+/* =================================================================== Prize Wheel */
+.wheel-wrap { position: relative; width: min(100%, 380px, 46vh); aspect-ratio: 1; }
+#wheelCanvas { width: 100%; height: 100%; display: block; border-radius: 50%; box-shadow: 0 0 0 6px rgba(15, 27, 64, 0.9), 0 0 40px rgba(61, 123, 255, 0.45), 0 18px 40px rgba(0, 0, 0, 0.55); will-change: transform; }
+.wheel-pointer { position: absolute; left: 50%; top: -6px; translate: -50% 0; z-index: 2; width: 30px; height: 36px;
+  background: linear-gradient(180deg, #fff, #ffd36b); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.6)) drop-shadow(0 0 8px rgba(255, 211, 107, 0.8)); }
+.wheel-hub { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 26%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--font-display); font-size: clamp(1rem, 4.6vw, 1.5rem); color: #e8fbff;
+  background: radial-gradient(circle at 40% 35%, #2a3f8c, #0a1232 70%); border: 3px solid #c9d6ff; box-shadow: 0 0 20px rgba(127, 227, 255, 0.5), inset 0 0 12px rgba(0, 0, 0, 0.6); }
+.wheel-hub.win { color: var(--win); text-shadow: 0 0 12px rgba(46, 229, 157, 0.8); animation: amountBump 320ms var(--ease-spring, ease-out); }
+.wheel-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 560px; }
+.wl-item { display: flex; flex-direction: column; align-items: center; padding: 6px 10px; border-radius: 12px; min-width: 58px;
+  background: linear-gradient(160deg, var(--a), color-mix(in srgb, var(--b) 40%, var(--a))); border: 1px solid rgba(255, 255, 255, 0.15); }
+.wl-item b { font-family: var(--font-display); font-weight: 400; font-size: 1rem; }
+.wl-item small { font-size: 0.66rem; opacity: 0.85; }
+
+/* =================================================================== Tower */
+.tower { display: flex; flex-direction: column; gap: 6px; width: 100%; max-width: 480px; }
+.floor { display: grid; grid-template-columns: 66px 1fr; align-items: center; gap: 8px; opacity: 0.55; transition: opacity 200ms ease; }
+.floor.current, .floor.done { opacity: 1; }
+.floor-mult { font-family: var(--font-display); font-size: 0.92rem; text-align: right; color: var(--text-2); }
+.floor.current .floor-mult { color: #e8fbff; text-shadow: 0 0 10px rgba(127, 227, 255, 0.7); }
+.doors { display: grid; grid-template-columns: repeat(var(--doors), 1fr); gap: 6px; }
+.door { height: clamp(30px, 5.2vh, 42px); border-radius: 10px; font-size: 1.1rem; color: #e8fbff; -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  background: linear-gradient(180deg, #1c2d66, #121d45); border: 1px solid #2a4380; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: scale var(--t-press) var(--ease-out), background-color 160ms ease, box-shadow 160ms ease; }
+.floor.current .door:not(:disabled) { cursor: pointer; background: linear-gradient(180deg, #3159c9, #1f3c96); border-color: #7fe3ff; box-shadow: 0 0 14px -4px rgba(127, 227, 255, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.2); animation: doorPulse 1.6s ease-in-out infinite; }
+.door:active:not(:disabled) { scale: 0.95; }
+.door.safe { background: linear-gradient(180deg, #2ee59d, #17a670); border-color: #bfffe5; color: #06321f; box-shadow: 0 0 14px rgba(46, 229, 157, 0.6); }
+.door.boom, .door.trap-shown { background: linear-gradient(180deg, #ff4d6d, #a3233d); border-color: #ffb3c0; }
+.door.trap-shown.dim { opacity: 0.45; }
+@keyframes doorPulse { 50% { box-shadow: 0 0 22px -2px rgba(127, 227, 255, 1), inset 0 1px 0 rgba(255, 255, 255, 0.2); } }
+@media (hover: hover) and (pointer: fine) { .floor.current .door:not(:disabled):hover { filter: brightness(1.15); } }
+
+/* =================================================================== Hi-Lo */
+.hilo-history { display: flex; gap: 4px; min-height: 28px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.hh { flex: none; padding: 4px 7px; border-radius: 7px; font-family: var(--font-display); font-size: 0.85rem; background: #f4f6ff; color: #14122e; }
+.hh.red { color: #d1102e; }
+.hh.bad { outline: 2px solid var(--loss); }
+.hh.ok { outline: 1px solid rgba(46, 229, 157, 0.6); }
+.hilo-table { display: flex; align-items: center; gap: 22px; }
+.hilo-card { width: clamp(110px, 30vw, 150px); aspect-ratio: 5 / 7; border-radius: 14px; perspective: 600px; }
+.hilo-card.flip > * { animation: cardFlip 300ms var(--ease-out); }
+@keyframes cardFlip { from { transform: rotateY(90deg) scale(0.92); opacity: 0.4; } }
+.hc-face, .hc-back { display: block; width: 100%; height: 100%; border-radius: 14px; position: relative; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5), 0 0 24px -6px rgba(127, 227, 255, 0.6); }
+.hc-face { background: linear-gradient(160deg, #ffffff, #e9eeff); color: #14122e; }
+.hc-face.red { color: #d1102e; }
+.hc-face b { position: absolute; left: 10px; top: 6px; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.4rem, 6vw, 2rem); }
+.hc-face i { position: absolute; left: 12px; top: 44px; font-style: normal; font-size: 1.1rem; }
+.hc-face em { position: absolute; left: 50%; top: 52%; translate: -50% -50%; font-style: normal; font-size: clamp(3rem, 12vw, 4.4rem); }
+.hc-back { background: radial-gradient(circle at 50% 50%, #7fe3ff 0 6%, transparent 7%), repeating-linear-gradient(45deg, #1f3c96 0 8px, #13245a 8px 16px); border: 4px solid #e8fbff; }
+.hilo-mult { display: flex; flex-direction: column; align-items: center; }
+.hilo-mult small { font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); font-weight: var(--weight-bold); }
+.hilo-mult b { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.8rem, 8vw, 2.6rem); color: #e8fbff; text-shadow: 0 0 18px rgba(127, 227, 255, 0.5); }
+.hilo-guess { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 520px; }
+.hilo-btn { flex-direction: column; gap: 3px; min-height: 64px; font-size: 1.1rem; }
+.hilo-btn small { font-family: var(--font-body); font-weight: 800; font-size: 0.72rem; opacity: 0.9; letter-spacing: 0.02em; }
+.hilo-btn.hi { --btn-bg: #2b8a5e; }
+.hilo-btn.lo { --btn-bg: #a3233d; }
+
+/* =================================================================== Gem exchange (Bank) */
+.gem-exchange { margin-top: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  border: 1px solid rgba(127, 227, 255, 0.35); box-shadow: var(--shadow-panel), 0 0 22px -10px rgba(127, 227, 255, 0.8); }
+.gem-exchange .card-title { display: flex; align-items: center; gap: 8px; }
+.gx-balance { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.gx-balance b { font-family: var(--font-display); font-weight: 400; font-size: 1.8rem; color: #e8fbff; text-shadow: 0 0 14px rgba(127, 227, 255, 0.5); }
+.gx-mode.seg { grid-template-columns: 1fr 1fr; }
+.gx-mode .seg-btn.on { background: linear-gradient(180deg, #4f8bff, #2b5fd9); color: #fff; }
+.gx-hint { margin: 0; font-size: 0.85rem; }
+.gem-exchange.flash { animation: missionFlash 1.2s var(--ease-out); }
+
+/* =================================================================== Phones: World 2 games fit one screen like the others */
+@media (max-width: 899px) {
+  .w2-stage { gap: 10px; padding: 12px 10px; justify-content: center; }
+  .wheel-wrap { width: min(100%, 44cqh, 360px); }
+  .door { height: min(40px, 6.4cqh); }
+  .w2-stats b { font-size: 1.05rem; }
+  .hilo-card { width: min(30vw, 22cqh, 150px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floor.current .door:not(:disabled) { animation: none; }
+  .dice-ball { transition: none; }
+}

@@ -11,9 +11,17 @@ import * as Plinko from '../logic/plinko.js';
 import * as Mines from '../logic/mines.js';
 import * as Crash from '../logic/crash.js';
 import * as Player from '../logic/player.js';
+import * as Lucky from '../logic/allin.js';
+import * as Gems from '../logic/gems.js';
+import * as Dice from '../logic/dice.js';
+import * as Wheel from '../logic/wheel.js';
+import * as Tower from '../logic/tower.js';
+import * as Hilo from '../logic/hilo.js';
 // Game win bonuses (Roulette, Blackjack) off, for tests that check the exact base payouts.
 const noBonus = fn => () => { const r = CONFIG.ROULETTE.WIN_BONUS_PCT, b = CONFIG.BLACKJACK.WIN_BONUS_PCT; CONFIG.ROULETTE.WIN_BONUS_PCT = 0; CONFIG.BLACKJACK.WIN_BONUS_PCT = 0; try { return fn(); } finally { CONFIG.ROULETTE.WIN_BONUS_PCT = r; CONFIG.BLACKJACK.WIN_BONUS_PCT = b; } };
 // Rank perks off, for tests that check exact payouts.
+// ALL IN bonus and shield off, for tests that check other ALL IN rules exactly.
+const noAllInExtras = fn => () => { const keep = CONFIG.ALL_IN; CONFIG.ALL_IN = { ...keep, WIN_BONUS_PCT: 0, LOSS_REFUND_PCT: 0 }; try { return fn(); } finally { CONFIG.ALL_IN = keep; } };
 const noPerks = fn => () => { const keep = CONFIG.RANK_PERKS; CONFIG.RANK_PERKS = { CASHBACK: [0], WIN_BONUS: [0] }; try { return fn(); } finally { CONFIG.RANK_PERKS = keep; } };
 import * as Account from '../logic/account.js';
 import * as Shop from '../logic/shop.js';
@@ -109,7 +117,7 @@ function paybackTests(game, exact, seedBase, mix = '') {
   const tests = [];
   if (exact !== null) {
     tests.push({
-      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'in the player’s favor on outside bets (about 109.7% on red)' : 'in the player’s favor (100–122%)'}${mix ? ' (' + mix + ')' : ''}`,
+      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'in the player’s favor on outside bets (about 107% on red)' : 'in the player’s favor (100–122%)'}${mix ? ' (' + mix + ')' : ''}`,
       run: () => ({ pass: inRange(exact, ...(game === 'roulette' ? [1.0, 1.14] : RANGE)), detail: `Exact: ${pct(exact)}` }),
     });
   }
@@ -273,7 +281,7 @@ export const TESTS = [
       return { pass: s.wallet <= 1000n && s.level === 1, detail: `Started with $1,000, ended with ${fmtFull(s.wallet)} at level ${s.level}` };
     },
   },
-  ...paybackTests('roulette', (18 * 22 + 10) / 370, 100), // $10 on red: a win returns $22 with the 20% win bonus, 0 gives the $10 back
+  ...paybackTests('roulette', (18 * (20 + Math.floor((10 * CONFIG.ROULETTE.WIN_BONUS_PCT) / 100)) + 10) / 370, 100), // $10 on red: a win returns $20 plus the win bonus on the $10 profit (whole chips, rounded down), 0 gives the $10 back
 
   // ---------------- wallet, XP, levels, big numbers
   {
@@ -467,7 +475,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Ranks', name: 'Losing chips drops the rank (levels stay); bank moves never change it; climbing back counts as a bounce back',
+    group: 'Ranks', name: 'Ranks never go down: losing chips keeps the rank; bank moves never change it; an old save gets its best rank back',
     run: () => {
       const s = newState(0);
       const g1 = Ranks.RANKS.find(r => r.name === 'Gold 1');
@@ -479,12 +487,12 @@ export const TESTS = [
       const afterBank = Ranks.updateRank(s);
       s.wallet = 500n; s.bank = 0n;
       const down = Ranks.updateRank(s);
-      const levelAfter = s.level;
-      s.wallet = g1.chips;
-      const back = Ranks.updateRank(s);
+      const old = newState(500);
+      old.level = g1.level; old.rank = 3; old.stats.bestRank = g1.index; // dropped under the old rules
+      Ranks.ensureRank(old);
       return {
-        pass: Ranks.rankAt(start).name === 'Gold 1' && afterBank === null && down && !down.up && s.stats.deranks === 1 && levelAfter === g1.level && back.up && back.regained && s.stats.rankBacks === 1,
-        detail: `Gold 1 → half to the bank: ${afterBank ? 'changed!' : 'no change'} → down to $500: ${Ranks.rankAt(down.to).name} (level still ${levelAfter}) → chips back: ${Ranks.rankAt(back.to).name}, bounce back`,
+        pass: Ranks.rankAt(start).name === 'Gold 1' && afterBank === null && down === null && s.rank === start && old.rank === g1.index,
+        detail: `Gold 1 → half to the bank: ${afterBank ? 'changed!' : 'no change'} → down to $500: ${Ranks.rankAt(s.rank).name} → old save: ${Ranks.rankAt(old.rank).name}`,
       };
     },
   },
@@ -526,7 +534,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Ranks', name: 'Rank achievements use the best rank ever: dropping a rank never takes one away',
+    group: 'Ranks', name: 'Rank achievements stay unlocked after losing chips (ranks never go down)',
     run: () => {
       const s = newState(0);
       const g = Ranks.RANKS.find(r => r.name === 'Gold 3');
@@ -539,7 +547,7 @@ export const TESTS = [
       s.wallet = 0n;
       Ranks.updateRank(s);
       Ach.checkAll(s);
-      return { pass: got && notYet && s.achievements.tier_gold && Ranks.rankAt(s.rank).tier === 'Wood', detail: `Reached Gold 3: Moving Up, Bronze, Silver, Gold unlocked · dropped to ${Ranks.rankAt(s.rank).name}: still unlocked · ${Ach.ACHIEVEMENTS.length} achievements in total` };
+      return { pass: got && notYet && s.achievements.tier_gold && Ranks.rankAt(s.rank).tier === 'Gold', detail: `Reached Gold 3: Moving Up, Bronze, Silver, Gold unlocked · lost every chip: still ${Ranks.rankAt(s.rank).name}, still unlocked · ${Ach.ACHIEVEMENTS.length} achievements in total` };
     },
   },
   {
@@ -578,7 +586,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Ranks', name: 'Rank rewards are paid the first time only; dropping and climbing back pays nothing',
+    group: 'Ranks', name: 'Rank rewards are paid the first time only; losing chips and earning them back pays nothing again',
     run: () => {
       const s = newState(0);
       Ranks.ensureRank(s);
@@ -587,11 +595,11 @@ export const TESTS = [
       const first = Ranks.updateRank(s);
       const paid = first.reward;
       const expected = Array.from({ length: g.index }, (_, i) => Ranks.rankReward(i + 1)).reduce((a, b) => a + b, 0n);
-      s.wallet = 0n; Ranks.updateRank(s); // drop
+      s.wallet = 0n; const lost = Ranks.updateRank(s); // no drop any more
       s.wallet = g.chips;
-      const again = Ranks.updateRank(s);
-      return { pass: paid === expected && paid > 0n && again.reward === 0n && s.stats.rankRewards === g.index,
-        detail: `Wood 1 → Gold 1 pays ${fmtShort(paid)} (${g.index} rewards, a new tier pays ${CONFIG.RANK_REWARD.TIER_MULT}×) · back to Gold 1 after a drop: ${fmtShort(again.reward)}` };
+      const again = Ranks.updateRank(s) || { reward: 0n };
+      return { pass: paid === expected && paid > 0n && lost === null && again.reward === 0n && s.stats.rankRewards === g.index,
+        detail: `Wood 1 → Gold 1 pays ${fmtShort(paid)} (${g.index} rewards, a new tier pays ${CONFIG.RANK_REWARD.TIER_MULT}×) · chips lost and won back: ${fmtShort(again.reward)} more` };
     },
   },
 
@@ -628,7 +636,7 @@ export const TESTS = [
   },
   {
     group: 'ALL IN', name: 'A winning ALL IN earns 3x XP and is counted in the stats',
-    run: noPerks(() => {
+    run: noPerks(noAllInExtras(() => {
       const a = newState(1000);
       Player.placeBet(a, 'slots', 1000n);
       const r1 = Player.settleRound(a, 'slots', 1000n, 2000n, { allIn: true });
@@ -636,7 +644,154 @@ export const TESTS = [
       Player.placeBet(b, 'slots', 1000n);
       const r2 = Player.settleRound(b, 'slots', 1000n, 2000n);
       return { pass: Math.abs(r1.xp - r2.xp * 3) < 1e-9 && a.stats.allInWins === 1 && a.stats.biggestAllInWin === 1000n, detail: `ALL IN XP ${r1.xp.toFixed(1)} vs normal ${r2.xp.toFixed(1)}` };
+    })),
+  },
+  {
+    group: 'ALL IN', name: 'ALL IN bonus and Shield: a win pays 25% more of its profit, a loss gives half back',
+    run: noPerks(() => {
+      const a = newState(1000);
+      Player.placeBet(a, 'slots', 1000n);
+      const w = Player.settleRound(a, 'slots', 1000n, 2000n, { allIn: true });
+      const b = newState(1000);
+      Player.placeBet(b, 'slots', 1000n);
+      const l = Player.settleRound(b, 'slots', 1000n, 0n, { allIn: true });
+      const c = newState(1000);
+      Player.placeBet(c, 'slots', 1000n);
+      Player.settleRound(c, 'slots', 1000n, 0n);
+      const winPct = BigInt(CONFIG.ALL_IN.WIN_BONUS_PCT), refPct = BigInt(CONFIG.ALL_IN.LOSS_REFUND_PCT);
+      const ok = a.wallet === 2000n + 1000n * winPct / 100n && b.wallet === 1000n * refPct / 100n && c.wallet === 0n && w.allInBonus > 0n && l.shield > 0n;
+      return { pass: ok, detail: `ALL IN win: $1,000 -> ${fmtFull(a.wallet)} · ALL IN loss: ${fmtFull(b.wallet)} back · normal loss: ${fmtFull(c.wallet)}` };
     }),
+  },
+  {
+    group: 'ALL IN', name: 'Lucky Draw: ALL IN makes money more often than not, but not every time (20,000 rounds per game)',
+    run: () => {
+      const rng = createRng(4242);
+      const N = 20000, bet = 1000n;
+      const rate = f => { let up = 0; for (let i = 0; i < N; i++) if (f() > bet) up++; return up / N; };
+      const red = new Map([['red', bet]]);
+      let shoe = BJ.newShoe(rng);
+      const r = {
+        Slots: rate(() => Slots.evaluate(Lucky.luckySlots(bet, rng), bet).payout),
+        'Roulette (red)': rate(() => Roulette.payout(red, Lucky.luckyRoulette(red, rng))),
+        Plinko: rate(() => Plinko.payout(bet, Lucky.luckyPlinko(bet, rng).slot)),
+        'Crash (2x)': rate(() => (Lucky.luckyCrashPoint(rng) >= 200 ? bet * 2n : 0n)),
+        Blackjack: rate(() => { if (BJ.needsShuffle(shoe)) shoe = BJ.newShoe(rng); Lucky.luckyShoe(shoe, bet, rng); return BJ.autoPlayRound(shoe, bet, rng).totalPayout; }),
+      };
+      return { pass: Object.values(r).every(x => x >= 0.5 && x <= 0.9), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
+    },
+  },
+  {
+    group: 'ALL IN', name: 'Lucky Draw can\u2019t be abused: covering every number never comes out ahead, and 24 mines + 1 pick still blows up',
+    run: () => {
+      const rng = createRng(77);
+      const all = new Map();
+      for (let n = 0; n <= 36; n++) all.set(`straight:${n}`, 100n);
+      let ahead = 0;
+      for (let i = 0; i < 2000; i++) if (Roulette.payout(all, Lucky.luckyRoulette(all, rng)) > 3700n) ahead++;
+      let booms = 0;
+      for (let i = 0; i < 2000; i++) {
+        const round = Mines.startRound(1000n, 24, rng);
+        round.shieldUpTo = Lucky.minesShield();
+        if (Mines.reveal(round, rng.int(25)) === 'boom') booms++;
+      }
+      let safeSmall = 0;
+      for (let i = 0; i < 2000; i++) {
+        const round = Mines.startRound(1000n, 3, rng);
+        round.shieldUpTo = Lucky.minesShield();
+        if (Mines.reveal(round, rng.int(25)) === 'safe') safeSmall++;
+      }
+      return { pass: ahead === 0 && booms > 1800 && safeSmall === 2000, detail: `Every number covered, came out ahead: ${ahead}/2000 · 24 mines, first pick blew up: ${booms}/2000 · 3 mines, first pick safe: ${safeSmall}/2000` };
+    },
+  },
+
+  // ---------------- World 2 (V4): Gems, Dice, Prize Wheel, Tower, Hi-Lo
+  {
+    group: 'Gems', name: 'Gems: start amount, earned per level up, the Bank exchange both ways, bets and payouts',
+    run: noPerks(() => {
+      const s = Gems.ensure(newState(100000));
+      const start = s.gems;
+      s.level = 11;
+      const lvl = Gems.earnForLevels(s);
+      const buyErr = Gems.buy(s, 100n);
+      const afterBuy = [s.wallet, s.gems];
+      const tooMuch = Gems.buy(s, 10n ** 9n);
+      const sellErr = Gems.sell(s, 50n);
+      const bet = Gems.placeBet(s, 'dice', 20n);
+      const r = Gems.settleRound(s, 'dice', 20n, 50n);
+      const rate = BigInt(CONFIG.GEMS.CHIPS_PER_GEM);
+      const ok = start === BigInt(CONFIG.GEMS.START) && lvl === BigInt(10 * CONFIG.GEMS.PER_LEVEL) && !buyErr && afterBuy[0] === 100000n - 100n * rate
+        && tooMuch && !sellErr && !bet && r.net === 30n && s.gemStats.games.dice.wins === 1 && r.xp > 0;
+      return { pass: ok, detail: `Start ◆${start} · 10 level ups +◆${lvl} · ◆100 costs $${100n * rate} · won ◆30 on a ◆20 Dice bet, ${r.xp.toFixed(1)} XP` };
+    }),
+  },
+  {
+    group: 'Gems', name: 'Every World 2 game pays back 104% to 110% (exact math)',
+    run: () => {
+      const r = {
+        'Dice under 50': Dice.exactReturn(50, 'under'), 'Dice under 2': Dice.exactReturn(2, 'under'), 'Dice over 90': Dice.exactReturn(90, 'over'),
+        ...Object.fromEntries(Wheel.RISKS.map(k => [`Wheel ${k}`, Wheel.exactReturn(k)])),
+        ...Object.fromEntries(Tower.LEVELS().map(k => [`Tower ${k} (3 floors)`, Tower.exactReturn(k, 3)])),
+      };
+      return { pass: Object.values(r).every(x => x >= 1.04 && x <= 1.1), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
+    },
+  },
+  {
+    group: 'Gems', name: 'Hi-Lo pays back about 106% whether you stop after 1, 3 or 5 right guesses (200,000 rounds each)',
+    run: () => {
+      const rng = createRng(909);
+      const res = [1, 3, 5].map(k => {
+        let back = 0n; const N = 200000;
+        for (let i = 0; i < N; i++) {
+          const r = Hilo.startRound(1000n, rng);
+          for (let j = 0; j < k && r.phase === 'playing'; j++) Hilo.guess(r, r.card.r <= 7 ? 'hi' : 'lo', rng);
+          back += r.phase === 'playing' ? Hilo.cashOutValue(r) : 0n;
+        }
+        return Number((back * 10000n) / (1000n * BigInt(N))) / 10000;
+      });
+      return { pass: res.every(x => x > 1.01 && x < 1.11), detail: res.map((x, i) => `stop after ${[1, 3, 5][i]}: ${(x * 100).toFixed(1)}%`).join(' · ') };
+    },
+  },
+  {
+    group: 'Gems', name: 'Tower: traps are placed first; a trap ends the round; the top floor pays the full multiplier',
+    run: () => {
+      const rng = createRng(31);
+      const r = Tower.startRound(100n, 'hard', rng);
+      let boom = null, floors = 0;
+      for (let f = 0; f < CONFIG.TOWER.FLOORS; f++) {
+        const safe = [0, 1].find(d => !r.traps[f].includes(d));
+        if (Tower.pick(r, safe, rng) === 'safe') floors++;
+      }
+      const top = r.phase === 'top' && Tower.cashOutValue(r) === (100n * Tower.multiplierFraction('hard', 8)[0]) / Tower.multiplierFraction('hard', 8)[1];
+      const r2 = Tower.startRound(100n, 'hard', rng);
+      boom = Tower.pick(r2, r2.traps[0][0], rng);
+      return { pass: floors === 8 && top && boom === 'boom' && r2.phase === 'boom', detail: `Climbed ${floors} safe floors (${Tower.multiplier('hard', 8).toFixed(0)}×) · picking the trap: ${boom}` };
+    },
+  },
+  {
+    group: 'Gems', name: 'ALL IN in World 2: Dice and the Wheel win most of the time; Tower and Hi-Lo are protected only up to 1.3×',
+    run: () => {
+      const rng = createRng(5150);
+      const N = 20000;
+      let d = 0, w = 0, t24 = 0, h = 0, hTried = 0;
+      for (let i = 0; i < N; i++) {
+        if (Dice.wins(Lucky.luckyDice(50, 'under', rng), 50, 'under')) d++;
+        if (Wheel.multiplierAt('medium', Lucky.luckyWheel('medium', rng)) > 1) w++;
+      }
+      for (let i = 0; i < 2000; i++) {
+        const r = Tower.startRound(100n, 'expert', rng); // 3.36x on the first floor: above the cap, not protected
+        r.shieldUpTo = Lucky.towerShield();
+        if (Tower.pick(r, rng.int(3), rng) === 'boom') t24++;
+        const hr = Hilo.startRound(100n, rng);
+        hr.shieldUpTo = Lucky.hiloShield();
+        const g = hr.card.r <= 7 ? 'hi' : 'lo';
+        if (Hilo.nextMultiplier(hr, g) > Lucky.hiloShield()) continue; // above the cap: not protected
+        hTried++;
+        if (Hilo.guess(hr, g, rng).right) h++;
+      }
+      return { pass: d / N > 0.65 && d / N < 0.9 && w / N > 0.65 && w / N < 0.95 && t24 > 1100 && hTried > 300 && h === hTried,
+        detail: `Dice ${(100 * d / N).toFixed(1)}% · Wheel ${(100 * w / N).toFixed(1)}% · Tower expert first floor still traps ${t24}/2000 · Hi-Lo guesses paying 1.3× or less: right ${h}/${hTried}` };
+    },
   },
 
   // ---------------- shop, chests, missions
@@ -854,7 +1009,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Crash', name: 'Exact payback: no target wins every time (2% instant crashes); 1.5x and up pay back 114–118%',
+    group: 'Crash', name: 'Exact payback: no target wins every time (2% instant crashes); 1.5x and up pay back 110–114%',
     run: () => {
       const targets = [101, 150, 200, 500, 1000, 10000];
       const r = targets.map(t => Crash.exactReturn(t));

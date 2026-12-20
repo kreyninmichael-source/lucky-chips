@@ -1,7 +1,7 @@
 /* Lucky Chips service worker: lets the game be installed and played offline.
    Network first: when online you always get the newest files (and they are saved for later).
    When offline, the saved copies are used. Change VERSION to make every phone download a fresh copy. */
-const VERSION = 'v3.8-iphone-ipad';
+const VERSION = 'v4.3-real-risk';
 const CACHE = `lucky-chips-${VERSION}`;
 
 // The files the game needs to start offline. (Paths are relative so it works in a GitHub Pages subfolder.)
@@ -11,6 +11,7 @@ const PRECACHE = [
   "theme.css",
   "style.css",
   "polish.css",
+  "world2.css",
   "js/feel.js",
   "js/dial.js",
   "js/leaderboard.js",
@@ -52,6 +53,17 @@ const PRECACHE = [
   "js/sound.js",
   "js/sounds.js",
   "js/logic/account.js",
+  "js/logic/allin.js",
+  "js/logic/dice.js",
+  "js/logic/wheel.js",
+  "js/logic/tower.js",
+  "js/logic/hilo.js",
+  "js/logic/gems.js",
+  "js/w2/lobby.js",
+  "js/w2/dice.js",
+  "js/w2/wheel.js",
+  "js/w2/tower.js",
+  "js/w2/hilo.js",
   "js/logic/achievements.js",
   "js/logic/blackjack.js",
   "js/logic/chips.js",

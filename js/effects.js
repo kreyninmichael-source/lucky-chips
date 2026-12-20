@@ -248,7 +248,8 @@
 
   // Big overlay celebrations. Resolves when finished (tap to skip after 1 second).
   let active = null;
-  function overlay({ title, amount, kind, seconds, dim = false, rays = false, countUp = false }) {
+  function overlay({ title, amount, kind, seconds, dim = false, rays = false, countUp = false, fmt = null }) {
+    const show = fmt || (n => LC.money(n));
     return new Promise(resolve => {
       const el = document.getElementById('celebrate');
       el.className = `celebrate show cel-${kind}${dim ? ' dim' : ''}`;
@@ -264,12 +265,12 @@
           const step = now => {
             const t = Math.min(1, (now - startT) / dur);
             const e = 1 - Math.pow(1 - t, 3);
-            amtEl.textContent = '+' + LC.money(t >= 1 ? amount : (amount * BigInt(Math.round(e * 1000))) / 1000n);
+            amtEl.textContent = '+' + show(t >= 1 ? amount : (amount * BigInt(Math.round(e * 1000))) / 1000n);
             if (t < 1) rafId = requestAnimationFrame(step);
           };
           rafId = requestAnimationFrame(step);
         } else {
-          amtEl.textContent = '+' + LC.money(amount);
+          amtEl.textContent = '+' + show(amount);
         }
       }
       let done = false;
@@ -299,8 +300,9 @@
   const setActive = obj => { active = obj; };
 
   // Pick the celebration for a round. ratio = returned / bet. Returns a promise for the queue.
-  function celebrate({ net, ratio, stage, jackpot = false, allIn = false }) {
+  function celebrate({ net, ratio, stage, jackpot = false, allIn = false, currency = 'chips' }) {
     if (net <= 0n) return Promise.resolve();
+    const fmt = currency === 'gems' ? n => LC.gems(n) : null; // World 2 wins are shown in Gems
     if (jackpot || allIn) {
       LC.sound.duck(true);
       LC.sound.play(allIn ? 'allin_win' : 'slots_jackpot');
@@ -308,25 +310,25 @@
       setTimeout(() => confetti({ count: 160 }), 900);
       coins({ seconds: 2.5, fill: true });
       shake('mega');
-      return overlay({ title: allIn ? 'ALL IN WIN!' : 'JACKPOT', amount: net, kind: 'jackpot', seconds: 4, dim: true, rays: true, countUp: true });
+      return overlay({ title: allIn ? 'ALL IN WIN!' : 'JACKPOT', amount: net, kind: 'jackpot', seconds: 4, dim: true, rays: true, countUp: true, fmt });
     }
     if (ratio >= LC.config.MEGA_WIN_AT) {
       LC.sound.duck(true);
       LC.sound.play('win_mega');
       coins({ seconds: 3, fill: true });
       shake('mega');
-      return overlay({ title: 'MEGA WIN', amount: net, kind: 'mega', seconds: 3.4, dim: true, countUp: true });
+      return overlay({ title: 'MEGA WIN', amount: net, kind: 'mega', seconds: 3.4, dim: true, countUp: true, fmt });
     }
     if (ratio >= LC.config.BIG_WIN_AT) {
       LC.sound.duck(true);
       LC.sound.play('win_big');
       coins({ seconds: 1.5 });
       shake('big');
-      return overlay({ title: 'BIG WIN', amount: net, kind: 'big', seconds: 2.2 });
+      return overlay({ title: 'BIG WIN', amount: net, kind: 'big', seconds: 2.2, fmt });
     }
     LC.sound.play('win_small');
     glow(stage);
-    floatWin('+' + LC.money(net), stage);
+    floatWin('+' + (fmt ? fmt(net) : LC.money(net)), stage);
     return Promise.resolve();
   }
 

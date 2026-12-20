@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="polish.css">
+  <link rel="stylesheet" href="world2.css">
 </head>
 <body data-screen="play" class="auth-mode">
 
@@ -62,6 +63,10 @@
   <main id="app">
     <!-- ===== PLAY TAB ===== -->
     <section class="screen" id="screen-play" data-tab="play">
+      <div class="world-switch" role="tablist" aria-label="Worlds">
+        <button class="ws-btn" data-nav="play" data-world-btn="1" role="tab"><span class="ws-ico" aria-hidden="true">🎰</span><span>Casino</span></button>
+        <button class="ws-btn" data-nav="world2" data-world-btn="2" role="tab"><span class="ws-ico" aria-hidden="true">🚀</span><span>Space Station</span></button>
+      </div>
       <!-- Lounge: your wallet, rank and level up top, then the games, then today's missions -->
       <div class="lounge-hero" id="playHero">
         <div class="lh-top">
@@ -112,6 +117,28 @@
         <p class="auth-error" id="bankErr" role="alert"></p>
       </div>
       <p class="muted bank-note" id="bankLock"></p>
+
+      <!-- V4: the Gem exchange (Gems are played in World 2, the Space Station) -->
+      <div class="panel gem-exchange" id="gemExchange">
+        <div class="card-head"><h2 class="card-title"><span class="gem-ico" aria-hidden="true"></span> Gem exchange</h2><small class="muted" id="gxRate">1 Gem = $100</small></div>
+        <div class="gx-balance"><span>You have</span><b id="gxGems">◆0</b><span class="muted" id="gxChips">Wallet $0</span></div>
+        <div class="seg gx-mode" id="gxMode">
+          <button class="seg-btn on" data-gx="buy">Chips → Gems</button>
+          <button class="seg-btn" data-gx="sell">Gems → Chips</button>
+        </div>
+        <div class="bank-quick" id="gxQuick">
+          <button class="btn btn-secondary" data-gxn="10">10</button>
+          <button class="btn btn-secondary" data-gxn="100">100</button>
+          <button class="btn btn-secondary" data-gxn="1000">1K</button>
+          <button class="btn btn-secondary" data-gxn="max">Max</button>
+        </div>
+        <div class="bank-custom">
+          <input class="auth-input" id="gxAmount" inputmode="numeric" placeholder="How many Gems" aria-label="How many Gems">
+          <button class="btn btn-main" id="gxGo">Swap</button>
+        </div>
+        <p class="muted gx-hint" id="gxHint"></p>
+        <p class="auth-error" id="gxErr" role="alert"></p>
+      </div>
     </section>
 
     <!-- ===== RANKS TAB ===== -->
@@ -305,6 +332,123 @@
         <div class="game-msg" id="plMsg" aria-live="polite"></div>
       </div>
       <div class="bet-panel" id="plinkoPanel"></div>
+    </section>
+
+    <!-- ===== WORLD 2: THE SPACE STATION (played with Gems) ===== -->
+    <section class="screen" id="screen-world2" data-tab="play">
+      <div class="world-switch" role="tablist" aria-label="Worlds">
+        <button class="ws-btn" data-nav="play" data-world-btn="1" role="tab"><span class="ws-ico" aria-hidden="true">🎰</span><span>Casino</span></button>
+        <button class="ws-btn" data-nav="world2" data-world-btn="2" role="tab"><span class="ws-ico" aria-hidden="true">🚀</span><span>Space Station</span></button>
+      </div>
+      <div class="w2-hero" id="w2Hero">
+        <div class="w2-hero-text">
+          <small class="w2-kicker">WORLD 2 · SPACE STATION</small>
+          <div class="w2-gems"><span class="gem-ico" aria-hidden="true"></span><b id="w2Gems">0</b></div>
+          <div class="w2-chips" id="w2Chips">Chips $0</div>
+        </div>
+        <div class="w2-actions">
+          <button class="lh-btn gold" data-nav="bank" data-bank-gems="1"><i data-icon="gem"></i><span>Get Gems</span></button>
+        </div>
+        <p class="w2-earn">Earn Gems by leveling up (+3), finishing missions (+25) and big wins in the Casino. Swap chips for Gems in the Bank.</p>
+      </div>
+      <h2 class="section-title">Games</h2>
+      <div class="game-list" id="w2Grid"></div>
+      <p class="fine-print">Gems are fake too. No real money, nothing to buy, no prizes.</p>
+    </section>
+
+    <!-- ===== DICE ===== -->
+    <section class="screen game-screen w2-game" id="screen-dice" data-game="dice">
+      <div class="game-top">
+        <button class="icon-btn" data-nav="world2" aria-label="Back to the Space Station"><i data-icon="arrow-left"></i></button>
+        <h1 class="game-title">Dice</h1>
+        <span class="w2-tag">◆ Gems</span>
+      </div>
+      <div class="game-stage panel w2-stage dice-stage" id="diceStage">
+        <div class="dice-roll" id="diceRoll" aria-live="polite">50.00</div>
+        <div class="dice-track" id="diceTrack">
+          <div class="dice-bar"><i class="dice-win" id="diceWin"></i></div>
+          <span class="dice-ball" id="diceBall" hidden></span>
+          <input type="range" id="diceTarget" min="2" max="98" step="1" value="50" aria-label="Target number">
+        </div>
+        <div class="dice-scale" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+        <div class="seg w2-seg" id="diceMode">
+          <button class="seg-btn" data-mode="under">Roll under</button>
+          <button class="seg-btn" data-mode="over">Roll over</button>
+        </div>
+        <div class="w2-stats">
+          <div><small>Win chance</small><b id="diceChance">50%</b></div>
+          <div><small>Pays</small><b id="diceMult">2.24×</b></div>
+          <div><small>Wins if</small><b id="diceRule">under 50.00</b></div>
+        </div>
+        <div class="game-msg" id="diceMsg" aria-live="polite"></div>
+      </div>
+      <div class="bet-panel" id="dicePanel"></div>
+    </section>
+
+    <!-- ===== PRIZE WHEEL ===== -->
+    <section class="screen game-screen w2-game" id="screen-wheel" data-game="wheel">
+      <div class="game-top">
+        <button class="icon-btn" data-nav="world2" aria-label="Back to the Space Station"><i data-icon="arrow-left"></i></button>
+        <h1 class="game-title">Prize Wheel</h1>
+        <span class="w2-tag">◆ Gems</span>
+      </div>
+      <div class="game-stage panel w2-stage wheel-stage" id="wheelStage">
+        <div class="seg w2-seg" id="wheelRisk">
+          <button class="seg-btn" data-risk="low">Low risk</button>
+          <button class="seg-btn" data-risk="medium">Medium</button>
+          <button class="seg-btn" data-risk="high">High risk</button>
+        </div>
+        <div class="wheel-wrap">
+          <span class="wheel-pointer" aria-hidden="true"></span>
+          <canvas id="wheelCanvas" width="560" height="560" aria-label="Prize wheel"></canvas>
+          <div class="wheel-hub" id="wheelHub">SPIN</div>
+        </div>
+        <div class="wheel-legend" id="wheelLegend"></div>
+        <div class="game-msg" id="wheelMsg" aria-live="polite"></div>
+      </div>
+      <div class="bet-panel" id="wheelPanel"></div>
+    </section>
+
+    <!-- ===== TOWER ===== -->
+    <section class="screen game-screen w2-game" id="screen-tower" data-game="tower">
+      <div class="game-top">
+        <button class="icon-btn" data-nav="world2" aria-label="Back to the Space Station"><i data-icon="arrow-left"></i></button>
+        <h1 class="game-title">Tower</h1>
+        <span class="w2-tag">◆ Gems</span>
+      </div>
+      <div class="game-stage panel w2-stage tower-stage" id="towerStage">
+        <div class="seg w2-seg" id="towerLevel">
+          <button class="seg-btn" data-level="easy">Easy</button>
+          <button class="seg-btn" data-level="medium">Medium</button>
+          <button class="seg-btn" data-level="hard">Hard</button>
+          <button class="seg-btn" data-level="expert">Expert</button>
+        </div>
+        <div class="tower" id="towerGrid"></div>
+        <div class="game-msg" id="towerMsg" aria-live="polite"></div>
+      </div>
+      <div class="bet-panel" id="towerPanel"></div>
+    </section>
+
+    <!-- ===== HI-LO ===== -->
+    <section class="screen game-screen w2-game" id="screen-hilo" data-game="hilo">
+      <div class="game-top">
+        <button class="icon-btn" data-nav="world2" aria-label="Back to the Space Station"><i data-icon="arrow-left"></i></button>
+        <h1 class="game-title">Hi-Lo</h1>
+        <span class="w2-tag">◆ Gems</span>
+      </div>
+      <div class="game-stage panel w2-stage hilo-stage" id="hiloStage">
+        <div class="hilo-history" id="hiloHistory" aria-label="Cards so far"></div>
+        <div class="hilo-table">
+          <div class="hilo-card" id="hiloCard"></div>
+          <div class="hilo-mult"><small>Cash out</small><b id="hiloMult">1.00×</b></div>
+        </div>
+        <div class="hilo-guess">
+          <button class="btn hilo-btn hi" id="hiloHi"><span>Higher or same</span><small id="hiloHiOdds"></small></button>
+          <button class="btn hilo-btn lo" id="hiloLo"><span>Lower or same</span><small id="hiloLoOdds"></small></button>
+        </div>
+        <div class="game-msg" id="hiloMsg" aria-live="polite"></div>
+      </div>
+      <div class="bet-panel" id="hiloPanel"></div>
     </section>
 
     <!-- ===== MINES ===== -->

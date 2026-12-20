@@ -4,6 +4,7 @@
 import { CONFIG } from '../config.js';
 import * as Mines from './logic/mines.js';
 import { createBetPanel } from './betpanel.js';
+import * as Lucky from './logic/allin.js';
 
 {
   const LC = window.LC;
@@ -96,6 +97,7 @@ import { createBetPanel } from './betpanel.js';
     // Cinematic or not is rolled first, on its own, before the mines are placed.
     cineRound = LC.cine.roll('mines', { allIn: allInRound });
     const next = Mines.startRound(bet, count());
+    if (allInRound) next.shieldUpTo = Lucky.minesShield(); // ALL IN: no boom while the cash-out is small
     const id = LC.startRound('mines', bet, save(next));
     if (!id) { allInRound = false; return; }
     panel.remember();

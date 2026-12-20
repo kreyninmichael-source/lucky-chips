@@ -3,6 +3,7 @@
 import { CONFIG } from '../config.js';
 import * as Slots from './logic/slots.js';
 import { createBetPanel } from './betpanel.js';
+import * as Lucky from './logic/allin.js';
 
 {
   const LC = window.LC;
@@ -162,7 +163,7 @@ import { createBetPanel } from './betpanel.js';
     // Cinematic or not is rolled first, on its own, so it never hints at the result.
     const cinematic = LC.cine.roll('slots', { allIn: allInRound });
     // The result is decided first and saved with the bet, then the reels land on it.
-    const result = forced || Slots.spin();
+    const result = forced || (allInRound ? Lucky.luckySlots(bet) : Slots.spin());
     const outcome = Slots.evaluate(result, bet);
     LC.state.stats.spins++;
     const roundId = LC.startRound('slots', bet, { result, payout: outcome.payout, jackpot: outcome.kind === 'jackpot' });

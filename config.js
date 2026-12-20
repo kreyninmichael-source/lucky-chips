@@ -100,6 +100,61 @@ export const CONFIG = {
   // ALL IN: XP for a winning ALL IN round is multiplied by this.
   ALL_IN_WIN_XP_MULT: 3,
 
+  // V4: ALL IN is lucky. V4.3 tuned it down so it stays a real risk (it makes money about 55-80% of the time).
+  // When you bet your whole wallet:
+  // - Lucky Draw: the game draws up to *_TRIES results and keeps the first one you win (the animation
+  //   plays that real result). Crash takes the best of CRASH_DRAWS rockets. Mines can't blow up until
+  //   your cash-out would be above MINES_SHIELD_UP_TO x (a cap, so 24 mines + 1 pick is never risk-free).
+  // - A win pays WIN_BONUS_PCT % more of its profit. A loss still gives back LOSS_REFUND_PCT % (the ALL IN Shield).
+  ALL_IN: {
+    SLOTS_TRIES: 4,
+    ROULETTE_TRIES: 2,
+    PLINKO_TRIES: 4,
+    BLACKJACK_TRIES: 2,
+    CRASH_DRAWS: 2,
+    MINES_SHIELD_UP_TO: 1.3,
+    WIN_BONUS_PCT: 25,
+    LOSS_REFUND_PCT: 25,
+    // World 2 games
+    DICE_TRIES: 2,
+    WHEEL_TRIES: 2,
+    TOWER_SHIELD_UP_TO: 1.3, // like Mines: no trap while the cash-out stays at or under this
+    HILO_SHIELD_UP_TO: 1.3, // a wrong guess is forgiven while the cash-out stays at or under this
+  },
+
+  // ===================================================================== V4: Gems and World 2
+  // Gems are the second currency. World 2 (the Space Station) is played with Gems.
+  GEMS: {
+    START: 50, // every player starts with this many
+    PER_LEVEL: 3, // earned for every level up
+    MISSION: 25, // earned for every daily mission finished
+    BIG_WIN: 10, // a World 1 win of BIG_WIN_AT x or more
+    MEGA_WIN: 40, // a World 1 win of MEGA_WIN_AT x or more
+    CHIPS_PER_GEM: 100, // the Bank exchange: 1 Gem = $100, both ways
+  },
+  // Dice: roll 0.00 to 99.99. Bet it lands under (or over) a number you pick; the less likely, the more it pays.
+  DICE: { RETURN: 1.06, MIN_TARGET: 2, MAX_TARGET: 98, DEFAULT_TARGET: 50 },
+  // Prize Wheel: 20 segments. Pays back about 105% to 108% at every risk.
+  WHEEL: {
+    RISKS: {
+      low: [1.5, 1.2, 0, 1.2, 1.2, 1.5, 1.2, 1.2, 0, 1.2, 1.5, 1.2, 1.2, 0, 1.2, 1.5, 1.2, 1.2, 1.2, 1.2],
+      medium: [0, 1.5, 0, 2, 0, 1.5, 3, 0, 1.5, 0, 2, 0, 0, 0, 3.5, 0, 1.5, 2, 0, 3],
+      high: [0, 0, 0, 0, 0, 0, 0, 0, 0, 21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    },
+    DEFAULT_RISK: 'medium',
+  },
+  // Tower: climb 8 floors by picking a safe door on each one. Cash out any time.
+  // After N floors you get RETURN x the fair odds of surviving N floors (106%).
+  TOWER: {
+    FLOORS: 8,
+    RETURN: 1.06,
+    LEVELS: { easy: { doors: 4, traps: 1 }, medium: { doors: 3, traps: 1 }, hard: { doors: 2, traps: 1 }, expert: { doors: 3, traps: 2 } },
+    DEFAULT_LEVEL: 'medium',
+  },
+  // Hi-Lo: guess if the next card is higher-or-same or lower-or-same (Ace low, King high, cards drawn from
+  // an endless deck). Each right guess multiplies the win by the fair odds; the cash-out is RETURN x that.
+  HILO: { RETURN: 1.06 },
+
   // Going broke: if the wallet AND the bank are both $0, the player gets this many chips.
   BROKE_GIFT: 500,
 
@@ -145,9 +200,9 @@ export const CONFIG = {
     // and the rank win bonus puts them in the player's favor. Number bets keep real wheel odds,
     // so covering every number can never make free money.
     ZERO_RETURNS_OUTSIDE: true,
-    // A spin you come out ahead on pays this much more of its profit (red: about 110%, one number: about 113%).
+    // A spin you come out ahead on pays this much more of its profit (red: about 107%, one number: about 109%).
     // It counts only the whole spin's profit, so betting both sides or covering every number never gets it.
-    WIN_BONUS_PCT: 20,
+    WIN_BONUS_PCT: 15,
     PAYOUTS: {
       straight: 35,
       split: 17,
@@ -166,7 +221,7 @@ export const CONFIG = {
   SLOTS: {
     WEIGHTS: [26, 22, 17, 14, 11, 10],
     PAY_3_OF_A_KIND: [6, 9, 15, 27, 50, 210],
-    PAY_FIRST_2: [3, 3, 4, 5, 6, 8], // with this, slots pay back about 120.6% (odds well in the player's favor)
+    PAY_FIRST_2: [3, 3, 4, 4, 5, 7], // with this, slots pay back about 116.9% (V4.3: a little less than 120.6%)
     JACKPOT_SYMBOL: 5,
     BET_STEPS: [1, 5, 10, 25, 50, 100, 250, 500, 1000],
   },
@@ -179,8 +234,8 @@ export const CONFIG = {
     DEALER_HITS_SOFT_17: false, // the dealer stands on all 17s
     DOUBLE_AFTER_SPLIT: true,
     DOUBLE_ONLY_ON: [], // [] = double on any first two cards. e.g. [10, 11] = only on those totals.
-    // These rules pay back about 112% with perfect play (odds in the player's favor).
-    WIN_BONUS_PCT: 12, // a round you come out ahead on pays 12% more of its profit
+    // These rules pay back about 108% with perfect play (odds in the player's favor).
+    WIN_BONUS_PCT: 8, // a round you come out ahead on pays 8% more of its profit
     MAX_HANDS: 4, // split up to 3 times
     RESPLIT_ACES: false,
   },
@@ -190,33 +245,33 @@ export const CONFIG = {
   // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 109.2%.
   PLINKO: {
     ROWS: 16,
-    MULTIPLIERS: [1000, 120, 25, 9, 4.3, 1.8, 0.55, 0.4, 0.35, 0.4, 0.55, 1.8, 4.3, 9, 25, 120, 1000],
+    MULTIPLIERS: [1000, 120, 25, 9, 4.2, 1.7, 0.5, 0.4, 0.3, 0.4, 0.5, 1.7, 4.2, 9, 25, 120, 1000], // about 111.5%
   },
 
   // ------------------------------------------------------------ mines
   // Payout after N safe tiles = (1 - house edge) x the fair odds of surviving N picks.
-  // The "house edge" is negative here, so the odds favor the player: from -14% with 1 mine
-  // to -16% with 24 mines (pays back 114% up to 116%; riskier boards pay more).
+  // The "house edge" is negative here, so the odds favor the player: from -10% with 1 mine
+  // to -12% with 24 mines (pays back 110% up to 112%; riskier boards pay more).
   MINES: {
     TILES: 25,
     MIN_MINES: 1,
     MAX_MINES: 24,
     DEFAULT_MINES: 3,
-    HOUSE_EDGE_FEWEST_MINES: -0.14,
-    HOUSE_EDGE_MOST_MINES: -0.16,
+    HOUSE_EDGE_FEWEST_MINES: -0.1,
+    HOUSE_EDGE_MOST_MINES: -0.12,
   },
 
   // ------------------------------------------------------------ crash
   // The rocket crashes at a random multiplier, picked before launch.
   // INSTANT_CRASH of rockets crash at 1.00x, so no cash-out target ever wins every time.
-  // Cashing out at X pays back RETURN at X: 114% up to 1.5x, rising to 118% at 10x and above
+  // Cashing out at X pays back RETURN at X: 110% up to 1.5x, rising to 114% at 10x and above
   // (odds in the player's favor; waiting longer is rewarded). Very small targets pay a little less,
   // because 2% of rockets crash at 1.00x (so no target wins every time).
   CRASH: {
     INSTANT_CRASH: 0.02,
-    RETURN_LOW: 1.14,
+    RETURN_LOW: 1.10,
     LOW_UNTIL: 1.5,
-    RETURN_HIGH: 1.18,
+    RETURN_HIGH: 1.14,
     HIGH_FROM: 10,
     MAX_MULTIPLIER: 10000,
     GROWTH_PER_SECOND: 0.12, // multiplier = e^(GROWTH x seconds): 2x after about 5.8 seconds

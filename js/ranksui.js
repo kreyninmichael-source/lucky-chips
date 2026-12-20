@@ -38,7 +38,7 @@ function render() {
         <small class="muted">You need both. Total chips = wallet + bank.</small>
       </div>`
     : `<div class="rh-next top"><b>You reached the top rank!</b><small class="muted">Nobody can go higher than ${r.name}.</small></div>`;
-  const keep = cur > 0 ? `<small class="rh-keep">${LC.icon('shield', { size: 14 })} Keep at least ${LC.money(r.chips)} in total to stay ${r.name}.</small>` : '';
+  const keep = cur > 0 ? `<small class="rh-keep">${LC.icon('shield', { size: 14 })} Ranks never go down: ${r.name} is yours to keep.</small>` : '';
 
   const best = s.stats.bestRank || 0;
   const list = TIERS.map((tier, ti) => {
