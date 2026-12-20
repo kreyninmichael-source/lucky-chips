@@ -266,6 +266,10 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Results are decided and saved before they are shown (a refresh can't change them); leaving mid-round cashes out. Code: js/logic/{gems,dice,wheel,tower,hilo}.js, js/w2/*.js, world2.css. Tests in the Gems group.
   - World 2 games are 2D for now (no 3D scenes yet).
 
+- **V4.3: a real risk again (your request: "the adrenaline of risk")**
+  - Lucky ALL IN toned down: fewer tries (Slots 4, Roulette 2, Plinko 4, Blackjack 2, Crash best of 2, Dice 2, Wheel 2); Mines, Tower and Hi-Lo only protected up to 1.3x; the ALL IN Shield gives back 25% (was 50%). ALL IN now makes money about 55-80% of the time (was 90-100%).
+  - Paybacks a little lower: Slots 116.9%, Plinko 111.5%, Crash 110-114%, Mines 110-112%, Blackjack about 108% (win bonus 8%), Roulette red about 107% (win bonus 15%). World 2: Dice, Tower and Hi-Lo 106%, Prize Wheel 105-108% (high risk top prize 21x).
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

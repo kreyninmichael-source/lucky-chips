@@ -99,7 +99,7 @@ export const GAME_INFO = {
   crash: { name: 'Crash', desc: 'Cash out before it crashes', bg: '#3d1a24', glow: '#FF8A3D', neon: '#FFA766' },
   // World 2: the Space Station (Gems)
   dice: { name: 'Dice', desc: 'Roll under or over · up to 56×', bg: '#0c2444', glow: '#7FE3FF', neon: '#7FE3FF' },
-  wheel: { name: 'Prize Wheel', desc: 'Spin for a multiplier · up to 23×', bg: '#2a1c06', glow: '#FFD36B', neon: '#FFD36B' },
+  wheel: { name: 'Prize Wheel', desc: 'Spin for a multiplier · up to 21×', bg: '#2a1c06', glow: '#FFD36B', neon: '#FFD36B' },
   tower: { name: 'Tower', desc: 'Climb 8 floors · up to 7,348×', bg: '#1b1240', glow: '#B69CFF', neon: '#B69CFF' },
   hilo: { name: 'Hi-Lo', desc: 'Higher or lower? Keep guessing', bg: '#3a0d2a', glow: '#FF8FC7', neon: '#FF8FC7' },
 };

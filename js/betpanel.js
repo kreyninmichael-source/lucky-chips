@@ -77,7 +77,7 @@ export function createBetPanel(root, opts) {
     <div class="bp-extra">${opts.extraHtml || ''}</div>
     <div class="bp-actions">
       <button class="btn btn-main bp-main"></button>
-      <button class="btn btn-allin bp-allin" title="ALL IN is lucky: the game tries a few times for a win, wins pay 25% more, and a loss gives half back"><span>ALL IN</span><small class="allin-sub">LUCKY</small></button>
+      <button class="btn btn-allin bp-allin" title="ALL IN is lucky: the game tries a few times for a win, wins pay 25% more, and a loss gives a quarter back"><span>ALL IN</span><small class="allin-sub">LUCKY</small></button>
     </div>`;
   const $ = s => root.querySelector(s);
   const amountEl = $('.bp-amount');

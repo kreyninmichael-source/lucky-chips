@@ -117,7 +117,7 @@ function paybackTests(game, exact, seedBase, mix = '') {
   const tests = [];
   if (exact !== null) {
     tests.push({
-      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'in the player’s favor on outside bets (about 109.7% on red)' : 'in the player’s favor (100–122%)'}${mix ? ' (' + mix + ')' : ''}`,
+      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'in the player’s favor on outside bets (about 107% on red)' : 'in the player’s favor (100–122%)'}${mix ? ' (' + mix + ')' : ''}`,
       run: () => ({ pass: inRange(exact, ...(game === 'roulette' ? [1.0, 1.14] : RANGE)), detail: `Exact: ${pct(exact)}` }),
     });
   }
@@ -281,7 +281,7 @@ export const TESTS = [
       return { pass: s.wallet <= 1000n && s.level === 1, detail: `Started with $1,000, ended with ${fmtFull(s.wallet)} at level ${s.level}` };
     },
   },
-  ...paybackTests('roulette', (18 * 22 + 10) / 370, 100), // $10 on red: a win returns $22 with the 20% win bonus, 0 gives the $10 back
+  ...paybackTests('roulette', (18 * (20 + Math.floor((10 * CONFIG.ROULETTE.WIN_BONUS_PCT) / 100)) + 10) / 370, 100), // $10 on red: a win returns $20 plus the win bonus on the $10 profit (whole chips, rounded down), 0 gives the $10 back
 
   // ---------------- wallet, XP, levels, big numbers
   {
@@ -664,7 +664,7 @@ export const TESTS = [
     }),
   },
   {
-    group: 'ALL IN', name: 'Lucky Draw: ALL IN makes money almost every time (20,000 rounds per game)',
+    group: 'ALL IN', name: 'Lucky Draw: ALL IN makes money more often than not, but not every time (20,000 rounds per game)',
     run: () => {
       const rng = createRng(4242);
       const N = 20000, bet = 1000n;
@@ -678,7 +678,7 @@ export const TESTS = [
         'Crash (2x)': rate(() => (Lucky.luckyCrashPoint(rng) >= 200 ? bet * 2n : 0n)),
         Blackjack: rate(() => { if (BJ.needsShuffle(shoe)) shoe = BJ.newShoe(rng); Lucky.luckyShoe(shoe, bet, rng); return BJ.autoPlayRound(shoe, bet, rng).totalPayout; }),
       };
-      return { pass: Object.values(r).every(x => x >= 0.85), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
+      return { pass: Object.values(r).every(x => x >= 0.5 && x <= 0.9), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
     },
   },
   {
@@ -726,18 +726,18 @@ export const TESTS = [
     }),
   },
   {
-    group: 'Gems', name: 'Every World 2 game pays back 112% to 115% (exact math)',
+    group: 'Gems', name: 'Every World 2 game pays back 104% to 110% (exact math)',
     run: () => {
       const r = {
         'Dice under 50': Dice.exactReturn(50, 'under'), 'Dice under 2': Dice.exactReturn(2, 'under'), 'Dice over 90': Dice.exactReturn(90, 'over'),
         ...Object.fromEntries(Wheel.RISKS.map(k => [`Wheel ${k}`, Wheel.exactReturn(k)])),
         ...Object.fromEntries(Tower.LEVELS().map(k => [`Tower ${k} (3 floors)`, Tower.exactReturn(k, 3)])),
       };
-      return { pass: Object.values(r).every(x => x >= 1.0 && x <= 1.16), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
+      return { pass: Object.values(r).every(x => x >= 1.04 && x <= 1.1), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
     },
   },
   {
-    group: 'Gems', name: 'Hi-Lo pays back about 112% whether you stop after 1, 3 or 5 right guesses (200,000 rounds each)',
+    group: 'Gems', name: 'Hi-Lo pays back about 106% whether you stop after 1, 3 or 5 right guesses (200,000 rounds each)',
     run: () => {
       const rng = createRng(909);
       const res = [1, 3, 5].map(k => {
@@ -749,7 +749,7 @@ export const TESTS = [
         }
         return Number((back * 10000n) / (1000n * BigInt(N))) / 10000;
       });
-      return { pass: res.every(x => x > 1.07 && x < 1.17), detail: res.map((x, i) => `stop after ${[1, 3, 5][i]}: ${(x * 100).toFixed(1)}%`).join(' · ') };
+      return { pass: res.every(x => x > 1.01 && x < 1.11), detail: res.map((x, i) => `stop after ${[1, 3, 5][i]}: ${(x * 100).toFixed(1)}%`).join(' · ') };
     },
   },
   {
@@ -769,7 +769,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Gems', name: 'ALL IN in World 2: Dice and the Wheel win almost always; Tower and Hi-Lo are protected up to 2× only',
+    group: 'Gems', name: 'ALL IN in World 2: Dice and the Wheel win most of the time; Tower and Hi-Lo are protected only up to 1.3×',
     run: () => {
       const rng = createRng(5150);
       const N = 20000;
@@ -785,12 +785,12 @@ export const TESTS = [
         const hr = Hilo.startRound(100n, rng);
         hr.shieldUpTo = Lucky.hiloShield();
         const g = hr.card.r <= 7 ? 'hi' : 'lo';
-        if (Hilo.nextMultiplier(hr, g) > 2) continue; // above the cap: not protected
+        if (Hilo.nextMultiplier(hr, g) > Lucky.hiloShield()) continue; // above the cap: not protected
         hTried++;
         if (Hilo.guess(hr, g, rng).right) h++;
       }
-      return { pass: d / N > 0.9 && w / N > 0.95 && t24 > 1100 && hTried > 500 && h === hTried,
-        detail: `Dice ${(100 * d / N).toFixed(1)}% · Wheel ${(100 * w / N).toFixed(1)}% · Tower expert first floor still traps ${t24}/2000 · Hi-Lo guesses paying 2× or less: right ${h}/${hTried}` };
+      return { pass: d / N > 0.65 && d / N < 0.9 && w / N > 0.65 && w / N < 0.95 && t24 > 1100 && hTried > 300 && h === hTried,
+        detail: `Dice ${(100 * d / N).toFixed(1)}% · Wheel ${(100 * w / N).toFixed(1)}% · Tower expert first floor still traps ${t24}/2000 · Hi-Lo guesses paying 1.3× or less: right ${h}/${hTried}` };
     },
   },
 
@@ -1009,7 +1009,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Crash', name: 'Exact payback: no target wins every time (2% instant crashes); 1.5x and up pay back 114–118%',
+    group: 'Crash', name: 'Exact payback: no target wins every time (2% instant crashes); 1.5x and up pay back 110–114%',
     run: () => {
       const targets = [101, 150, 200, 500, 1000, 10000];
       const r = targets.map(t => Crash.exactReturn(t));
