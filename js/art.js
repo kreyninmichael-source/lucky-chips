@@ -92,7 +92,7 @@ export const ART = {
 
 export const GAME_INFO = {
   slots: { name: 'Slots', desc: '3 reels · Jackpot pays 210×', bg: '#3a1c7a', glow: '#FFC83D' },
-  blackjack: { name: 'Blackjack', desc: 'Blackjack pays 2 to 1', bg: '#12704a', glow: '#2EE59D' },
+  blackjack: { name: 'Blackjack', desc: 'Blackjack pays 5 to 2', bg: '#12704a', glow: '#2EE59D' },
   roulette: { name: 'Roulette', desc: 'European wheel · 35 to 1', bg: '#5c1730', glow: '#FF4D6D' },
   plinko: { name: 'Plinko', desc: 'Drop the ball · Up to 1,000×', bg: '#123a73', glow: '#4FA8FF' },
   mines: { name: 'Mines', desc: 'Find gems, dodge mines', bg: '#2a1f6b', glow: '#9B5CFF' },

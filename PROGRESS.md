@@ -195,6 +195,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Simulator (1,000 players each): a typical normal player now reaches Gold 2 after a week (was Silver 4) and Diamond 2 after a month (was Platinum 3), with about $600K instead of $86K; fewer go broke (33% vs 40%); only 1.3% reach Emerald in the first month; nobody reaches Radiant.
   - Tried raising cashback and win bonuses too, but that made it much easier, not slightly, so they stay the same.
 
+- **V3.2: odds in the players' favor in every game (your request)**
+  - Slots 105.9% (pairs of common symbols pay a bit more) · Blackjack about 104% (a natural pays 5 to 2) · Plinko 104.7% (the 3 middle slots pay 0.25x instead of 0.2x) · Mines 104-106% · Crash 103-106%, and only 3% of rockets crash instantly (was 4%).
+  - Roulette: when the ball lands on 0, bets on the outside of the table come back (message "0 Green · your outside bets came back"; those chips stay on the table). Outside bets break even before rank bonuses and come out ahead with them. Number bets keep real wheel odds, so covering every number never makes free money, and red + black together earns no money and no XP.
+  - Onyx and Emerald need a bit more level, so Emerald stays rare (1% of normal players in the first month).
+  - Simulator (1,000 players each): a typical normal player reaches Gold 4 after a week ($18K) and Diamond 5 after a month; going broke drops from 33% to 19%; careful players never go broke; nobody reaches Radiant.
+  - The offline helper now checks with the server for fresh files, so after an update phones never mix old and new code.
+  - All tests pass, including the 1,000,000-round checks (Blackjack measured 103.6%); the 0 rule was checked in the browser.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

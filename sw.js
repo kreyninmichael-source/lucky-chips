@@ -1,7 +1,7 @@
 /* Lucky Chips service worker: lets the game be installed and played offline.
    Network first: when online you always get the newest files (and they are saved for later).
    When offline, the saved copies are used. Change VERSION to make every phone download a fresh copy. */
-const VERSION = 'v3.1-easier';
+const VERSION = 'v3.2-player-odds';
 const CACHE = `lucky-chips-${VERSION}`;
 
 // The files the game needs to start offline. (Paths are relative so it works in a GitHub Pages subfolder.)
@@ -78,7 +78,8 @@ const PRECACHE = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE)));
+  // cache: 'reload' = always get the newest files from the server (never an older copy the browser kept).
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PRECACHE.map(u => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', event => {
@@ -107,8 +108,9 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (req.method !== 'GET') return;
+  // 'no-cache' asks the server whether each file changed, so after an update old and new files never mix.
   event.respondWith(
-    fetch(req)
+    fetch(req.mode === 'navigate' ? req : new Request(req, { cache: 'no-cache' }))
       .then(res => {
         if (res.ok && res.type === 'basic') {
           const copy = res.clone();

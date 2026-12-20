@@ -83,12 +83,16 @@ export function validateBets(bets, wallet) {
 // Pick the winning pocket.
 export const spin = (rng = sharedRng) => rng.int(POCKETS);
 
+const OUTSIDE_TYPES = new Set(['dozen', 'column', 'red', 'black', 'odd', 'even', 'low', 'high']);
+
 // Total returned to the player for this result (winning bets + their winnings). Losing bets return 0.
 export function payout(bets, result) {
   let total = 0n;
   for (const [key, amt] of bets) {
     const spot = SPOTS.get(key);
-    if (!spot || !spot.numbers.includes(result)) continue;
+    if (!spot) continue;
+    if (result === 0 && CONFIG.ROULETTE.ZERO_RETURNS_OUTSIDE && OUTSIDE_TYPES.has(spot.type)) { total += amt; continue; } // 0: outside bets come back
+    if (!spot.numbers.includes(result)) continue;
     total += amt + amt * BigInt(payoutRatio(spot.type));
   }
   return total;
