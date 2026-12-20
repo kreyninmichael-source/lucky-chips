@@ -609,14 +609,14 @@ export const TESTS = [
     },
   },
   {
-    group: 'Bank', name: 'Going broke: offer a withdrawal if the bank has chips, otherwise a $100 gift (once)',
+    group: 'Bank', name: 'Going broke: offer a withdrawal if the bank has chips, otherwise the broke gift (once)',
     run: () => {
       const a = newState(0); a.bank = 500n;
       const b = newState(0);
       const offer = Player.brokeState(a);
       const gift = Player.giveBrokeGift(b);
       const again = Player.giveBrokeGift(b);
-      return { pass: offer === 'withdraw' && gift === 100n && again === 0n && b.wallet === 100n, detail: `Bank case: ${offer}. Empty case: +${fmtFull(gift)}` };
+      return { pass: offer === 'withdraw' && gift === BigInt(CONFIG.BROKE_GIFT) && again === 0n && b.wallet === BigInt(CONFIG.BROKE_GIFT), detail: `Bank case: ${offer}. Empty case: +${fmtFull(gift)}` };
     },
   },
   {

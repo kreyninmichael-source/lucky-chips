@@ -540,7 +540,7 @@ LC.allIn = {
 };
 
 // ------------------------------------------------------------------ going broke
-// Wallet empty + bank has chips: offer a withdrawal. Both empty: a $100 gift.
+// Wallet empty + bank has chips: offer a withdrawal. Both empty: the broke gift (CONFIG.BROKE_GIFT).
 let brokeShown = false;
 function checkBroke() {
   if (Object.keys(state.rounds || {}).length) return;
@@ -797,7 +797,7 @@ function show(name) {
   Sound.music(isGame(name) ? 'game' : 'lobby', LC.themes ? LC.themes.current() : 'classic');
   if (prev && screens[prev] && screens[prev].onHide) screens[prev].onHide();
   if (name === 'play') renderPlay();
-  // Opening a game with an empty wallet: offer a withdrawal (or the $100 gift).
+  // Opening a game with an empty wallet: offer a withdrawal (or the broke gift).
   if (isGame(name)) { brokeShown = false; checkBroke(); }
   if (name === 'me') renderMe();
   if (name === 'bank') renderBank();

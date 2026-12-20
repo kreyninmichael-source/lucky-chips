@@ -189,6 +189,12 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - All logic tests pass; the 24-step browser check passes; the banner was tested with a pretend new version.
   - Merged big_update into main and pushed to GitHub: the live site updates about a minute later.
 
+- **V3.1: slightly easier (your request)**
+  - Ranks Bronze through Diamond need about 15% fewer levels and chips (Onyx and up unchanged, so the top is just as hard).
+  - The out-of-chips gift is $200 (was $100).
+  - Simulator (1,000 players each): a typical normal player now reaches Gold 2 after a week (was Silver 4) and Diamond 2 after a month (was Platinum 3), with about $600K instead of $86K; fewer go broke (33% vs 40%); only 1.3% reach Emerald in the first month; nobody reaches Radiant.
+  - Tried raising cashback and win bonuses too, but that made it much easier, not slightly, so they stay the same.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

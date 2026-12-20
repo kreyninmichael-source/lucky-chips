@@ -53,11 +53,11 @@ export const CONFIG = {
     // first rank up in about 3 minutes, a rank up every 20-30 minutes on day 1, Gold in about a week,
     // Diamond in about a month; only the luckiest reach Emerald in the first month; Radiant 10 takes a year or more.
     { tier: 'Wood', levels: [1, 2, 10, 22, 32], chips: ['0', '0', '0', '0', '0'] },
-    { tier: 'Bronze', levels: [40, 52, 64, 76, 88], chips: ['600', '750', '900', '1_100', '1_400'] },
-    { tier: 'Silver', levels: [100, 108, 116, 124, 132], chips: ['1_800', '2_200', '2_600', '3_000', '3_500'] },
-    { tier: 'Gold', levels: [140, 170, 200, 235, 270], chips: ['4_000', '6_000', '9_000', '13_000', '18_000'] },
-    { tier: 'Platinum', levels: [310, 360, 410, 470, 540], chips: ['25_000', '40_000', '60_000', '90_000', '140_000'] },
-    { tier: 'Diamond', levels: [620, 680, 740, 800, 860], chips: ['250_000', '400_000', '650_000', '1_000_000', '1_600_000'] },
+    { tier: 'Bronze', levels: [34, 44, 54, 65, 75], chips: ['510', '640', '760', '900', '1_200'] },
+    { tier: 'Silver', levels: [85, 92, 99, 105, 112], chips: ['1_500', '1_900', '2_200', '2_600', '3_000'] },
+    { tier: 'Gold', levels: [119, 144, 170, 200, 230], chips: ['3_400', '5_100', '7_600', '11_000', '15_300'] },
+    { tier: 'Platinum', levels: [264, 306, 348, 400, 459], chips: ['21_200', '34_000', '51_000', '76_500', '119_000'] },
+    { tier: 'Diamond', levels: [527, 578, 629, 680, 731], chips: ['210_000', '340_000', '550_000', '850_000', '1_350_000'] },
     { tier: 'Onyx', levels: [900, 940, 980, 1020, 1060], chips: ['3_000_000', '6_000_000', '12_000_000', '25_000_000', '50_000_000'] },
     { tier: 'Emerald', levels: [1100, 1300, 1500, 1750, 2000], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
     { tier: 'Ascendant', levels: [2300, 2650, 3000, 3400, 3800], chips: ['10_000_000_000', '30_000_000_000', '80_000_000_000', '200_000_000_000', '500_000_000_000'] },
@@ -101,7 +101,7 @@ export const CONFIG = {
   ALL_IN_WIN_XP_MULT: 3,
 
   // Going broke: if the wallet AND the bank are both $0, the player gets this many chips.
-  BROKE_GIFT: 100,
+  BROKE_GIFT: 200,
 
   // ------------------------------------------------------------ shop (cosmetics only)
   // Prices by rarity. Every shop item uses the price of its rarity.
