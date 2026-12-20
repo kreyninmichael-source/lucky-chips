@@ -8,8 +8,8 @@ export function create(THREE, api) {
   const scene = new THREE.Scene();
   scene.environment = api.envMap();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  const HOME = new THREE.Vector3(0, 0.75, 11.6);
-  const LOOK = new THREE.Vector3(0, 0.45, 0);
+  const HOME = new THREE.Vector3(0, 0.85, 13.8);
+  const LOOK = new THREE.Vector3(0, 0.6, 0);
   camera.position.copy(HOME);
   camera.lookAt(LOOK);
 
@@ -233,7 +233,7 @@ export function create(THREE, api) {
     resize(w, h) {
       // Narrow views back the camera off so the whole machine fits.
       const aspect = w / h;
-      HOME.z = aspect < 1.6 ? 11.6 * (1.6 / Math.max(0.55, aspect)) : 11.6;
+      HOME.z = aspect < 1.6 ? 13.8 * (1.6 / Math.max(0.55, aspect)) : 13.8;
       if (!spinning) { camera.position.copy(HOME); camera.lookAt(LOOK); }
     },
     setDramatic(on) {

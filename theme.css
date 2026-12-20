@@ -162,6 +162,9 @@
   --haptic-win: 18;
   --haptic-big: 40;
 
+  /* ---------- V3.6: solid buttons use a deeper shade of the theme color, so pastel themes stay rich and readable ---------- */
+  --primary-solid: color-mix(in srgb, var(--primary) 72%, #140e36);
+
   /* ---------- V3 sleek frames ---------- */
   --frame-gold: linear-gradient(150deg, rgba(255, 236, 170, 0.9), rgba(255, 200, 61, 0.55) 30%, rgba(140, 90, 20, 0.35) 60%, rgba(255, 215, 110, 0.75));
   --frame-glow: 0 0 22px -6px rgba(255, 190, 60, 0.45);

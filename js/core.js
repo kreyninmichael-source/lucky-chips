@@ -743,6 +743,17 @@ function renderMissions() {
   card.innerHTML = `<div class="card-head"><h2 class="card-title">Daily missions</h2><small class="muted">New in ${fmtTime(left).replace(/:\d\d$/, '')}</small></div>${list}`;
 }
 
+const SHOW_LVL = 11; // level badges shown before "+N more"
+// "+N more" on the Me page shows every level badge (and "Show less" folds them again).
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.lvl-more');
+  if (!btn) return;
+  const row = btn.closest('.lvl-row');
+  const open = row.classList.toggle('all');
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? 'Show less' : `+${num(row.querySelectorAll('.lvl-old').length)} more`;
+});
+
 function renderMe() {
   const rank = Ranks.rankAt(state.rank);
   $('#meTitle').innerHTML = `${esc(account.displayName)} <span class="me-rank" data-nav="ranks" role="button" title="${rank.name}">${rankBadge(state.rank, { size: 30 })}<small>${rank.name}</small></span>`;
@@ -758,7 +769,8 @@ function renderMe() {
   $('#meBadges').innerHTML = `<div class="card-head"><h2 class="card-title">Rank badges</h2><small class="muted">${reached.length} / ${Ranks.TIERS.length}</small></div>
     <div class="badge-row tier-row">${rankRow}</div>
     <div class="card-head"><h2 class="card-title">Level badges</h2><small class="muted">Level 10, 25, 50, then every ${CONFIG.LEVEL_REWARD_EVERY}</small></div>
-    <div class="badge-row">${earned.map(b => `<span class="lvl-badge t${tier(b)}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`).join('')}
+    <div class="badge-row lvl-row">${earned.map((b, i) => `<span class="lvl-badge t${tier(b)}${i < earned.length - SHOW_LVL ? ' lvl-old' : ''}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`).join('')}
+    ${earned.length > SHOW_LVL ? `<button class="lvl-more" type="button" aria-expanded="false">+${num(earned.length - SHOW_LVL)} more</button>` : ''}
     ${next && next <= CONFIG.LEVELS.MAX ? `<span class="lvl-badge locked" title="Reach level ${num(next)}">${icon('lock', { size: 16 })}<small>${compactLevel(next)}</small></span>` : ''}</div>`;
   // Game medals: bronze at 100 rounds, silver at 1,000, gold at 10,000 in each game.
   const M = CONFIG.GAME_MEDALS;

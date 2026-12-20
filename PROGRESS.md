@@ -225,6 +225,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - **Neon chips** are the free default look. The old flat chips are still free in the shop as "Classic Chips"; the old epic Neon item became "Hyper Neon Chips" (the colors slowly cycle). Players who equipped another design keep it.
   - New dev page tools/art-preview.html shows every rank badge and game icon (not linked from the game).
 
+- **V3.6: seamless and clean**
+  - Buttons and "on" tabs use a deeper shade of the theme color, so pastel themes (like Winter's light blue) stay rich and readable.
+  - The Lounge card follows the theme's colors instead of always being purple.
+  - Stats: money amounts are the same size as the other numbers (a style was shrinking them); the per-game table shows the neon game icons.
+  - Me page: only the newest 11 level badges show, the rest behind "+N more".
+  - Slots: the camera sits a little further back so the sign and the bottom lights both fit.
+  - Tables have a slimmer rim. Bank card and Deposit use bank and piggy-bank icons (the vault icon looked like an X).
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.
