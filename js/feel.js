@@ -32,7 +32,7 @@ LC.feel = {
   init() {
     // One listener for the whole page: pointerdown answers before the click lands.
     document.addEventListener('pointerdown', e => {
-      const t = e.target.closest('.btn, .chip, .mtile, .bcell, .tile, .icon-btn, .tab');
+      const t = e.target.closest('.btn, .chip, .mtile, .bcell, .tile, .game-row, .lh-btn, .icon-btn, .tab');
       if (!t || t.disabled) return;
       haptic('tap');
       if (t.classList.contains('chip') && t.closest('.bp-chips')) bump(t, 'chip-bump');

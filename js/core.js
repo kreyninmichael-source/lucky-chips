@@ -12,6 +12,7 @@ import * as Ranks from './logic/ranks.js';
 import { rankBadge, tierBadge, tierColor } from './rankart.js';
 import * as Sound from './sound.js';
 import { icon } from './icons.js';
+import { dialSvg, setDial } from './dial.js';
 
 const LC = (window.LC = window.LC || {});
 
@@ -141,6 +142,7 @@ function load(user, cloud) {
   // Old free-chip features are gone (no daily bonus, no refills).
   delete state.daily; delete state.lastRefill;
   if (!state.cosmetics || !state.cosmetics.owned) state.cosmetics = Shop.defaultCosmetics();
+  Shop.addFreeItems(state);
   Ranks.ensureRank(state); // a save from before ranks gets its rank quietly
   shownRank = null;
   Sound.setSettings(state.settings);
@@ -540,7 +542,7 @@ LC.allIn = {
 };
 
 // ------------------------------------------------------------------ going broke
-// Wallet empty + bank has chips: offer a withdrawal. Both empty: a $100 gift.
+// Wallet empty + bank has chips: offer a withdrawal. Both empty: the broke gift (CONFIG.BROKE_GIFT).
 let brokeShown = false;
 function checkBroke() {
   if (Object.keys(state.rounds || {}).length) return;
@@ -624,7 +626,8 @@ function renderHeader() {
   const max = Player.isMaxLevel(state);
   const need = Player.xpToNext(state.level);
   const frac = max ? 1 : Math.min(1, state.xp / need);
-  $('#tbRing').style.strokeDashoffset = String(119.38 * (1 - frac));
+  if (!$('#tbLevel .dial')) $('#tbLevel').insertAdjacentHTML('afterbegin', dialSvg());
+  setDial($('#tbLevel .dial'), frac, max);
   $('#tbLevelNum').textContent = max ? 'MAX' : shortLevel(state.level);
   $('#tbLevelNum').classList.toggle('long', !max && shortLevel(state.level).length > 3);
   $('#tbLevel').classList.toggle('max', max);
@@ -632,11 +635,23 @@ function renderHeader() {
   $('#tbLevel').title = max ? 'Max level' : `Level ${num(state.level)}: ${xpText(state.xp)} / ${xpText(need)} XP`;
   $('#tbLevel').dataset.full = max ? `Level ${num(CONFIG.LEVELS.MAX)} · MAX` : `Level ${num(state.level)} · ${xpText(state.xp)} / ${xpText(need)} XP`;
   $('#tbAvatar').textContent = (account.displayName || '?')[0].toUpperCase();
+  // Lounge card on the Play tab: the same numbers, bigger
+  if ($('#playHero')) {
+    $('#lhWallet').textContent = fmtFull(state.wallet);
+    $('#lhBank').textContent = `Bank ${fmtFull(state.bank)}`;
+    if (!$('#lhLevel .dial')) $('#lhLevel').insertAdjacentHTML('afterbegin', dialSvg());
+    setDial($('#lhLevel .dial'), frac, max);
+    $('#lhLevelNum').textContent = max ? 'MAX' : shortLevel(state.level);
+    $('#lhLevelNum').classList.toggle('long', max || shortLevel(state.level).length > 3);
+    $('#lhLevel').title = $('#tbLevel').dataset.full;
+    $('#lhXp').textContent = $('#tbLevel').dataset.full;
+  }
   if (shownRank !== state.rank) {
     shownRank = state.rank;
     $('#tbRank').innerHTML = `${rankBadge(state.rank, { size: 20 })}<small>${Ranks.rankAt(state.rank).name}</small>`;
     $('#tbRank').title = Ranks.rankAt(state.rank).name;
     $('#tbAvatarRank').innerHTML = rankBadge(state.rank, { size: 20 }); // phones: on the avatar (the name is hidden)
+    if ($('#lhRank')) $('#lhRank').innerHTML = `${rankBadge(state.rank, { size: 22 })}<span>${Ranks.rankAt(state.rank).name}</span>`;
   }
   const chestsWaiting = (state.cosmetics && state.cosmetics.chests) || 0;
   $('.tab[data-tab="me"]').classList.toggle('has-dot', chestsWaiting > 0);
@@ -723,8 +738,21 @@ function renderMissions() {
   }).join('');
   const now = new Date();
   const left = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
+  const done = state.missions.list.filter(m => m.done).length;
+  if ($('#lhMissionsTxt')) $('#lhMissionsTxt').textContent = `Missions ${done}/${state.missions.list.length}`;
   card.innerHTML = `<div class="card-head"><h2 class="card-title">Daily missions</h2><small class="muted">New in ${fmtTime(left).replace(/:\d\d$/, '')}</small></div>${list}`;
 }
+
+const SHOW_LVL = 11; // level badges shown before "+N more"
+// "+N more" on the Me page shows every level badge (and "Show less" folds them again).
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.lvl-more');
+  if (!btn) return;
+  const row = btn.closest('.lvl-row');
+  const open = row.classList.toggle('all');
+  btn.setAttribute('aria-expanded', String(open));
+  btn.textContent = open ? 'Show less' : `+${num(row.querySelectorAll('.lvl-old').length)} more`;
+});
 
 function renderMe() {
   const rank = Ranks.rankAt(state.rank);
@@ -741,7 +769,8 @@ function renderMe() {
   $('#meBadges').innerHTML = `<div class="card-head"><h2 class="card-title">Rank badges</h2><small class="muted">${reached.length} / ${Ranks.TIERS.length}</small></div>
     <div class="badge-row tier-row">${rankRow}</div>
     <div class="card-head"><h2 class="card-title">Level badges</h2><small class="muted">Level 10, 25, 50, then every ${CONFIG.LEVEL_REWARD_EVERY}</small></div>
-    <div class="badge-row">${earned.map(b => `<span class="lvl-badge t${tier(b)}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`).join('')}
+    <div class="badge-row lvl-row">${earned.map((b, i) => `<span class="lvl-badge t${tier(b)}${i < earned.length - SHOW_LVL ? ' lvl-old' : ''}" title="Level ${num(b)}"><b>${compactLevel(b)}</b></span>`).join('')}
+    ${earned.length > SHOW_LVL ? `<button class="lvl-more" type="button" aria-expanded="false">+${num(earned.length - SHOW_LVL)} more</button>` : ''}
     ${next && next <= CONFIG.LEVELS.MAX ? `<span class="lvl-badge locked" title="Reach level ${num(next)}">${icon('lock', { size: 16 })}<small>${compactLevel(next)}</small></span>` : ''}</div>`;
   // Game medals: bronze at 100 rounds, silver at 1,000, gold at 10,000 in each game.
   const M = CONFIG.GAME_MEDALS;
@@ -797,7 +826,7 @@ function show(name) {
   Sound.music(isGame(name) ? 'game' : 'lobby', LC.themes ? LC.themes.current() : 'classic');
   if (prev && screens[prev] && screens[prev].onHide) screens[prev].onHide();
   if (name === 'play') renderPlay();
-  // Opening a game with an empty wallet: offer a withdrawal (or the $100 gift).
+  // Opening a game with an empty wallet: offer a withdrawal (or the broke gift).
   if (isGame(name)) { brokeShown = false; checkBroke(); }
   if (name === 'me') renderMe();
   if (name === 'bank') renderBank();
@@ -825,7 +854,7 @@ function tick() {
 }
 
 // Every tap: the bounce animation and the bubble pop sound (chips play their own clack).
-const TAPPABLE = '.btn, .icon-btn, .tab, .tile, .me-btn, .theme-btn, .tb-wallet, .bcell, .mtile, .pw-eye';
+const TAPPABLE = '.btn, .icon-btn, .tab, .tile, .game-row, .lh-btn, .lh-rank, .me-btn, .theme-btn, .tb-wallet, .bcell, .mtile, .pw-eye';
 function onTap(e) {
   const el = e.target.closest(TAPPABLE);
   if (!el || el.disabled) return;

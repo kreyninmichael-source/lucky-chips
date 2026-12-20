@@ -31,10 +31,13 @@ export const CATALOG = [
   { id: 'back_gold', type: 'cardback', name: 'Gold Foil', rarity: 'epic', look: { a: '#ffd76a', b: '#d9a21b', dot: '#7a5208' } },
   { id: 'back_galaxy', type: 'cardback', name: 'Galaxy', rarity: 'legendary', look: { a: '#2a1a6b', b: '#ff4fd8', dot: '#ffffff' } },
   // chip designs (the chips in every bet panel and on the tables)
-  { id: 'chips_classic', type: 'chips', name: 'Classic Chips', rarity: 'common', free: true, look: { style: 'classic' } },
+  // V3.5: neon is the free default look (it keeps the old id, so everyone who had the default gets it);
+  // the old flat design is still free as "Classic Chips".
+  { id: 'chips_flat', type: 'chips', name: 'Classic Chips', rarity: 'common', free: true, look: { style: 'classic' } },
+  { id: 'chips_classic', type: 'chips', name: 'Neon Chips', rarity: 'common', free: true, look: { style: 'neon' } },
   { id: 'chips_pastel', type: 'chips', name: 'Pastel Chips', rarity: 'common', look: { style: 'pastel' } },
   { id: 'chips_metal', type: 'chips', name: 'Metallic Chips', rarity: 'rare', look: { style: 'metal' } },
-  { id: 'chips_neon', type: 'chips', name: 'Neon Chips', rarity: 'epic', look: { style: 'neon' } },
+  { id: 'chips_neon', type: 'chips', name: 'Hyper Neon Chips', rarity: 'epic', look: { style: 'hyperneon' } },
   { id: 'chips_diamond', type: 'chips', name: 'Diamond Chips', rarity: 'legendary', look: { style: 'diamond' } },
   // avatar frames (around your initial in the top bar)
   { id: 'frame_none', type: 'frame', name: 'No Frame', rarity: 'common', free: true, look: { style: 'none' } },
@@ -61,6 +64,12 @@ export function defaultCosmetics() {
     equipped[it.type] = it.id;
   }
   return { owned, equipped, chests: 0 };
+}
+
+// Older saves: hand out any free item added since (like Classic Chips in V3.5). Changes nothing else.
+export function addFreeItems(state) {
+  if (!state.cosmetics || !state.cosmetics.owned) return;
+  for (const it of CATALOG) if (it.free) state.cosmetics.owned[it.id] = true;
 }
 
 export const owns = (state, id) => !!(state.cosmetics && state.cosmetics.owned[id]);

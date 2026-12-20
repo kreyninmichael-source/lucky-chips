@@ -49,7 +49,7 @@ code { background: rgba(0, 0, 0, 0.3); padding: 1px 6px; border-radius: 6px; fon
 
 /* ---------- Buttons ---------- */
 .btn {
-  --btn-bg: var(--primary);
+  --btn-bg: var(--primary-solid);
   --btn-fg: #fff;
   position: relative;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -156,9 +156,7 @@ code { background: rgba(0, 0, 0, 0.3); padding: 1px 6px; border-radius: 6px; fon
 @keyframes walletDown { 40% { scale: 0.94; } }
 .tb-bank { margin-top: 3px; font-size: 0.78rem; font-weight: var(--weight-bold); color: var(--bank); }
 .tb-level { justify-self: end; position: relative; width: 46px; height: 46px; }
-.tb-level svg { width: 46px; height: 46px; transform: rotate(-90deg); }
-.ring-bg { fill: var(--panel); stroke: rgba(255, 255, 255, 0.12); stroke-width: 4; }
-.ring-fg { fill: none; stroke: var(--win); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 119.38; stroke-dashoffset: 119.38; transition: stroke-dashoffset 0.6s ease; }
+.tb-level .dial { position: absolute; inset: 0; width: 46px; height: 46px; }
 .tb-level-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--font-display); font-size: 1.05rem; }
 .tb-level.max .tb-level-num { font-size: 0.7rem; color: var(--gold); }
 .chip-mini, .logo-chip {
@@ -227,7 +225,7 @@ body.in-game main { padding-bottom: 16px; }
 }
 .tile-art { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: var(--tile-bg, #2c2660); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 -18px 30px rgba(0, 0, 0, 0.25); }
 .tile-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255, 255, 255, 0.16), transparent 45%); pointer-events: none; }
-.tile:hover .tile-art svg { transform: scale(1.04); }
+@media (hover: hover) and (pointer: fine) { .tile:hover .tile-art svg { transform: scale(1.04); } }
 .tile-art svg { transition: transform 0.3s ease; }
 .tile-art svg { width: 100%; height: 100%; display: block; }
 .tile-name { font-family: var(--font-display); font-size: 1.45rem; margin: 10px 4px 0; }
@@ -246,7 +244,7 @@ body.in-game main { padding-bottom: 16px; }
 /* ---------- Me tab ---------- */
 .me-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .me-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 18px; min-height: 130px; text-align: left; transition: translate var(--t-tile), border-color var(--t-tile); }
-.me-btn:hover { translate: 0 -3px; border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .me-btn:hover { translate: 0 -3px; border-color: var(--accent); } }
 .me-btn .icon { width: 34px; height: 34px; color: var(--gold); }
 .me-btn b { font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; margin-top: auto; }
 .me-btn small { color: var(--text-2); }
@@ -326,7 +324,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
   transition: translate 0.12s ease, opacity 0.2s ease;
   overflow: hidden;
 }
-.chip:hover:not(:disabled) { translate: 0 -3px; }
+@media (hover: hover) and (pointer: fine) { .chip:hover:not(:disabled) { translate: 0 -3px; } }
 .chip:disabled { opacity: var(--chip-unaffordable-opacity); }
 .chip[data-v="1"] { --c: var(--chip-1); --s: var(--chip-1-stripe); --t: var(--chip-1-text); }
 .chip[data-v="5"] { --c: var(--chip-5); --s: var(--chip-5-stripe); --t: var(--chip-5-text); }
@@ -610,7 +608,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); height: 28px; }
 /* ---------- Overlays ---------- */
 #fxCanvas { position: fixed; inset: 0; z-index: 66; pointer-events: none; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--dim); animation: fadeIn 0.2s ease; }
-.modal { width: 100%; max-width: 420px; max-height: calc(100vh - 32px); overflow-y: auto; padding: 20px; animation: popIn 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.modal { width: 100%; max-width: 420px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; padding: 20px; animation: popIn 0.25s cubic-bezier(0.2, 1.4, 0.4, 1); }
 .modal-title { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; margin: 0 0 10px; }
 .modal-content p { margin: 0 0 10px; color: var(--text-2); }
 .modal-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; }
@@ -998,7 +996,7 @@ body::before {
 
 /* ================= STEP 6: ranks ================= */
 .rank-badge { display: block; flex: none; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
-.rank-badge.rb-t10 .rb-rays { transform-origin: 32px 32px; animation: rays 14s linear infinite; }
+.rank-badge.rb-t10 .rb-rays { transform-origin: 32px 30px; animation: rays 14s linear infinite; }
 /* top bar: badge + rank name under the username */
 .rank-slot { display: flex; align-items: center; gap: 4px; font-size: 0.74rem; font-weight: var(--weight-bold); color: var(--text-2); white-space: nowrap; }
 .rank-slot.rank-pop .rank-badge { animation: rankPop var(--t-rank-division) cubic-bezier(0.2, 1.4, 0.4, 1); }

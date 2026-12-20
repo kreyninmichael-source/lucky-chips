@@ -132,9 +132,38 @@ function envMap() {
   return envTex;
 }
 
+// A soft round light texture, shared by every scene, for glowing halos around bright things
+// (bulbs, gems, the ball, flames). Additive sprites or points with it look like light blooming.
+let glowTex = null;
+function glowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)');
+  gr.addColorStop(0.18, 'rgba(255,255,255,0.75)');
+  gr.addColorStop(0.45, 'rgba(255,255,255,0.22)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  glowTex = new THREE.CanvasTexture(c);
+  glowTex.colorSpace = THREE.SRGBColorSpace;
+  return glowTex;
+}
+// A glowing halo sprite: api.glow(color, size). Add it to the scene or to an object.
+function glow(color = 0xffffff, size = 1, opacity = 1) {
+  const m = new THREE.SpriteMaterial({ map: glowTexture(), color: new THREE.Color(color), transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  const sp = new THREE.Sprite(m);
+  sp.scale.setScalar(size);
+  return sp;
+}
+
 function makeApi(game) {
   return {
     envMap,
+    glowTexture,
+    glow,
     game,
     get quality() { return quality(); },
     color, time, times, tween, wait, slowmo,
@@ -211,6 +240,8 @@ async function mount(game, stage) {
     if (!stage.closest('.screen.active')) return null; // the player left the game while it was loading
     entry.host.appendChild(renderer.domElement);
     stage.classList.add('use-3d');
+    // A camera left mid-move (e.g. the player left during a cinematic) goes back to its normal spot.
+    if (typeof entry.s.home === 'function') { try { entry.s.home(); } catch (e) { console.warn(e); } }
     current = game;
     resize(entry);
     ensureLoop();
@@ -235,6 +266,7 @@ function resize(entry) {
   const w = Math.max(1, entry.host.clientWidth);
   const h = Math.max(1, entry.host.clientHeight);
   renderer.setSize(w, h, false);
+  bloomSize(w, h);
   renderer.domElement.style.width = w + 'px';
   renderer.domElement.style.height = h + 'px';
   if (entry.s.camera.isPerspectiveCamera) { entry.s.camera.aspect = w / h; entry.s.camera.updateProjectionMatrix(); }
@@ -273,6 +305,104 @@ function tintLights(scene, now) {
 }
 LC.on && LC.on('theme', () => readTint());
 
+// ------------------------------------------------------------ bloom (High graphics only)
+// Bright things (bulbs, gold, gems, flames, the winning pocket) get a soft glow, like real casino lights.
+// The scene is drawn into an off-screen picture, its brightest parts are blurred at half size,
+// and the glow is added back on top. If anything about it fails, the game simply draws without it.
+let bloom = null;
+let bloomBroken = false;
+const BLOOM = { threshold: 0.9, strength: 0.8, radius: 1.6 };
+function quadMaterial(fragment, uniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: fragment,
+    depthTest: false, depthWrite: false,
+  });
+}
+function makeBloom() {
+  const opts = { type: THREE.HalfFloatType };
+  const b = {
+    scene: new THREE.WebGLRenderTarget(1, 1, { ...opts, samples: 4 }),
+    a: new THREE.WebGLRenderTarget(1, 1, opts),
+    b: new THREE.WebGLRenderTarget(1, 1, opts),
+    cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+    quadScene: new THREE.Scene(),
+  };
+  b.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+  b.quad.frustumCulled = false;
+  b.quadScene.add(b.quad);
+  b.bright = quadMaterial(`uniform sampler2D tSrc; uniform float uThreshold; varying vec2 vUv;
+    void main() { vec4 c = texture2D(tSrc, vUv); float l = max(c.r, max(c.g, c.b));
+      float k = smoothstep(uThreshold, uThreshold + 0.35, l); gl_FragColor = vec4(c.rgb * k, 1.0); }`,
+    { tSrc: { value: null }, uThreshold: { value: BLOOM.threshold } });
+  b.blur = quadMaterial(`uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;
+    void main() { vec3 c = texture2D(tSrc, vUv).rgb * 0.2270270;
+      c += texture2D(tSrc, vUv + uDir * 1.3846154).rgb * 0.3162162; c += texture2D(tSrc, vUv - uDir * 1.3846154).rgb * 0.3162162;
+      c += texture2D(tSrc, vUv + uDir * 3.2307692).rgb * 0.0702703; c += texture2D(tSrc, vUv - uDir * 3.2307692).rgb * 0.0702703;
+      gl_FragColor = vec4(c, 1.0); }`,
+    { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+  b.mix = quadMaterial(`uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uStrength; varying vec2 vUv;
+    void main() { vec4 sc = texture2D(tScene, vUv); vec3 bl = texture2D(tBloom, vUv).rgb * uStrength;
+      vec3 col = sc.rgb + bl;
+      float a = clamp(sc.a + max(bl.r, max(bl.g, bl.b)), 0.0, 1.0);
+      gl_FragColor = vec4(col, a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+    { tScene: { value: null }, tBloom: { value: null }, uStrength: { value: BLOOM.strength } });
+  b.mix.toneMapped = true;
+  b.mix.transparent = true;
+  b.mix.premultipliedAlpha = true;
+  return b;
+}
+function bloomSize(w, h) {
+  if (!bloom) return;
+  const pr = renderer.getPixelRatio();
+  bloom.scene.setSize(Math.max(1, Math.round(w * pr)), Math.max(1, Math.round(h * pr)));
+  const hw = Math.max(1, Math.round(w * pr / 2)), hh = Math.max(1, Math.round(h * pr / 2));
+  bloom.a.setSize(hw, hh);
+  bloom.b.setSize(hw, hh);
+  bloom.w = hw; bloom.h = hh;
+}
+function pass(material, target) {
+  bloom.quad.material = material;
+  renderer.setRenderTarget(target);
+  renderer.render(bloom.quadScene, bloom.cam);
+}
+function renderWithBloom(scene, camera) {
+  if (!bloom) { bloom = makeBloom(); const sz = new THREE.Vector2(); renderer.getSize(sz); bloomSize(sz.x, sz.y); }
+  const clear = new THREE.Color(); renderer.getClearColor(clear);
+  const alpha = renderer.getClearAlpha();
+  renderer.setRenderTarget(bloom.scene);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.render(scene, camera);
+  bloom.bright.uniforms.tSrc.value = bloom.scene.texture;
+  pass(bloom.bright, bloom.a);
+  for (let i = 0; i < 2; i++) {
+    bloom.blur.uniforms.tSrc.value = bloom.a.texture;
+    bloom.blur.uniforms.uDir.value.set(BLOOM.radius / bloom.w, 0);
+    pass(bloom.blur, bloom.b);
+    bloom.blur.uniforms.tSrc.value = bloom.b.texture;
+    bloom.blur.uniforms.uDir.value.set(0, BLOOM.radius / bloom.h);
+    pass(bloom.blur, bloom.a);
+  }
+  bloom.mix.uniforms.tScene.value = bloom.scene.texture;
+  bloom.mix.uniforms.tBloom.value = bloom.a.texture;
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(clear, alpha);
+  renderer.clear();
+  pass(bloom.mix, null);
+}
+function freeBloom() {
+  if (!bloom) return;
+  [bloom.scene, bloom.a, bloom.b].forEach(t => t.dispose());
+  [bloom.bright, bloom.blur, bloom.mix].forEach(m => m.dispose());
+  bloom.quad.geometry.dispose();
+  bloom = null;
+}
+
 // ------------------------------------------------------------ frame loop
 function ensureLoop() {
   if (rafId) return;
@@ -290,7 +420,10 @@ function frame(now) {
     try {
       if (e.s.update) e.s.update(dt, realDt);
       tintLights(e.s.scene, now);
-      renderer.render(e.s.scene, e.s.camera);
+      if (quality() === 'high' && !bloomBroken) {
+        try { renderWithBloom(e.s.scene, e.s.camera); }
+        catch (err) { bloomBroken = true; renderer.setRenderTarget(null); console.warn('Lucky Chips: glow effect off.', err); renderer.render(e.s.scene, e.s.camera); }
+      } else renderer.render(e.s.scene, e.s.camera);
     } catch (err) {
       console.warn('Lucky Chips: a 3D frame failed.', err);
     }
@@ -332,12 +465,16 @@ LC.three3d = {
   setSkip(on) { skipFlag = !!on; if (on) timeScale = 1; },
   slowmo,
   get timeScale() { return timeScale; },
+  // Testing helper: LC.three3d.glow(false) draws without the glow effect.
+  glow(on) { bloomBroken = !on; return on; },
   // Quality changed in Settings: renderer options depend on it, so start fresh.
   reset() {
     for (const [, e] of scenes) { e.stage.classList.remove('use-3d'); try { e.s.dispose && e.s.dispose(); } catch { /* ignore */ } }
     scenes.clear();
     current = null;
     if (envTex) { envTex.dispose(); envTex = null; }
+    freeBloom();
+    if (glowTex) { glowTex.dispose(); glowTex = null; }
     if (renderer) { renderer.dispose(); renderer.domElement.remove(); renderer = null; }
     failed = false;
   },

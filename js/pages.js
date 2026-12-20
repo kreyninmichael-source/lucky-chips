@@ -1,4 +1,5 @@
 /* Lucky Chips: stats, achievements and leaderboard pages. */
+import { gameIcon } from './art.js';
 {
   const LC = window.LC;
   const { esc, num } = LC;
@@ -25,7 +26,7 @@
       const wr = pct(g.wins, g.rounds);
       const gnet = g.won - g.lost;
       return `<tr>
-        <td>${LC.icon(ICONS[k])}${LC.GAMES[k]}</td>
+        <td><span class="st-game">${gameIcon(k, 'xs')}${LC.GAMES[k]}</span></td>
         <td>${num(g.rounds)}</td>
         <td>${num(g.wins)} / ${num(g.losses)} / ${num(g.pushes)}</td>
         <td><div class="wr"><span class="wr-bar"><i style="width:${wr}%"></i></span>${g.rounds ? wr + '%' : '—'}</div></td>

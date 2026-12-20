@@ -315,3 +315,237 @@ html { background: radial-gradient(120% 90% at 50% 30%, var(--bg-bottom), var(--
 .slot-machine.won .slot-marquee span { animation: marqueeWin 0.4s var(--ease-spring) 2 alternate; display: inline-block; }
 @keyframes marqueeWin { to { scale: 1.08; filter: brightness(1.3); } }
 .card.deal { animation-timing-function: var(--ease-out); }
+
+/* =================================================================== V3: sleeker look */
+/* Game tiles: the real 3D game as the picture, a thin gold frame, the picture grows a little on hover */
+.tile {
+  border: 1px solid transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--frame-gold) border-box;
+  box-shadow: var(--shadow-panel), var(--frame-glow);
+}
+.tile-art { background: #0c0a1c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.tile-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; transition: transform var(--t-tile-zoom) var(--ease-out); }
+.tile-art::after { z-index: 2; background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), transparent 35%, transparent 60%, rgba(8, 6, 24, 0.55)); }
+.tile-art::before { z-index: 3; }
+@media (hover: hover) and (pointer: fine) { .tile:hover .tile-shot { transform: scale(var(--tile-zoom)); } }
+.tile-tag { z-index: 4; }
+.tile-name { letter-spacing: 0.01em; }
+
+/* Game areas: 3D scenes get rounded corners, a thin gold frame and a soft dark edge */
+.use-3d .three-host { border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 210, 110, 0.35), 0 18px 40px -16px rgba(0, 0, 0, 0.7), var(--frame-glow); }
+.use-3d .three-host::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(6, 4, 18, 0.55) 100%); }
+#crashStage .three-host, #bjTable > .three-host { box-shadow: none; }
+#crashStage .three-host::after, #bjTable > .three-host::after { background: radial-gradient(120% 90% at 50% 45%, transparent 60%, rgba(6, 4, 18, 0.45) 100%); }
+
+/* Bet panel and top bar: the same thin gold edge */
+.bet-panel { border: 1px solid transparent; background: linear-gradient(var(--glass), var(--glass)) padding-box, var(--frame-gold) border-box; }
+.tb-wallet { border-color: rgba(255, 210, 110, 0.4); }
+
+/* Buttons: slimmer, glossier */
+.btn { --btn-shadow: 4px; }
+.btn-main, .btn-allin { box-shadow: 0 4px 0 color-mix(in srgb, var(--btn-bg) 60%, #000), 0 10px 24px -10px color-mix(in srgb, var(--btn-bg) 70%, transparent); }
+.btn-allin { box-shadow: 0 4px 0 #a3233d, 0 10px 24px -10px rgba(255, 90, 90, 0.7); }
+
+/* =================================================================== V3.5: the looks you picked */
+/* ---- Glowing level dial (top bar and the Lounge card) ---- */
+.dial { overflow: visible; filter: drop-shadow(0 0 2.5px color-mix(in srgb, var(--win) 70%, transparent)); }
+.dial-tick { fill: rgba(255, 255, 255, 0.13); transition: fill 260ms var(--ease-out); }
+.dial-tick.on { fill: var(--win); }
+.dial-tick.next { animation: dialNext 1.4s ease-in-out infinite; }
+@keyframes dialNext { 50% { fill: color-mix(in srgb, var(--win) 55%, transparent); } }
+.dial.max { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--gold) 75%, transparent)); }
+.dial.max .dial-tick { fill: var(--gold); }
+.tb-level::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #2a2160, #120c2a 75%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.tb-level-num { z-index: 1; }
+
+/* ---- Neon game icons ---- */
+.gicon { position: relative; z-index: 1; flex: none; display: grid; place-items: center; color: var(--gi);
+  width: 56px; height: 56px; border-radius: 16px;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--gi) 18%, #0b0618), #0b0618 72%);
+  border: 1px solid color-mix(in srgb, var(--gi) 45%, transparent);
+  box-shadow: 0 0 16px -5px var(--gi), inset 0 0 12px -5px var(--gi);
+  transition: box-shadow var(--t-hover) ease, border-color var(--t-hover) ease; }
+.gicon svg { width: 74%; height: 74%; overflow: visible; filter: drop-shadow(0 0 1.2px currentColor) drop-shadow(0 0 5px color-mix(in srgb, currentColor 80%, transparent)); }
+.gicon-sm { width: 34px; height: 34px; border-radius: 10px; margin-right: 10px; vertical-align: middle; display: inline-grid; translate: 0 -3px; }
+.game-title { display: inline-flex; align-items: center; }
+
+/* ---- Lounge card ---- */
+.lounge-hero { position: relative; overflow: hidden; padding: 18px 18px 16px; margin-bottom: 4px; border-radius: 22px;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 42%, transparent), transparent 55%) padding-box,
+    radial-gradient(90% 120% at 100% 110%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%) padding-box,
+    linear-gradient(150deg, color-mix(in srgb, var(--panel) 70%, var(--primary) 30%), color-mix(in srgb, var(--bg-top) 80%, #000)) padding-box,
+    var(--frame-gold) border-box;
+  box-shadow: var(--shadow-panel), var(--frame-glow); }
+/* a soft sheen glides across once each time you open the Play tab */
+.lounge-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.09) 48%, transparent 60%); translate: -110% 0; }
+.screen.active .lounge-hero::after { animation: heroSheen 1.4s var(--ease-out) 0.25s both; }
+@keyframes heroSheen { to { translate: 110% 0; } }
+.lh-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lh-left { min-width: 0; }
+.lh-hello { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.lh-hello .hello { font-size: 1.15rem; font-family: var(--font-body); font-weight: var(--weight-bold); color: var(--text-2); text-shadow: none; }
+.lh-rank { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px 2px 4px; border-radius: 999px; border: 1px solid rgba(255, 210, 110, 0.35);
+  background: rgba(12, 8, 32, 0.45); color: var(--gold); font: inherit; font-size: 0.8rem; font-weight: var(--weight-bold); cursor: pointer;
+  transition: scale var(--t-press) var(--ease-out), border-color var(--t-hover) ease; }
+.lh-rank:active { scale: 0.96; }
+.lh-wallet { font-family: var(--font-display); font-size: clamp(2.1rem, 9vw, 3rem); line-height: 1.05; color: var(--gold); margin-top: 6px;
+  font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3), 0 0 26px rgba(255, 200, 61, 0.35); overflow-wrap: anywhere; }
+.lh-bank { color: var(--bank); font-size: 0.86rem; font-weight: var(--weight-bold); margin-top: 2px; }
+.lh-level { position: relative; flex: none; width: 84px; height: 84px; display: grid; place-items: center; }
+.lh-level .dial { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lh-level::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #2a2160, #120c2a 75%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+.lh-level-txt { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.lh-level-txt small { font-size: 0.52rem; letter-spacing: 0.14em; color: var(--text-2); font-weight: var(--weight-bold); }
+.lh-level-txt b { font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; margin-top: 2px; }
+.lh-level-txt b.long { font-size: 1.1rem; }
+@media (max-width: 420px) { .lh-btn { font-size: 0.88rem; gap: 5px; } .lh-btn svg { width: 15px; height: 15px; } }
+.lh-xp { margin-top: 8px; font-size: 0.74rem; color: var(--text-2); }
+.lh-actions { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.lh-btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; border-radius: 12px; cursor: pointer;
+  font-family: var(--font-display); font-size: 0.95rem; white-space: nowrap; color: #fff; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: scale var(--t-press) var(--ease-out), background-color var(--t-hover) ease; }
+.lh-btn svg { width: 17px; height: 17px; flex: none; }
+.lh-btn:active { scale: 0.97; }
+.lh-btn.gold { color: #3a1d00; border-color: transparent; background: linear-gradient(180deg, #ffe27a, #ffb020); box-shadow: 0 3px 0 #a8650a, 0 8px 18px -10px rgba(255, 176, 32, 0.9); }
+@media (hover: hover) and (pointer: fine) {
+  .lh-btn:not(.gold):hover { background: rgba(255, 255, 255, 0.14); }
+  .lh-rank:hover { border-color: rgba(255, 210, 110, 0.7); }
+}
+.missions-card { margin-top: 16px; scroll-margin: 90px; }
+.missions-card.flash { animation: missionFlash 1.2s var(--ease-out); }
+@keyframes missionFlash { 25% { box-shadow: 0 0 0 2px var(--gold), 0 0 28px -4px var(--gold); } }
+
+/* ---- Game list ---- */
+.game-list { display: grid; gap: 10px; }
+@media (min-width: 700px) { .game-list { grid-template-columns: repeat(2, 1fr); gap: 14px; } }
+.game-row { position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px; min-height: 86px; padding: 12px 14px;
+  border-radius: 18px; text-align: left; color: inherit; font: inherit; cursor: pointer; border: 1px solid transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box,
+    linear-gradient(150deg, color-mix(in srgb, var(--gi) 65%, transparent), rgba(255, 210, 110, 0.25) 45%, rgba(255, 255, 255, 0.06)) border-box;
+  box-shadow: var(--shadow-panel);
+  transition: scale var(--t-press) var(--ease-out), box-shadow var(--t-hover) ease, translate var(--t-hover) var(--ease-out); }
+.game-row:active { scale: 0.98; }
+.gr-shot { position: absolute; inset: 0 0 0 34%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%); mask-image: linear-gradient(90deg, transparent, #000 60%); }
+.gr-shot img { width: 100%; height: 100%; object-fit: cover; opacity: 0.62; transition: transform var(--t-tile-zoom) var(--ease-out), opacity var(--t-hover) ease; }
+.gr-text { position: relative; z-index: 1; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gr-name { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-size: 1.3rem; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7); }
+.gr-desc { font-size: 0.8rem; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); }
+.gr-name .tile-tag { position: static; padding: 2px 8px; font-size: 0.62rem; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3); }
+.gr-play { position: relative; z-index: 1; flex: none; padding: 8px 16px; border-radius: 12px; font-family: var(--font-display); font-size: 0.95rem;
+  color: var(--main-btn-text); background: var(--win); box-shadow: 0 3px 0 color-mix(in srgb, var(--win) 55%, #000), 0 8px 18px -8px var(--win); }
+@media (hover: hover) and (pointer: fine) {
+  .game-row:hover { translate: 0 -2px; box-shadow: var(--shadow-panel), 0 0 22px -8px var(--gi); }
+  .game-row:hover .gr-shot img { transform: scale(var(--tile-zoom)); opacity: 0.85; }
+  .game-row:hover .gicon { box-shadow: 0 0 22px -3px var(--gi), inset 0 0 14px -4px var(--gi); border-color: color-mix(in srgb, var(--gi) 75%, transparent); }
+}
+.screen.active .game-list > * { animation: rowIn 380ms var(--ease-out) both; }
+.screen.active .game-list > :nth-child(2) { animation-delay: 40ms; }
+.screen.active .game-list > :nth-child(3) { animation-delay: 75ms; }
+.screen.active .game-list > :nth-child(4) { animation-delay: 105ms; }
+.screen.active .game-list > :nth-child(5) { animation-delay: 130ms; }
+.screen.active .game-list > :nth-child(6) { animation-delay: 150ms; }
+@keyframes rowIn { from { opacity: 0; translate: 0 10px; } }
+@media (max-width: 380px) { .gicon:not(.gicon-sm) { width: 48px; height: 48px; } .gr-play { padding: 7px 12px; } .gr-name { font-size: 1.15rem; } }
+
+/* ---- Neon chips (the free default) and Hyper Neon (the shop's epic version: colors slowly cycle) ---- */
+:is([data-chips="neon"], [data-chips="hyperneon"]) .chip {
+  --nc: color-mix(in srgb, var(--c) 72%, #fff);
+  color: var(--nc);
+  background:
+    radial-gradient(circle closest-side, transparent 0 84%, var(--nc) 86% 92%, transparent 94%),
+    radial-gradient(circle closest-side, color-mix(in srgb, var(--nc) 22%, transparent), transparent 75%),
+    #0d0a20;
+  text-shadow: 0 0 4px var(--nc), 0 0 10px var(--nc);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--nc) 55%, transparent), inset 0 0 8px color-mix(in srgb, var(--nc) 35%, transparent), 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+/* the dashed inner ring */
+:is([data-chips="neon"], [data-chips="hyperneon"]) .chip::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(var(--nc) 0 9deg, transparent 9deg 22deg);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 64%, #000 65% 69%, transparent 70%);
+  mask: radial-gradient(circle closest-side, transparent 0 64%, #000 65% 69%, transparent 70%);
+  opacity: 0.8;
+}
+:is([data-chips="neon"], [data-chips="hyperneon"]) .chip[data-v="1"] { --nc: #f2f2ff; }
+:is([data-chips="neon"], [data-chips="hyperneon"]) .chip[data-v="100"] { --nc: #b69cff; }
+@media (hover: hover) and (pointer: fine) {
+  :is([data-chips="neon"], [data-chips="hyperneon"]) .chip:hover:not(:disabled) { box-shadow: 0 0 16px color-mix(in srgb, var(--nc) 80%, transparent), inset 0 0 10px color-mix(in srgb, var(--nc) 45%, transparent), 0 3px 0 rgba(0, 0, 0, 0.45); }
+}
+[data-chips="hyperneon"] .chip { animation: hyperHue 6s linear infinite; }
+@keyframes hyperHue { to { filter: hue-rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dial-tick { transition-delay: 0s !important; }
+  .dial-tick.next, [data-chips="hyperneon"] .chip, .screen.active .lounge-hero::after { animation: none; }
+  .screen.active .game-list > * { animation: fadeIn 200ms ease both; }
+}
+
+/* =================================================================== V3.6: seamless and clean */
+/* Solid buttons and the "on" segment use the deeper theme color (no more pastel blocks on Winter) */
+.btn-primary { --btn-bg: var(--primary-solid); }
+.seg-btn.on { background: var(--primary-solid); }
+.btn-secondary { --btn-bg: color-mix(in srgb, var(--panel-border) 80%, #fff 6%); }
+
+/* Stats: money amounts are as big as the other numbers (they were caught by the small caption style) */
+.stat-card b span, .stat-card b .money { color: inherit; font-size: inherit; }
+.stat-card { border: 1px solid var(--hairline-strong); background: var(--glass); box-shadow: var(--shadow-panel); }
+.stat-card small { letter-spacing: 0.08em; }
+.st-game { display: inline-flex; align-items: center; gap: 10px; }
+.gicon-xs { width: 28px; height: 28px; border-radius: 8px; }
+.gicon-xs svg { width: 78%; height: 78%; }
+
+/* Level badges: the newest ones, the rest behind "+N more" */
+.lvl-row:not(.all) .lvl-old { display: none; }
+.lvl-more { align-self: center; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--hairline-strong); background: rgba(255, 255, 255, 0.06);
+  color: var(--text); font: inherit; font-size: 0.85rem; font-weight: var(--weight-bold); cursor: pointer;
+  transition: background-color var(--t-hover) ease, scale var(--t-press) var(--ease-out); }
+.lvl-more:active { scale: 0.96; }
+@media (hover: hover) and (pointer: fine) { .lvl-more:hover { background: rgba(255, 255, 255, 0.12); } }
+.lvl-row.all .lvl-badge { animation: fadeIn 220ms ease both; }
+
+/* Tables: a slimmer rim with a fine gold line inside (any felt from the shop) */
+.felt { border-width: 6px; }
+
+/* One rhythm for headings and cards on every page */
+.page-title { margin: 4px 0 14px; }
+.section-h, .section-title { letter-spacing: 0.01em; }
+.panel { border-color: var(--hairline-strong); }
+
+/* =================================================================== V3.8: iPhone and iPad */
+/* No rubber-band pull on the whole page (the top bar and tab bar stay put, like an app) */
+html, body { overscroll-behavior-y: none; }
+/* Buttons, chips and cards are controls: a long press must not select their text or pop up a menu */
+.chip, .tab, .tile, .game-row, .lh-btn, .lh-rank, .bcell, .mtile, .me-btn, .seg-btn, .theme-btn, .tb-user, .tb-wallet, .tb-level, .lvl-more, .gicon, .gr-shot img {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.chip, .tab, .game-row, .lh-btn, .lh-rank, .bcell, .mtile, .me-btn, .seg-btn, .lvl-more, .tb-user, .tb-wallet, .tb-level { touch-action: manipulation; }
+/* Touch screens: every tap still gets a quick press (hover lifts only happen with a mouse or trackpad) */
+.chip:active:not(:disabled) { scale: 0.94; }
+.me-btn:active { scale: 0.98; }
+/* iPads and big screens: the Lounge and the game rows grow to use the space (phones keep the compact size) */
+@media (min-width: 700px) {
+  .lounge-hero { padding: 24px 26px 20px; border-radius: 26px; }
+  .lh-hello .hello { font-size: 1.3rem; }
+  .lh-rank { font-size: 0.9rem; padding: 3px 12px 3px 5px; }
+  .lh-wallet { font-size: 3.4rem; }
+  .lh-bank { font-size: 0.95rem; }
+  .lh-level { width: 108px; height: 108px; }
+  .lh-level::before { inset: 15px; }
+  .lh-level-txt b { font-size: 2.1rem; }
+  .lh-level-txt b.long { font-size: 1.4rem; }
+  .lh-xp { font-size: 0.82rem; }
+  .lh-actions { gap: 10px; margin-top: 16px; }
+  .lh-btn { padding: 13px 6px; font-size: 1.05rem; border-radius: 14px; }
+  .lh-btn svg { width: 19px; height: 19px; }
+  .game-row { min-height: 116px; padding: 16px 18px; gap: 18px; border-radius: 22px; }
+  .game-row .gicon:not(.gicon-sm) { width: 70px; height: 70px; border-radius: 20px; }
+  .gr-name { font-size: 1.6rem; }
+  .gr-desc { font-size: 0.92rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+  .gr-play { padding: 10px 22px; font-size: 1.08rem; border-radius: 14px; }
+  .section-title { font-size: 1.5rem; margin-top: 24px; }
+}

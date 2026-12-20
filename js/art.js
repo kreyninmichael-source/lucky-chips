@@ -91,11 +91,42 @@ export const ART = {
 };
 
 export const GAME_INFO = {
-  slots: { name: 'Slots', desc: '3 reels · Jackpot pays 210×', bg: '#3a1c7a', glow: '#FFC83D' },
-  blackjack: { name: 'Blackjack', desc: 'Blackjack pays 2 to 1', bg: '#12704a', glow: '#2EE59D' },
-  roulette: { name: 'Roulette', desc: 'European wheel · 35 to 1', bg: '#5c1730', glow: '#FF4D6D' },
-  plinko: { name: 'Plinko', desc: 'Drop the ball · Up to 1,000×', bg: '#123a73', glow: '#4FA8FF' },
-  mines: { name: 'Mines', desc: 'Find gems, dodge mines', bg: '#2a1f6b', glow: '#9B5CFF' },
-  crash: { name: 'Crash', desc: 'Cash out before it crashes', bg: '#3d1a24', glow: '#FF8A3D' },
+  slots: { name: 'Slots', desc: '3 reels · Jackpot pays 210×', bg: '#3a1c7a', glow: '#FFC83D', neon: '#C7A4FF' },
+  blackjack: { name: 'Blackjack', desc: 'Blackjack pays 5 to 2', bg: '#12704a', glow: '#2EE59D', neon: '#6FF2A8' },
+  roulette: { name: 'Roulette', desc: 'European wheel · 35 to 1', bg: '#5c1730', glow: '#FF4D6D', neon: '#FF7A95' },
+  plinko: { name: 'Plinko', desc: 'Drop the ball · Up to 1,000×', bg: '#123a73', glow: '#4FA8FF', neon: '#7FC0FF' },
+  mines: { name: 'Mines', desc: 'Find gems, dodge mines', bg: '#2a1f6b', glow: '#9B5CFF', neon: '#5FF0D0' },
+  crash: { name: 'Crash', desc: 'Cash out before it crashes', bg: '#3d1a24', glow: '#FF8A3D', neon: '#FFA766' },
 };
+
+/* Neon game icons (V3.5): glowing outlines drawn in the game's neon color (currentColor).
+   The glow itself is a CSS drop-shadow on .gicon svg, so there are no ids to clash. */
+const NEON = {
+  slots: `<rect x="5" y="13" width="31" height="27" rx="5"/><rect x="11" y="6" width="19" height="5" rx="2.5"/>
+    <rect x="9.5" y="18.5" width="22" height="14" rx="2.5"/><path d="M16.8 18.5v14M24.2 18.5v14" opacity=".55"/>
+    <path d="M11.6 22.5h3.4l-2 6M19 22.5h3.4l-2 6M26.4 22.5h3.4l-2 6"/>
+    <path d="M40 17v12"/><circle cx="40" cy="14" r="2.6"/><path d="M36 22h4" opacity=".55"/>`,
+  blackjack: `<g transform="rotate(-12 17 25)"><rect x="7.5" y="11" width="19" height="27" rx="3.5"/><path d="M11.5 17.5v-2.5l1.5-1.5 1.5 1.5v2.5M11.5 16h3"/>
+    <path d="M17 31.5c-3-2.7-5-4.3-5-6.3a2.5 2.5 0 0 1 5-1 2.5 2.5 0 0 1 5 1c0 2-2 3.6-5 6.3z"/></g>
+    <g transform="rotate(12 31 25)"><rect x="21.5" y="11" width="19" height="27" rx="3.5"/><path d="M25 13.5v4.5M25 15.8l2.6-2.3M25.6 15.4l2.2 2.6"/>
+    <path d="M31 21.5c3 3 5.5 4.8 5.5 7a2.4 2.4 0 0 1-4.3 1.4l.8 3h-4l.8-3a2.4 2.4 0 0 1-4.3-1.4c0-2.2 2.5-4 5.5-7z"/></g>`,
+  roulette: `<circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="10.5"/><circle cx="24" cy="24" r="3.4"/>
+    <path d="M24 13.5V7M24 41v-6.5M13.5 24H7M41 24h-6.5M16.6 16.6l-4.6-4.6M36 36l-4.6-4.6M16.6 31.4 12 36M36 12l-4.6 4.6"/>
+    <circle cx="35.5" cy="9.5" r="2.4" fill="currentColor"/>`,
+  plinko: `<circle cx="24" cy="7.5" r="3.4"/>
+    <g fill="currentColor" stroke="none">${[0, 1, 2, 3].map(r => Array.from({ length: r + 2 }, (_, i) => `<circle cx="${24 + (i - (r + 1) / 2) * 8}" cy="${15 + r * 6.6}" r="1.7"/>`).join('')).join('')}</g>
+    ${[0, 1, 2, 3, 4].map(i => `<rect x="${5.5 + i * 7.6}" y="39" width="6" height="4.5" rx="1.2"/>`).join('')}`,
+  mines: `<path d="M8 15.5 15 9h10l7 6.5-12 15z"/><path d="M8 15.5h24M15 9l5 21.5L25 9" opacity=".6"/>
+    <circle cx="31.5" cy="33" r="8"/><path d="M36.5 26.5l2.5-2.5"/><path d="M40 21.5c1.5-1.5 3-1 3.5.5" stroke-dasharray="1.5 2"/>
+    <path d="M28.5 30.5a3.5 3.5 0 0 1 3-1.5" opacity=".7"/>`,
+  crash: `<path d="M5 42c12 0 21-5 26-16"/><path d="M5 42c12 0 21-5 26-16V42z" fill="currentColor" stroke="none" opacity=".14"/>
+    <g transform="translate(34.5 16) rotate(38)"><path d="M0-11c4.5 4 4.5 12 3.4 16h-6.8C-4.5 1-4.5-7 0-11z"/><circle cy="-3" r="2"/>
+    <path d="M-3.4 2.5-7 8l3.5-1.5M3.4 2.5 7 8l-3.5-1.5"/><path d="M-1.6 7.5 0 12l1.6-4.5" opacity=".8"/></g>
+    <g fill="currentColor" stroke="none"><circle cx="10" cy="10" r="1"/><circle cx="20" cy="6" r=".8"/><circle cx="43" cy="31" r="1"/><circle cx="16" cy="22" r=".8"/></g>`,
+};
+export const GAME_ICON = Object.fromEntries(Object.entries(NEON).map(([g, body]) => [g,
+  `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`]));
+// A neon icon in its glowing dark tile. size: 'md' (lobby list) or 'sm' (game page titles).
+export const gameIcon = (g, size = 'md') => `<span class="gicon gicon-${size}" style="--gi:${GAME_INFO[g].neon}" aria-hidden="true">${GAME_ICON[g]}</span>`;
+
 export const NEW_GAMES = ['plinko', 'mines', 'crash'];

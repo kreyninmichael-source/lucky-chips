@@ -562,13 +562,14 @@ import { createBetPanel } from './betpanel.js';
     });
 
     // Losing chips fade away; winning chips stay lit. Then the table clears (Rebet puts the same bets back).
-    const losing = [...spinBets.keys()].filter(k => !winners.includes(k))
+    const returned = k => result === 0 && LC.config.ROULETTE.ZERO_RETURNS_OUTSIDE && ['dozen', 'column', 'red', 'black', 'odd', 'even', 'low', 'high'].includes((R.getSpot(k) || {}).type);
+    const losing = [...spinBets.keys()].filter(k => !winners.includes(k) && !returned(k))
       .map(k => els.board.querySelector(`[data-bet="${k}"] .bet-chip`));
     const net = LC.finishRound('roulette', payout, { stage: els.stage, allIn: allInRound, lostEls: losing, extra: { result }, xpBet: R.riskOf(spinBets) }, roundId);
     allInRound = false;
     if (net === null) { spinning = false; renderButtons(); return; }
     if (net > 0n) msg(describe(result), 'good');
-    else if (net === 0n && payout > 0n) msg('');
+    else if (net === 0n && payout > 0n) msg(result === 0 ? '0 Green · your outside bets came back' : '');
     else msg('');
     if (winners.length) setTimeout(() => LC.sound.play('chip_collect'), 300);
     // Winning chips pay out: coins fly from each winning spot to the wallet.

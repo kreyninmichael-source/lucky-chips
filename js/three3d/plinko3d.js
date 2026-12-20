@@ -96,6 +96,7 @@ export function create(THREE, api) {
 
   return {
     scene, camera, setMultipliers, drop,
+    home() { follow = null; camera.position.copy(HOME); camera.lookAt(0, 0, 0); },
     update(dt, realDt) {
       let changed = false;
       for (let i = 0; i < count; i++) {

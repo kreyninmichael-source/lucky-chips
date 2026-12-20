@@ -189,6 +189,63 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - All logic tests pass; the 24-step browser check passes; the banner was tested with a pretend new version.
   - Merged big_update into main and pushed to GitHub: the live site updates about a minute later.
 
+- **V3.1: slightly easier (your request)**
+  - Ranks Bronze through Diamond need about 15% fewer levels and chips (Onyx and up unchanged, so the top is just as hard).
+  - The out-of-chips gift is $200 (was $100).
+  - Simulator (1,000 players each): a typical normal player now reaches Gold 2 after a week (was Silver 4) and Diamond 2 after a month (was Platinum 3), with about $600K instead of $86K; fewer go broke (33% vs 40%); only 1.3% reach Emerald in the first month; nobody reaches Radiant.
+  - Tried raising cashback and win bonuses too, but that made it much easier, not slightly, so they stay the same.
+
+- **V3.2: odds in the players' favor in every game (your request)**
+  - Slots 105.9% (pairs of common symbols pay a bit more) · Blackjack about 104% (a natural pays 5 to 2) · Plinko 104.7% (the 3 middle slots pay 0.25x instead of 0.2x) · Mines 104-106% · Crash 103-106%, and only 3% of rockets crash instantly (was 4%).
+  - Roulette: when the ball lands on 0, bets on the outside of the table come back (message "0 Green · your outside bets came back"; those chips stay on the table). Outside bets break even before rank bonuses and come out ahead with them. Number bets keep real wheel odds, so covering every number never makes free money, and red + black together earns no money and no XP.
+  - Onyx and Emerald need a bit more level, so Emerald stays rare (1% of normal players in the first month).
+  - Simulator (1,000 players each): a typical normal player reaches Gold 4 after a week ($18K) and Diamond 5 after a month; going broke drops from 33% to 19%; careful players never go broke; nobody reaches Radiant.
+  - The offline helper now checks with the server for fresh files, so after an update phones never mix old and new code.
+  - All tests pass, including the 1,000,000-round checks (Blackjack measured 103.6%); the 0 rule was checked in the browser.
+
+- **V3.3: odds well in the players' favor (your request)**
+  - Measured over 1,000,000 rounds each: Slots 115% (pairs pay more) · Crash 110.6% (only 2% instant crashes) · Plinko 108.5% · Mines 108.6% · Blackjack 106.1% · Roulette 104.8% on red.
+  - Roulette and Blackjack: a round you come out ahead on pays a bonus on its profit (Roulette +10%, Blackjack +5%). It counts the whole round, so betting both sides or covering every number never gets it (covering all 37 numbers still loses 2.7%).
+  - Money grows fast now: a typical normal player has about $200K after a week and trillions after a month; only 3% go broke in the first week. Onyx and Emerald need more levels so Emerald stays rare (under 1% in the first month); nobody reaches Radiant (it needs level 10,000).
+  - All tests pass, including the 1,000,000-round checks.
+
+- **V3.4: sleeker graphics + slightly easier money (your request)**
+  - Glow effect on High graphics: bulbs, signs, gold, gems, flames and the winning pocket give off a soft light (Medium/phones skip it to stay fast).
+  - Lobby tiles show the real 3D games (pictures in assets/tiles/, made with tools/capture.html, a page not linked from the game), framed in thin gold; they grow a little on hover. The old drawings stay underneath in case a picture can't load.
+  - 3D game areas: rounded corners, a thin gold frame and a soft dark edge. Slimmer, glossier buttons; the bet panel has the gold edge too.
+  - Slots: a lit "LUCKY CHIPS" sign on the cabinet, glowing bulbs, deeper red 7s. Mines: beveled glossy tiles, glowing gems and bombs, a gold rim. Crash: a striped planet with a glowing atmosphere, nebula clouds, a glowing exhaust trail. Blackjack: real-looking card faces, a patterned "LC" card back, a burgundy shoe with a gold rim.
+  - Fixed: 3D Slots could show a different symbol on the payline than the one the game paid for (the reels turned the wrong way when lining up). Fixed: a camera left mid-move by a cinematic now goes back to its spot when the game opens.
+  - Money: the level-up bonus is 0.5% of your chips (was 0.3%) and the out-of-chips gift is $300 (was $200). Emerald needs a bit more level so it stays rare (0.5% in the first month).
+
+- **V3.5: the looks you picked from the design sheet (tools/design-options.html)**
+  - Rank badges are now faceted **crystals** (all 11 tiers): side shards from Silver, a sparkle from Platinum, a crown of shards at Onyx, a glow at Emerald, a halo at Ascendant, flames at Immortal, turning light rays at Radiant. Stars still show the division.
+  - **Neon game icons** (glowing outlines) in the lobby list and next to each game's title.
+  - **Lounge home page**: a big card with your chips, bank, rank and a level dial, quick buttons (Missions 2/3 glides down to today's missions, Bank, Shop), then a list of games over pictures of the real 3D games, then the missions.
+  - **Glowing level dial** in the top bar and on the Lounge card: 24 segments light up as XP fills, the next one pulses, all gold at max level.
+  - **Neon chips** are the free default look. The old flat chips are still free in the shop as "Classic Chips"; the old epic Neon item became "Hyper Neon Chips" (the colors slowly cycle). Players who equipped another design keep it.
+  - New dev page tools/art-preview.html shows every rank badge and game icon (not linked from the game).
+
+- **V3.6: seamless and clean**
+  - Buttons and "on" tabs use a deeper shade of the theme color, so pastel themes (like Winter's light blue) stay rich and readable.
+  - The Lounge card follows the theme's colors instead of always being purple.
+  - Stats: money amounts are the same size as the other numbers (a style was shrinking them); the per-game table shows the neon game icons.
+  - Me page: only the newest 11 level badges show, the rest behind "+N more".
+  - Slots: the camera sits a little further back so the sign and the bottom lights both fit.
+  - Tables have a slimmer rim. Bank card and Deposit use bank and piggy-bank icons (the vault icon looked like an X).
+
+- **V3.7: even easier to make money**
+  - Paybacks: Slots 120.6% (was 114.5%), Plinko 115.6% (was 109.2%), Crash 114–118% (was 108–112%), Mines 114–116% (was 108–110%), Blackjack about 110% (win bonus 12%, was 5%), Roulette red 109.7% (win bonus 20%, was 10%).
+  - Cashback on losses is 1 point higher at every tier (Wood 5% ... Radiant 11%). Out-of-chips gift $500 (was $300). Level-up bonus stays 0.5% (0.8% made chips snowball).
+  - So ranks still mean something: Emerald needs level 1,900 to 2,500 and Ascendant 2,650 to 3,800 (higher than before). Simulator, 1,000 normal players: about $9.6M after a week (was about $335K), and 0.3% reach Emerald in the first month.
+
+- **V3.8: iPhone and iPad**
+  - Hover lifts (chips, Me page buttons) only happen with a mouse or trackpad, so nothing stays lifted after a tap; taps get a quick press instead.
+  - Long-pressing a button or chip no longer selects its text or pops up a menu; no whole-page bounce when you pull past the top.
+  - Pop-ups fit between the notch and the home bar (dvh plus safe areas).
+  - iPad: the Lounge card and game rows are bigger and descriptions wrap onto two lines instead of being cut off.
+  - Blackjack on tall screens (phones, upright iPads): the camera looks down more steeply so the table fills the screen instead of the empty wall.
+  - Checked at iPhone SE (375x667), iPhone 15 (393x852) and iPad (820x1180) sizes in the browser; needs a final check on a real iPhone/iPad.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.
