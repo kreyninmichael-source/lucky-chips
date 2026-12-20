@@ -515,3 +515,37 @@ html { background: radial-gradient(120% 90% at 50% 30%, var(--bg-bottom), var(--
 .page-title { margin: 4px 0 14px; }
 .section-h, .section-title { letter-spacing: 0.01em; }
 .panel { border-color: var(--hairline-strong); }
+
+/* =================================================================== V3.8: iPhone and iPad */
+/* No rubber-band pull on the whole page (the top bar and tab bar stay put, like an app) */
+html, body { overscroll-behavior-y: none; }
+/* Buttons, chips and cards are controls: a long press must not select their text or pop up a menu */
+.chip, .tab, .tile, .game-row, .lh-btn, .lh-rank, .bcell, .mtile, .me-btn, .seg-btn, .theme-btn, .tb-user, .tb-wallet, .tb-level, .lvl-more, .gicon, .gr-shot img {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.chip, .tab, .game-row, .lh-btn, .lh-rank, .bcell, .mtile, .me-btn, .seg-btn, .lvl-more, .tb-user, .tb-wallet, .tb-level { touch-action: manipulation; }
+/* Touch screens: every tap still gets a quick press (hover lifts only happen with a mouse or trackpad) */
+.chip:active:not(:disabled) { scale: 0.94; }
+.me-btn:active { scale: 0.98; }
+/* iPads and big screens: the Lounge and the game rows grow to use the space (phones keep the compact size) */
+@media (min-width: 700px) {
+  .lounge-hero { padding: 24px 26px 20px; border-radius: 26px; }
+  .lh-hello .hello { font-size: 1.3rem; }
+  .lh-rank { font-size: 0.9rem; padding: 3px 12px 3px 5px; }
+  .lh-wallet { font-size: 3.4rem; }
+  .lh-bank { font-size: 0.95rem; }
+  .lh-level { width: 108px; height: 108px; }
+  .lh-level::before { inset: 15px; }
+  .lh-level-txt b { font-size: 2.1rem; }
+  .lh-level-txt b.long { font-size: 1.4rem; }
+  .lh-xp { font-size: 0.82rem; }
+  .lh-actions { gap: 10px; margin-top: 16px; }
+  .lh-btn { padding: 13px 6px; font-size: 1.05rem; border-radius: 14px; }
+  .lh-btn svg { width: 19px; height: 19px; }
+  .game-row { min-height: 116px; padding: 16px 18px; gap: 18px; border-radius: 22px; }
+  .game-row .gicon:not(.gicon-sm) { width: 70px; height: 70px; border-radius: 20px; }
+  .gr-name { font-size: 1.6rem; }
+  .gr-desc { font-size: 0.92rem; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+  .gr-play { padding: 10px 22px; font-size: 1.08rem; border-radius: 14px; }
+  .section-title { font-size: 1.5rem; margin-top: 24px; }
+}

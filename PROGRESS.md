@@ -238,6 +238,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Cashback on losses is 1 point higher at every tier (Wood 5% ... Radiant 11%). Out-of-chips gift $500 (was $300). Level-up bonus stays 0.5% (0.8% made chips snowball).
   - So ranks still mean something: Emerald needs level 1,900 to 2,500 and Ascendant 2,650 to 3,800 (higher than before). Simulator, 1,000 normal players: about $9.6M after a week (was about $335K), and 0.3% reach Emerald in the first month.
 
+- **V3.8: iPhone and iPad**
+  - Hover lifts (chips, Me page buttons) only happen with a mouse or trackpad, so nothing stays lifted after a tap; taps get a quick press instead.
+  - Long-pressing a button or chip no longer selects its text or pops up a menu; no whole-page bounce when you pull past the top.
+  - Pop-ups fit between the notch and the home bar (dvh plus safe areas).
+  - iPad: the Lounge card and game rows are bigger and descriptions wrap onto two lines instead of being cut off.
+  - Blackjack on tall screens (phones, upright iPads): the camera looks down more steeply so the table fills the screen instead of the empty wall.
+  - Checked at iPhone SE (375x667), iPhone 15 (393x852) and iPad (820x1180) sizes in the browser; needs a final check on a real iPhone/iPad.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

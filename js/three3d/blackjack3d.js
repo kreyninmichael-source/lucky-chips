@@ -163,7 +163,14 @@ export function create(THREE, api) {
     update() {
       hands.forEach((cards, h) => cards.forEach(m => { if (m) m.material[4].emissive && m.material[4].emissive.setRGB(h === activeHand ? 0.12 : 0, h === activeHand ? 0.09 : 0, 0); }));
     },
-    resize(w, h) { camera.position.z = HOME.z = w / h < 1 ? 11 : 8; },
+    // Tall screens (phones and iPads held upright): look down more steeply so the table fills the
+    // frame instead of the empty wall behind it.
+    resize(w, h) {
+      const tall = w / h < 1;
+      HOME.set(0, tall ? -1.9 : -3.2, tall ? 10.6 : 8);
+      camera.position.copy(HOME);
+      camera.lookAt(0, 0, 0);
+    },
     setDramatic(on) { ambient.intensity = on ? 0.35 : 1.4; },
     dispose() {
       geo.dispose(); backMat.dispose(); edgeMat.dispose(); backTex.dispose();
