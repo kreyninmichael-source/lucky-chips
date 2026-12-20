@@ -209,6 +209,14 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Money grows fast now: a typical normal player has about $200K after a week and trillions after a month; only 3% go broke in the first week. Onyx and Emerald need more levels so Emerald stays rare (under 1% in the first month); nobody reaches Radiant (it needs level 10,000).
   - All tests pass, including the 1,000,000-round checks.
 
+- **V3.4: sleeker graphics + slightly easier money (your request)**
+  - Glow effect on High graphics: bulbs, signs, gold, gems, flames and the winning pocket give off a soft light (Medium/phones skip it to stay fast).
+  - Lobby tiles show the real 3D games (pictures in assets/tiles/, made with tools/capture.html, a page not linked from the game), framed in thin gold; they grow a little on hover. The old drawings stay underneath in case a picture can't load.
+  - 3D game areas: rounded corners, a thin gold frame and a soft dark edge. Slimmer, glossier buttons; the bet panel has the gold edge too.
+  - Slots: a lit "LUCKY CHIPS" sign on the cabinet, glowing bulbs, deeper red 7s. Mines: beveled glossy tiles, glowing gems and bombs, a gold rim. Crash: a striped planet with a glowing atmosphere, nebula clouds, a glowing exhaust trail. Blackjack: real-looking card faces, a patterned "LC" card back, a burgundy shoe with a gold rim.
+  - Fixed: 3D Slots could show a different symbol on the payline than the one the game paid for (the reels turned the wrong way when lining up). Fixed: a camera left mid-move by a cinematic now goes back to its spot when the game opens.
+  - Money: the level-up bonus is 0.5% of your chips (was 0.3%) and the out-of-chips gift is $300 (was $200). Emerald needs a bit more level so it stays rare (0.5% in the first month).
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

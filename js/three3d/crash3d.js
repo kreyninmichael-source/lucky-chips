@@ -21,11 +21,30 @@ export function create(THREE, api) {
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.12 }));
   scene.add(stars);
   // a big glowing planet low in the sky, and a soft nebula behind everything
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(9, 48, 32), new THREE.MeshStandardMaterial({ color: 0x5b3fd6, roughness: 0.9, emissive: 0x1a0d40 }));
+  // The planet: soft bands painted on a canvas, lit from the side
+  const planetTex = (() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+    const g = c.getContext('2d');
+    const base = g.createLinearGradient(0, 0, 0, 256);
+    base.addColorStop(0, '#3a2a9a'); base.addColorStop(0.5, '#6b4fe0'); base.addColorStop(1, '#2a1a70');
+    g.fillStyle = base; g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = `rgba(${170 + Math.random() * 80}, ${120 + Math.random() * 90}, 255, ${0.06 + Math.random() * 0.12})`;
+      g.fillRect(0, Math.random() * 256, 512, 2 + Math.random() * 14);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(9, 64, 40), new THREE.MeshStandardMaterial({ map: planetTex, roughness: 0.85, emissive: 0x120830 }));
+  planet.rotation.z = 0.35;
   planet.position.set(16, -13, -26);
   const atmo = new THREE.Mesh(new THREE.SphereGeometry(9.5, 48, 32), new THREE.MeshBasicMaterial({ color: 0x9b7bff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, side: THREE.BackSide, depthWrite: false }));
   atmo.position.copy(planet.position);
   scene.add(planet, atmo);
+  // a glowing atmosphere around the planet, and colorful nebula clouds far behind
+  const halo = api.glow(0x9b7bff, 24, 0.45); halo.position.set(16, -13, -27);
+  const neb1 = api.glow(0xff4fd8, 30, 0.12); neb1.position.set(-10, 14, -40);
+  const neb2 = api.glow(0x4fa8ff, 36, 0.10); neb2.position.set(22, 22, -45);
+  scene.add(halo, neb1, neb2);
 
   // Rocket: a cone + body
   const rocket = new THREE.Group();
@@ -51,6 +70,10 @@ export function create(THREE, api) {
   const engineGlow = new THREE.PointLight(0xffa040, 0, 4, 2);
   rocket.add(engineGlow); engineGlow.position.y = -0.7;
   scene.add(trail);
+  // a thick glowing exhaust trail: glow points along the path (one draw call)
+  const trailGlow = new THREE.Points(trailGeo, new THREE.PointsMaterial({ map: api.glowTexture(), color: 0xff7a2a, size: 0.55, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(trailGlow);
+  const flameGlow = api.glow(0xffa040, 1.6, 0.9); flameGlow.position.y = -0.75; rocket.add(flameGlow);
   let tcount = 0;
 
   // x (1.00 and up) -> point on the curve
@@ -76,8 +99,11 @@ export function create(THREE, api) {
     crash() { state = 'crashed'; boom = 1; },
     cashedOut() { api.tween({ ms: 400, ease: 'outBack', real: true, update: k => rocket.scale.setScalar(1 + 0.4 * Math.sin(k * Math.PI)) }); },
     setCinematic(on) { cine = !!on; },
+    home() { cine = false; },
     update(dt, realDt) {
       flame.scale.y = state === 'flying' ? 0.8 + Math.random() * 0.5 : 0.01;
+      flameGlow.visible = state === 'flying';
+      flameGlow.scale.setScalar(1.3 + Math.random() * 0.5);
       engineGlow.intensity = state === 'flying' ? 2 + Math.random() : 0;
       stars.position.x = -rocket.position.x * 0.15; stars.position.y = -rocket.position.y * 0.15; // a little parallax
       if (boom > 0) { boom = Math.max(0, boom - realDt * 1.5); rocket.scale.setScalar(1 + (1 - boom) * 2); rocket.visible = boom > 0.05; }

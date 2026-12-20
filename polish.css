@@ -315,3 +315,34 @@ html { background: radial-gradient(120% 90% at 50% 30%, var(--bg-bottom), var(--
 .slot-machine.won .slot-marquee span { animation: marqueeWin 0.4s var(--ease-spring) 2 alternate; display: inline-block; }
 @keyframes marqueeWin { to { scale: 1.08; filter: brightness(1.3); } }
 .card.deal { animation-timing-function: var(--ease-out); }
+
+/* =================================================================== V3: sleeker look */
+/* Game tiles: the real 3D game as the picture, a thin gold frame, the picture grows a little on hover */
+.tile {
+  border: 1px solid transparent;
+  background: linear-gradient(var(--panel), var(--panel)) padding-box, var(--frame-gold) border-box;
+  box-shadow: var(--shadow-panel), var(--frame-glow);
+}
+.tile-art { background: #0c0a1c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.tile-shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; transition: transform var(--t-tile-zoom) var(--ease-out); }
+.tile-art::after { z-index: 2; background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), transparent 35%, transparent 60%, rgba(8, 6, 24, 0.55)); }
+.tile-art::before { z-index: 3; }
+@media (hover: hover) and (pointer: fine) { .tile:hover .tile-shot { transform: scale(var(--tile-zoom)); } }
+.tile-tag { z-index: 4; }
+.tile-name { letter-spacing: 0.01em; }
+
+/* Game areas: 3D scenes get rounded corners, a thin gold frame and a soft dark edge */
+.use-3d .three-host { border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255, 210, 110, 0.35), 0 18px 40px -16px rgba(0, 0, 0, 0.7), var(--frame-glow); }
+.use-3d .three-host::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(6, 4, 18, 0.55) 100%); }
+#crashStage .three-host, #bjTable > .three-host { box-shadow: none; }
+#crashStage .three-host::after, #bjTable > .three-host::after { background: radial-gradient(120% 90% at 50% 45%, transparent 60%, rgba(6, 4, 18, 0.45) 100%); }
+
+/* Bet panel and top bar: the same thin gold edge */
+.bet-panel { border: 1px solid transparent; background: linear-gradient(var(--glass), var(--glass)) padding-box, var(--frame-gold) border-box; }
+.tb-wallet { border-color: rgba(255, 210, 110, 0.4); }
+
+/* Buttons: slimmer, glossier */
+.btn { --btn-shadow: 4px; }
+.btn-main, .btn-allin { box-shadow: 0 4px 0 color-mix(in srgb, var(--btn-bg) 60%, #000), 0 10px 24px -10px color-mix(in srgb, var(--btn-bg) 70%, transparent); }
+.btn-allin { box-shadow: 0 4px 0 #a3233d, 0 10px 24px -10px rgba(255, 90, 90, 0.7); }

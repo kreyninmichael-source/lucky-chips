@@ -226,6 +226,7 @@ export function create(THREE, api) {
   return {
     scene, camera, spin,
     idle() { mode = 'idle'; },
+    home() { camera.position.copy(HOME.pos); camLook.copy(HOME.look); camera.lookAt(camLook); },
     update(dt, realDt) {
       if (mode === 'idle') {
         wheelAngle += dt * 0.22;

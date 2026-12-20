@@ -8,8 +8,8 @@ export function create(THREE, api) {
   const scene = new THREE.Scene();
   scene.environment = api.envMap();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  const HOME = new THREE.Vector3(0, 0.3, 11.6);
-  const LOOK = new THREE.Vector3(0, 0, 0);
+  const HOME = new THREE.Vector3(0, 0.75, 11.6);
+  const LOOK = new THREE.Vector3(0, 0.45, 0);
   camera.position.copy(HOME);
   camera.lookAt(LOOK);
 
@@ -49,6 +49,28 @@ export function create(THREE, api) {
   const m4 = new THREE.Matrix4();
   bulbPos.forEach(([x, y], i) => { m4.setPosition(x, y, FRONT + 0.06); bulbs.setMatrixAt(i, m4); });
   cab.add(bulbs);
+  // A soft halo around every lit bulb: one Points object (one draw call); colors follow the bulbs.
+  const haloPos = new Float32Array(bulbPos.length * 3);
+  bulbPos.forEach(([x, y], i) => haloPos.set([x, y, FRONT + 0.1], i * 3));
+  const haloGeo = G(new THREE.BufferGeometry());
+  haloGeo.setAttribute('position', new THREE.BufferAttribute(haloPos, 3));
+  haloGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(bulbPos.length * 3), 3));
+  const halos = new THREE.Points(haloGeo, M(new THREE.PointsMaterial({ map: api.glowTexture(), size: 0.62, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+  cab.add(halos);
+  // A glowing sign on top of the cabinet
+  const signTex = api.textTexture({ text: 'LUCKY CHIPS', color: '#FFE27A', w: 512, h: 96, font: "68px 'Lilita One', sans-serif" });
+  const sign = new THREE.Mesh(G(new THREE.PlaneGeometry(3.4, 0.64)), M(new THREE.MeshBasicMaterial({ map: signTex, transparent: true, depthWrite: false })));
+  sign.position.set(0, WH / 2 + 1.12, FRONT + 0.12);
+  const signGlow = api.glow(0xffb020, 1, 0.35);
+  signGlow.scale.set(4.6, 1.3, 1);
+  signGlow.position.set(0, WH / 2 + 1.12, FRONT + 0.08);
+  // the sign's dark plate with a gold edge
+  const plate = new THREE.Mesh(G(new THREE.BoxGeometry(3.8, 0.8, 0.12)), lacquer);
+  plate.position.set(0, WH / 2 + 1.12, FRONT - 0.02);
+  const plateRim = new THREE.Mesh(G(new THREE.BoxGeometry(3.9, 0.9, 0.08)), gold);
+  plateRim.position.set(0, WH / 2 + 1.12, FRONT - 0.08);
+  cab.add(plateRim, plate);
+  cab.add(signGlow, sign);
   scene.add(cab);
   // a cool rim light so the cabinet edges stand out from the dark page
   const rim = new THREE.DirectionalLight(0xb9a8ff, 1.2);
@@ -100,7 +122,7 @@ export function create(THREE, api) {
   const payMat = M(new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
   const payline = new THREE.Mesh(G(new THREE.PlaneGeometry(5.0, 0.05)), payMat);
   payline.position.z = FRONT - 0.05;
-  const payGlow = new THREE.Mesh(G(new THREE.PlaneGeometry(5.0, 0.3)), M(new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })));
+  const payGlow = new THREE.Mesh(G(new THREE.PlaneGeometry(5.0, 0.3)), M(new THREE.MeshBasicMaterial({ color: 0xff4fd8, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false })));
   payGlow.position.z = FRONT - 0.06;
   scene.add(payline, payGlow);
 
@@ -109,13 +131,15 @@ export function create(THREE, api) {
     textures = symbols.map(sym => {
       const seven = sym === '7';
       return api.textTexture({
-        text: sym, color: seven ? '#e0102f' : '#222', w: 256, h: 160,
+        text: sym, color: seven ? '#b8001c' : '#222', w: 256, h: 160,
         font: seven ? "120px 'Lilita One', sans-serif" : "104px system-ui, 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif",
       });
     });
     reels.forEach(rl => rl.cards.forEach((c, k) => { c.material.map = textures[k % 6]; c.material.needsUpdate = true; }));
   }
-  const angleFor = sym => -sym * STEP; // ring angle that puts symbol `sym` at the front
+  // Rotating the ring by +a around x brings the card at angle a to the front (world angle = a - rotation),
+  // so the card for symbol `sym` (the first copy, card index sym) faces the payline at rotation sym x STEP.
+  const angleFor = sym => sym * STEP;
   function show(reelSyms) {
     reelSyms.forEach((syms, r) => { reels[r].angle = angleFor(syms[1]); reels[r].g.rotation.x = reels[r].angle; });
   }
@@ -183,6 +207,7 @@ export function create(THREE, api) {
   const col = new THREE.Color();
   return {
     scene, camera, setSymbols, show, spin, highlight,
+    home() { spinning = false; camera.position.copy(HOME); camLook.copy(LOOK); camera.lookAt(camLook); },
     update(dt, realDt) {
       const t = performance.now() / 1000;
       // bulbs: a chasing pattern; faster while spinning, flashing on a win
@@ -191,14 +216,17 @@ export function create(THREE, api) {
         const on = Math.sin(i * 0.9 - t * speed) > 0.2;
         col.set(on ? (winGlow > 0 && i % 2 ? 0xff4fd8 : 0xffe9a6) : 0x4a3a20);
         bulbs.setColorAt(i, col);
+        if (on) haloGeo.attributes.color.setXYZ(i, col.r * 0.9, col.g * 0.9, col.b * 0.9); else haloGeo.attributes.color.setXYZ(i, 0, 0, 0);
       }
       bulbs.instanceColor.needsUpdate = true;
+      haloGeo.attributes.color.needsUpdate = true;
+      signGlow.material.opacity = 0.28 + 0.12 * Math.sin(t * 2.2) + (winGlow > 0 ? 0.3 : 0);
       if (winGlow > 0) winGlow = Math.max(0, winGlow - realDt * 0.25);
       payMat.opacity = 0.6 + 0.4 * (winGlow > 0 ? Math.abs(Math.sin(t * 8)) : 0.5);
       reels.forEach(rl => {
-        const front = rl.cards[((Math.round(-rl.angle / STEP) % CELLS) + CELLS) % CELLS];
+        const front = rl.cards[((Math.round(rl.angle / STEP) % CELLS) + CELLS) % CELLS];
         rl.cards.forEach(c => c.material.emissive.setRGB(0, 0, 0));
-        if (rl.glow > 0) { const p = 0.25 + 0.2 * Math.sin(t * 9); front.material.emissive.setRGB(p, p * 0.75, 0.05); }
+        if (rl.glow > 0) { const p = 0.1 + 0.08 * Math.sin(t * 9); front.material.emissive.setRGB(p, p * 0.8, 0.02); }
       });
       void dt;
     },
@@ -221,6 +249,7 @@ export function create(THREE, api) {
       mats.forEach(x => x.dispose());
       reels.forEach(rl => rl.cards.forEach(c => c.material.dispose()));
       bulbs.dispose();
+      signTex.dispose();
     },
   };
 }

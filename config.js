@@ -37,7 +37,7 @@ export const CONFIG = {
   // Each level up pays PERCENT_OF_TOTAL % of (wallet + bank), at least MIN,
   // but never more than AVG_BET_CAP x the average bet of the last AVG_BET_ROUNDS rounds.
   LEVEL_BONUS: {
-    PERCENT_OF_TOTAL: 0.3, // STEP 12: was 1; 1% a level made careful players' chips run away
+    PERCENT_OF_TOTAL: 0.5, // a little more each level (was 0.3); 1% made chips run away
     MIN: 1,
     AVG_BET_CAP: 20,
     AVG_BET_ROUNDS: 50,
@@ -59,7 +59,7 @@ export const CONFIG = {
     { tier: 'Platinum', levels: [264, 306, 348, 400, 459], chips: ['21_200', '34_000', '51_000', '76_500', '119_000'] },
     { tier: 'Diamond', levels: [527, 578, 629, 680, 731], chips: ['210_000', '340_000', '550_000', '850_000', '1_350_000'] },
     { tier: 'Onyx', levels: [1100, 1180, 1260, 1340, 1420], chips: ['3_000_000', '6_000_000', '12_000_000', '25_000_000', '50_000_000'] },
-    { tier: 'Emerald', levels: [1500, 1650, 1800, 1975, 2150], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
+    { tier: 'Emerald', levels: [1620, 1760, 1900, 2050, 2200], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
     { tier: 'Ascendant', levels: [2300, 2650, 3000, 3400, 3800], chips: ['10_000_000_000', '30_000_000_000', '80_000_000_000', '200_000_000_000', '500_000_000_000'] },
     { tier: 'Immortal', levels: [4200, 4700, 5200, 5700, 6200], chips: ['1_200_000_000_000', '3_000_000_000_000', '7_000_000_000_000', '15_000_000_000_000', '30_000_000_000_000'] },
     { tier: 'Radiant', levels: [6700, 7000, 7300, 7700, 8100, 8500, 8900, 9300, 9650, 10000], chips: ['60_000_000_000_000', '120_000_000_000_000', '250_000_000_000_000', '450_000_000_000_000', '700_000_000_000_000', '1_000_000_000_000_000', '1_500_000_000_000_000', '2_200_000_000_000_000', '3_300_000_000_000_000', '5_000_000_000_000_000'] },
@@ -101,7 +101,7 @@ export const CONFIG = {
   ALL_IN_WIN_XP_MULT: 3,
 
   // Going broke: if the wallet AND the bank are both $0, the player gets this many chips.
-  BROKE_GIFT: 200,
+  BROKE_GIFT: 300,
 
   // ------------------------------------------------------------ shop (cosmetics only)
   // Prices by rarity. Every shop item uses the price of its rarity.

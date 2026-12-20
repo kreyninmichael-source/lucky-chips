@@ -1,7 +1,7 @@
 /* Lucky Chips service worker: lets the game be installed and played offline.
    Network first: when online you always get the newest files (and they are saved for later).
    When offline, the saved copies are used. Change VERSION to make every phone download a fresh copy. */
-const VERSION = 'v3.3-big-odds';
+const VERSION = 'v3.4-sleek';
 const CACHE = `lucky-chips-${VERSION}`;
 
 // The files the game needs to start offline. (Paths are relative so it works in a GitHub Pages subfolder.)
@@ -68,6 +68,12 @@ const PRECACHE = [
   "lib/firebase/firebase-auth.js",
   "lib/firebase/firebase-firestore.js",
   "lib/zzfx/ZzFX.js",
+  "assets/tiles/slots.jpg",
+  "assets/tiles/blackjack.jpg",
+  "assets/tiles/roulette.jpg",
+  "assets/tiles/plinko.jpg",
+  "assets/tiles/mines.jpg",
+  "assets/tiles/crash.jpg",
   "assets/icons/icon-180.png",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png",

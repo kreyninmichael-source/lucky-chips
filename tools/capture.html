@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lucky Chips tile capture</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../theme.css">
+<style>
+  /* A tool for making the lobby tile pictures: shows one 3D game at a time, set up for a nice still.
+     Open tools/capture.html?game=slots (slots, roulette, blackjack, plinko, mines, crash). Not linked from the game. */
+  body { margin: 0; background: transparent; }
+  #stage { position: relative; width: 800px; height: 600px; }
+  #stage .three-host { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #stage .three-canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="stage" class="screen active"><div class="three-host"></div></div>
+<script type="module">
+  const { CONFIG } = await import('../config.js');
+  window.LC = { state: { settings: { graphics: 'high' } }, sound: { play() {} }, config: CONFIG, on() {}, emit() {} };
+  await import('../js/three3d/engine.js');
+  const game = new URLSearchParams(location.search).get('game') || 'slots';
+  const stage = document.getElementById('stage');
+  const s = await LC.three3d.mount(game, stage);
+  const call = (fn, a) => LC.three3d.call(game, fn, a);
+  const apply = (fn, a) => LC.three3d.apply(game, fn, a);
+  if (game === 'slots') { await call('setSymbols', ['🍒', '🍋', '🍇', '🔔', '💎', '7']); await call('show', [[1, 5, 2], [0, 5, 3], [2, 5, 4]]); call('highlight', [0, 1, 2]); }
+  if (game === 'roulette') { call('idle'); }
+  if (game === 'plinko') { await call('setMultipliers', CONFIG.PLINKO.MULTIPLIERS); call('drop', { path: [1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0], slot: 8, cinematic: false, onPeg() {}, onLand() {} }); }
+  if (game === 'mines') { await call('setup'); await call('reset'); for (const i of [6, 7, 12, 18]) await apply('reveal', [i, { gem: true, cinematic: false }]); }
+  if (game === 'crash') { await call('reset'); await call('launch'); for (let x = 1; x <= 3.4; x += 0.02) { s.setMultiplier(x); await new Promise(r => setTimeout(r, 8)); } }
+  if (game === 'blackjack') {
+    await call('deal', { seat: 'dealer', hand: 0, index: 0, card: { rank: 'K', suit: 'S' }, faceDown: false });
+    await call('deal', { seat: 'dealer', hand: 0, index: 1, card: { rank: '7', suit: 'H' }, faceDown: true });
+    await call('deal', { seat: 'player', hand: 0, index: 0, card: { rank: 'A', suit: 'H' }, faceDown: false });
+    await call('deal', { seat: 'player', hand: 0, index: 1, card: { rank: 'K', suit: 'D' }, faceDown: false });
+  }
+  document.title = 'ready ' + game;
+</script>
+</body>
+</html>

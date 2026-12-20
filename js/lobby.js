@@ -26,7 +26,7 @@ import { ART, GAME_INFO, NEW_GAMES } from './art.js';
       const info = GAME_INFO[g];
       const tag = t[g] ? `<span class="tile-tag ${t[g]}">${t[g].toUpperCase()}</span>` : '';
       return `<button class="panel tile" data-nav="${g}" style="--tile-bg:${info.bg};--tile-glow:${info.glow}" aria-label="Play ${info.name}">
-        <span class="tile-art" aria-hidden="true">${ART[g]}</span>
+        <span class="tile-art" aria-hidden="true">${ART[g]}<img class="tile-shot" src="assets/tiles/${g}.jpg" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>
         <span class="tile-name">${info.name}</span>
         <span class="tile-desc">${info.desc}</span>
         ${tag}
