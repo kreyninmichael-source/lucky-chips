@@ -470,7 +470,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Ranks', name: 'Losing chips drops the rank (levels stay); bank moves never change it; climbing back counts as a bounce back',
+    group: 'Ranks', name: 'Ranks never go down: losing chips keeps the rank; bank moves never change it; an old save gets its best rank back',
     run: () => {
       const s = newState(0);
       const g1 = Ranks.RANKS.find(r => r.name === 'Gold 1');
@@ -482,12 +482,12 @@ export const TESTS = [
       const afterBank = Ranks.updateRank(s);
       s.wallet = 500n; s.bank = 0n;
       const down = Ranks.updateRank(s);
-      const levelAfter = s.level;
-      s.wallet = g1.chips;
-      const back = Ranks.updateRank(s);
+      const old = newState(500);
+      old.level = g1.level; old.rank = 3; old.stats.bestRank = g1.index; // dropped under the old rules
+      Ranks.ensureRank(old);
       return {
-        pass: Ranks.rankAt(start).name === 'Gold 1' && afterBank === null && down && !down.up && s.stats.deranks === 1 && levelAfter === g1.level && back.up && back.regained && s.stats.rankBacks === 1,
-        detail: `Gold 1 → half to the bank: ${afterBank ? 'changed!' : 'no change'} → down to $500: ${Ranks.rankAt(down.to).name} (level still ${levelAfter}) → chips back: ${Ranks.rankAt(back.to).name}, bounce back`,
+        pass: Ranks.rankAt(start).name === 'Gold 1' && afterBank === null && down === null && s.rank === start && old.rank === g1.index,
+        detail: `Gold 1 → half to the bank: ${afterBank ? 'changed!' : 'no change'} → down to $500: ${Ranks.rankAt(s.rank).name} → old save: ${Ranks.rankAt(old.rank).name}`,
       };
     },
   },
@@ -529,7 +529,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Ranks', name: 'Rank achievements use the best rank ever: dropping a rank never takes one away',
+    group: 'Ranks', name: 'Rank achievements stay unlocked after losing chips (ranks never go down)',
     run: () => {
       const s = newState(0);
       const g = Ranks.RANKS.find(r => r.name === 'Gold 3');
@@ -542,7 +542,7 @@ export const TESTS = [
       s.wallet = 0n;
       Ranks.updateRank(s);
       Ach.checkAll(s);
-      return { pass: got && notYet && s.achievements.tier_gold && Ranks.rankAt(s.rank).tier === 'Wood', detail: `Reached Gold 3: Moving Up, Bronze, Silver, Gold unlocked · dropped to ${Ranks.rankAt(s.rank).name}: still unlocked · ${Ach.ACHIEVEMENTS.length} achievements in total` };
+      return { pass: got && notYet && s.achievements.tier_gold && Ranks.rankAt(s.rank).tier === 'Gold', detail: `Reached Gold 3: Moving Up, Bronze, Silver, Gold unlocked · lost every chip: still ${Ranks.rankAt(s.rank).name}, still unlocked · ${Ach.ACHIEVEMENTS.length} achievements in total` };
     },
   },
   {
@@ -581,7 +581,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Ranks', name: 'Rank rewards are paid the first time only; dropping and climbing back pays nothing',
+    group: 'Ranks', name: 'Rank rewards are paid the first time only; losing chips and earning them back pays nothing again',
     run: () => {
       const s = newState(0);
       Ranks.ensureRank(s);
@@ -590,11 +590,11 @@ export const TESTS = [
       const first = Ranks.updateRank(s);
       const paid = first.reward;
       const expected = Array.from({ length: g.index }, (_, i) => Ranks.rankReward(i + 1)).reduce((a, b) => a + b, 0n);
-      s.wallet = 0n; Ranks.updateRank(s); // drop
+      s.wallet = 0n; const lost = Ranks.updateRank(s); // no drop any more
       s.wallet = g.chips;
-      const again = Ranks.updateRank(s);
-      return { pass: paid === expected && paid > 0n && again.reward === 0n && s.stats.rankRewards === g.index,
-        detail: `Wood 1 → Gold 1 pays ${fmtShort(paid)} (${g.index} rewards, a new tier pays ${CONFIG.RANK_REWARD.TIER_MULT}×) · back to Gold 1 after a drop: ${fmtShort(again.reward)}` };
+      const again = Ranks.updateRank(s) || { reward: 0n };
+      return { pass: paid === expected && paid > 0n && lost === null && again.reward === 0n && s.stats.rankRewards === g.index,
+        detail: `Wood 1 → Gold 1 pays ${fmtShort(paid)} (${g.index} rewards, a new tier pays ${CONFIG.RANK_REWARD.TIER_MULT}×) · chips lost and won back: ${fmtShort(again.reward)} more` };
     },
   },
 

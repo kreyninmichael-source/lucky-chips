@@ -1,7 +1,7 @@
 /* Lucky Chips: rank rules (STEP 6). No screen code.
-   A rank needs BOTH a level AND total chips (wallet + bank, right now). Requirements come from CONFIG.RANKS.
-   Ranks update live: lose chips below the requirement and the player drops (deranks). Levels never go down,
-   and moving chips between the wallet and the bank never changes the rank (it uses the total). */
+   Reaching a rank needs BOTH a level AND total chips (wallet + bank). Requirements come from CONFIG.RANKS.
+   V4: ranks never go down. Once reached, a rank is kept even if chips are lost (levels never go down either),
+   and moving chips between the wallet and the bank never changes the rank. */
 import { CONFIG } from '../../config.js';
 import { totalChips } from './player.js';
 
@@ -38,6 +38,7 @@ export function ensureRank(state) {
   const st = state.stats;
   if (typeof state.rank !== 'number') state.rank = currentRankFor(state);
   st.bestRank = Math.max(typeof st.bestRank === 'number' ? st.bestRank : 0, state.rank);
+  state.rank = st.bestRank; // ranks never go down: a save that dropped before V4 gets its best rank back
   if (typeof st.rankUps !== 'number') st.rankUps = 0;
   if (typeof st.deranks !== 'number') st.deranks = 0;
   if (typeof st.rankBacks !== 'number') st.rankBacks = 0;
@@ -60,7 +61,7 @@ export function rankReward(index) {
 export function updateRank(state) {
   ensureRank(state);
   const from = state.rank;
-  const to = currentRankFor(state);
+  const to = Math.max(from, currentRankFor(state)); // never down
   if (to === from) return null;
   const st = state.stats;
   state.rank = to;
