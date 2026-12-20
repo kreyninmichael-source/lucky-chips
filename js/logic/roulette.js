@@ -95,6 +95,10 @@ export function payout(bets, result) {
     if (!spot.numbers.includes(result)) continue;
     total += amt + amt * BigInt(payoutRatio(spot.type));
   }
+  // Coming out ahead on the whole spin: a bonus on that profit (see CONFIG.ROULETTE.WIN_BONUS_PCT).
+  const staked = totalBet(bets);
+  const pct = BigInt(CONFIG.ROULETTE.WIN_BONUS_PCT || 0);
+  if (pct > 0n && total > staked) total += ((total - staked) * pct) / 100n;
   return total;
 }
 

@@ -11,6 +11,8 @@ import * as Plinko from '../logic/plinko.js';
 import * as Mines from '../logic/mines.js';
 import * as Crash from '../logic/crash.js';
 import * as Player from '../logic/player.js';
+// Game win bonuses (Roulette, Blackjack) off, for tests that check the exact base payouts.
+const noBonus = fn => () => { const r = CONFIG.ROULETTE.WIN_BONUS_PCT, b = CONFIG.BLACKJACK.WIN_BONUS_PCT; CONFIG.ROULETTE.WIN_BONUS_PCT = 0; CONFIG.BLACKJACK.WIN_BONUS_PCT = 0; try { return fn(); } finally { CONFIG.ROULETTE.WIN_BONUS_PCT = r; CONFIG.BLACKJACK.WIN_BONUS_PCT = b; } };
 // Rank perks off, for tests that check exact payouts.
 const noPerks = fn => () => { const keep = CONFIG.RANK_PERKS; CONFIG.RANK_PERKS = { CASHBACK: [0], WIN_BONUS: [0] }; try { return fn(); } finally { CONFIG.RANK_PERKS = keep; } };
 import * as Account from '../logic/account.js';
@@ -23,10 +25,10 @@ const pct = x => (x * 100).toFixed(2) + '%';
 const yieldNow = () => new Promise(r => setTimeout(r, 0));
 const inRange = (x, lo, hi) => x >= lo && x <= hi;
 const LONG = 1000000;
-// Every game pays back more than is bet (your choice: odds in the players' favor, about 104-106%).
+// Every game pays back more than is bet (your choice: odds well in the players' favor, about 105-115%).
 // Roulette: outside bets break even (0 returns them) and number bets keep real wheel odds,
 // so covering every number can never be free money.
-const RANGE = [1.0, 1.08];
+const RANGE = [1.0, 1.16];
 const SHORT = 10000;
 
 function newState(wallet = 1000) {
@@ -107,8 +109,8 @@ function paybackTests(game, exact, seedBase, mix = '') {
   const tests = [];
   if (exact !== null) {
     tests.push({
-      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'break-even on outside bets (100%)' : 'in the player’s favor (100–108%)'}${mix ? ' (' + mix + ')' : ''}`,
-      run: () => ({ pass: inRange(exact, ...(game === 'roulette' ? [0.999, 1.001] : RANGE)), detail: `Exact: ${pct(exact)}` }),
+      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'in the player’s favor on outside bets (about 104.9% on red)' : 'in the player’s favor (100–116%)'}${mix ? ' (' + mix + ')' : ''}`,
+      run: () => ({ pass: inRange(exact, ...(game === 'roulette' ? [1.0, 1.1] : RANGE)), detail: `Exact: ${pct(exact)}` }),
     });
   }
   tests.push({
@@ -120,7 +122,7 @@ function paybackTests(game, exact, seedBase, mix = '') {
   });
   tests.push({
     group: label,
-    name: exact !== null ? '1,000,000 rounds: the real payout matches the exact math (within normal luck)' : '1,000,000 rounds: payout is in the player’s favor (100–108%)',
+    name: exact !== null ? '1,000,000 rounds: the real payout matches the exact math (within normal luck)' : '1,000,000 rounds: payout is in the player’s favor (100–116%)',
     long: true,
     run: async () => {
       const { r, se } = await payback(LONG, seedBase + 1, PLAY[game]);
@@ -176,7 +178,7 @@ export const TESTS = [
   },
   {
     group: 'Roulette', name: 'Every bet type pays the right amount ($100 bets)',
-    run: () => {
+    run: noBonus(() => {
       const cases = [
         ['straight:17', 17, 3600n], ['split:17-20', 20, 1800n], ['street:16-17-18', 18, 1200n],
         ['corner:16-17-19-20', 16, 900n], ['line:13-14-15-16-17-18', 13, 600n],
@@ -186,7 +188,7 @@ export const TESTS = [
       ];
       const bad = cases.filter(([k, n, want]) => Roulette.payout(rouletteBets([[k, 100]]), n) !== want);
       return { pass: bad.length === 0, detail: bad.length ? 'Wrong: ' + bad.map(b => `${b[0]} on ${b[1]}`).join(', ') : `${cases.length} cases correct (0 gives outside bets back)` };
-    },
+    }),
   },
   {
     group: 'Roulette', name: 'Exact check: covering every spot on the table never makes money; covering every number loses exactly 1/37',
@@ -229,11 +231,11 @@ export const TESTS = [
     },
   },
   {
-    group: 'Roulette', name: 'XP counts the money really at risk: $100 on red = about $97, $100 on red + $100 on black = $0',
+    group: 'Roulette', name: 'XP counts the money really at risk: $100 on red = about $100, $100 on red + $100 on black = $0',
     run: () => {
       const one = Roulette.riskOf(rouletteBets([['red', 100]]));
       const both = Roulette.riskOf(rouletteBets([['red', 100], ['black', 100]]));
-      return { pass: one >= 95n && one <= 100n && both === 0n, detail: `Red only: ${fmtFull(one)} at risk · red + black: ${fmtFull(both)} at risk` };
+      return { pass: one >= 95n && one <= 110n && both === 0n, detail: `Red only: ${fmtFull(one)} at risk · red + black: ${fmtFull(both)} at risk` };
     },
   },
   {
@@ -271,7 +273,7 @@ export const TESTS = [
       return { pass: s.wallet <= 1000n && s.level === 1, detail: `Started with $1,000, ended with ${fmtFull(s.wallet)} at level ${s.level}` };
     },
   },
-  ...paybackTests('roulette', 1, 100), // $10 on red: 0 gives it back, so exactly break-even
+  ...paybackTests('roulette', (18 * 21 + 10) / 370, 100), // $10 on red: a win returns $21 with the 10% win bonus, 0 gives the $10 back
 
   // ---------------- wallet, XP, levels, big numbers
   {
@@ -690,7 +692,7 @@ export const TESTS = [
       const j = Slots.evaluate([5, 5, 5], 10n);
       const p = Slots.evaluate([0, 0, 3], 10n);
       const n = Slots.evaluate([0, 3, 0], 10n);
-      return { pass: j.payout === 2100n && j.kind === 'jackpot' && p.payout === 20n && n.payout === 0n, detail: `Jackpot ${fmtFull(j.payout)}, pair ${fmtFull(p.payout)}, no win ${fmtFull(n.payout)}` };
+      return { pass: j.payout === 2100n && j.kind === 'jackpot' && p.payout === 10n * BigInt(CONFIG.SLOTS.PAY_FIRST_2[0]) && n.payout === 0n, detail: `Jackpot ${fmtFull(j.payout)}, pair ${fmtFull(p.payout)}, no win ${fmtFull(n.payout)}` };
     },
   },
   ...paybackTests('slots', Slots.exactReturn(), 200),
@@ -698,16 +700,16 @@ export const TESTS = [
   // ---------------- blackjack
   {
     group: 'Blackjack', name: 'A natural blackjack pays 2.5 to 1 ($100 bet returns $350)',
-    run: () => {
+    run: noBonus(() => {
       const shoe = riggedShoe(['A', '9', 'K', '7']);
       const r = BJ.startRound(shoe, 100n);
       const s = BJ.settle(r);
       return { pass: r.phase === 'done' && s.totalPayout === 350n, detail: `Returned ${fmtFull(s.totalPayout)}` };
-    },
+    }),
   },
   {
     group: 'Blackjack', name: 'Dealer stands on soft 17',
-    run: () => {
+    run: noBonus(() => {
       // Player 10+8 = 18 stands. Dealer A + 6 = soft 17 and stands: player wins.
       const shoe = riggedShoe(['10', 'A', '8', '6', '2']);
       const r = BJ.startRound(shoe, 100n);
@@ -715,7 +717,7 @@ export const TESTS = [
       BJ.dealerPlay(r, shoe);
       const s = BJ.settle(r);
       return { pass: s.dealerTotal === 17 && s.totalPayout === 200n, detail: `Dealer stood on ${s.dealerTotal}` };
-    },
+    }),
   },
   {
     group: 'Blackjack', name: 'Dealer blackjack ends the round right away (player loses the bet)',
@@ -728,7 +730,7 @@ export const TESTS = [
   },
   {
     group: 'Blackjack', name: 'Doubling doubles the bet and deals exactly one card',
-    run: () => {
+    run: noBonus(() => {
       const shoe = riggedShoe(['6', '9', '5', '7', 'K', '10']);
       const r = BJ.startRound(shoe, 100n);
       BJ.double(r, shoe);
@@ -736,7 +738,7 @@ export const TESTS = [
       BJ.dealerPlay(r, shoe);
       const s = BJ.settle(r);
       return { pass: h.bet === 200n && h.cards.length === 3 && s.totalPayout === 400n, detail: `Hand ${BJ.handValue(h.cards).total}, bet ${fmtFull(h.bet)}, returned ${fmtFull(s.totalPayout)}` };
-    },
+    }),
   },
   {
     group: 'Blackjack', name: 'Splitting makes two hands with their own bets. Split aces get one card each.',
@@ -796,7 +798,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 100% to 106%',
+    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 100% to 110%',
     run: () => {
       let worst = 1;
       let best = 0;
@@ -811,7 +813,7 @@ export const TESTS = [
           best = Math.max(best, rtp);
         }
       }
-      return { pass: inRange(worst, 1.0, 1.08) && inRange(best, 1.0, 1.08), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
+      return { pass: inRange(worst, 1.0, 1.12) && inRange(best, 1.0, 1.12), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
     },
   },
   {
@@ -852,12 +854,12 @@ export const TESTS = [
     },
   },
   {
-    group: 'Crash', name: 'Exact payback: no target wins every time (3% instant crashes); 1.5x and up pay back 103–106%',
+    group: 'Crash', name: 'Exact payback: no target wins every time (2% instant crashes); 1.5x and up pay back 108–112%',
     run: () => {
       const targets = [101, 150, 200, 500, 1000, 10000];
       const r = targets.map(t => Crash.exactReturn(t));
       const noFreeMoney = Crash.survival(1.01) < 1;
-      const ok = noFreeMoney && r.slice(1).every(x => inRange(x, 1.0, 1.08)) && r.every((x, i) => i === 0 || x >= r[i - 1] - 1e-9);
+      const ok = noFreeMoney && r.slice(1).every(x => inRange(x, 1.0, 1.14)) && r.every((x, i) => i === 0 || x >= r[i - 1] - 1e-9);
       return { pass: ok, detail: targets.map((t, i) => `${(t / 100).toFixed(2)}x: ${pct(r[i])}`).join(' · ') };
     },
   },

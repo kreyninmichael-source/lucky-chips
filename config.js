@@ -58,8 +58,8 @@ export const CONFIG = {
     { tier: 'Gold', levels: [119, 144, 170, 200, 230], chips: ['3_400', '5_100', '7_600', '11_000', '15_300'] },
     { tier: 'Platinum', levels: [264, 306, 348, 400, 459], chips: ['21_200', '34_000', '51_000', '76_500', '119_000'] },
     { tier: 'Diamond', levels: [527, 578, 629, 680, 731], chips: ['210_000', '340_000', '550_000', '850_000', '1_350_000'] },
-    { tier: 'Onyx', levels: [950, 1010, 1070, 1130, 1190], chips: ['3_000_000', '6_000_000', '12_000_000', '25_000_000', '50_000_000'] },
-    { tier: 'Emerald', levels: [1260, 1400, 1550, 1750, 2000], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
+    { tier: 'Onyx', levels: [1100, 1180, 1260, 1340, 1420], chips: ['3_000_000', '6_000_000', '12_000_000', '25_000_000', '50_000_000'] },
+    { tier: 'Emerald', levels: [1500, 1650, 1800, 1975, 2150], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
     { tier: 'Ascendant', levels: [2300, 2650, 3000, 3400, 3800], chips: ['10_000_000_000', '30_000_000_000', '80_000_000_000', '200_000_000_000', '500_000_000_000'] },
     { tier: 'Immortal', levels: [4200, 4700, 5200, 5700, 6200], chips: ['1_200_000_000_000', '3_000_000_000_000', '7_000_000_000_000', '15_000_000_000_000', '30_000_000_000_000'] },
     { tier: 'Radiant', levels: [6700, 7000, 7300, 7700, 8100, 8500, 8900, 9300, 9650, 10000], chips: ['60_000_000_000_000', '120_000_000_000_000', '250_000_000_000_000', '450_000_000_000_000', '700_000_000_000_000', '1_000_000_000_000_000', '1_500_000_000_000_000', '2_200_000_000_000_000', '3_300_000_000_000_000', '5_000_000_000_000_000'] },
@@ -145,6 +145,9 @@ export const CONFIG = {
     // and the rank win bonus puts them in the player's favor. Number bets keep real wheel odds,
     // so covering every number can never make free money.
     ZERO_RETURNS_OUTSIDE: true,
+    // A spin you come out ahead on pays this much more of its profit (red: about 105%, one number: about 107%).
+    // It counts only the whole spin's profit, so betting both sides or covering every number never gets it.
+    WIN_BONUS_PCT: 10,
     PAYOUTS: {
       straight: 35,
       split: 17,
@@ -163,7 +166,7 @@ export const CONFIG = {
   SLOTS: {
     WEIGHTS: [26, 22, 17, 14, 11, 10],
     PAY_3_OF_A_KIND: [6, 9, 15, 27, 50, 210],
-    PAY_FIRST_2: [2, 3, 3, 3, 4, 6], // with this, slots pay back about 105.9% (odds in the player's favor)
+    PAY_FIRST_2: [3, 3, 3, 4, 5, 7], // with this, slots pay back about 114.5% (odds well in the player's favor)
     JACKPOT_SYMBOL: 5,
     BET_STEPS: [1, 5, 10, 25, 50, 100, 250, 500, 1000],
   },
@@ -176,43 +179,44 @@ export const CONFIG = {
     DEALER_HITS_SOFT_17: false, // the dealer stands on all 17s
     DOUBLE_AFTER_SPLIT: true,
     DOUBLE_ONLY_ON: [], // [] = double on any first two cards. e.g. [10, 11] = only on those totals.
-    // These rules pay back about 104% with perfect play (odds in the player's favor).
+    // These rules pay back about 108% with perfect play (odds in the player's favor).
+    WIN_BONUS_PCT: 5, // a round you come out ahead on pays 5% more of its profit
     MAX_HANDS: 4, // split up to 3 times
     RESPLIT_ACES: false,
   },
 
   // ------------------------------------------------------------ plinko
   // One multiplier per landing slot, left to right (rows + 1 slots).
-  // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 104.7%.
+  // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 109.2%.
   PLINKO: {
     ROWS: 16,
-    MULTIPLIERS: [1000, 120, 25, 9, 4.1, 1.7, 0.5, 0.25, 0.25, 0.25, 0.5, 1.7, 4.1, 9, 25, 120, 1000],
+    MULTIPLIERS: [1000, 120, 25, 9, 4.1, 1.7, 0.5, 0.35, 0.3, 0.35, 0.5, 1.7, 4.1, 9, 25, 120, 1000],
   },
 
   // ------------------------------------------------------------ mines
   // Payout after N safe tiles = (1 - house edge) x the fair odds of surviving N picks.
-  // The "house edge" is negative here, so the odds favor the player: from -4% with 1 mine
-  // to -6% with 24 mines (pays back 104% up to 106%; riskier boards pay more).
+  // The "house edge" is negative here, so the odds favor the player: from -8% with 1 mine
+  // to -10% with 24 mines (pays back 108% up to 110%; riskier boards pay more).
   MINES: {
     TILES: 25,
     MIN_MINES: 1,
     MAX_MINES: 24,
     DEFAULT_MINES: 3,
-    HOUSE_EDGE_FEWEST_MINES: -0.04,
-    HOUSE_EDGE_MOST_MINES: -0.06,
+    HOUSE_EDGE_FEWEST_MINES: -0.08,
+    HOUSE_EDGE_MOST_MINES: -0.1,
   },
 
   // ------------------------------------------------------------ crash
   // The rocket crashes at a random multiplier, picked before launch.
   // INSTANT_CRASH of rockets crash at 1.00x, so no cash-out target ever wins every time.
-  // Cashing out at X pays back RETURN at X: 103% up to 1.5x, rising to 106% at 10x and above
+  // Cashing out at X pays back RETURN at X: 108% up to 1.5x, rising to 112% at 10x and above
   // (odds in the player's favor; waiting longer is rewarded). Very small targets pay a little less,
-  // because 3% of rockets crash at 1.00x (so no target wins every time).
+  // because 2% of rockets crash at 1.00x (so no target wins every time).
   CRASH: {
-    INSTANT_CRASH: 0.03,
-    RETURN_LOW: 1.03,
+    INSTANT_CRASH: 0.02,
+    RETURN_LOW: 1.08,
     LOW_UNTIL: 1.5,
-    RETURN_HIGH: 1.06,
+    RETURN_HIGH: 1.12,
     HIGH_FROM: 10,
     MAX_MULTIPLIER: 10000,
     GROWTH_PER_SECOND: 0.12, // multiplier = e^(GROWTH x seconds): 2x after about 5.8 seconds

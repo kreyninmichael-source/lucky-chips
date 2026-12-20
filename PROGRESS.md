@@ -203,6 +203,12 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - The offline helper now checks with the server for fresh files, so after an update phones never mix old and new code.
   - All tests pass, including the 1,000,000-round checks (Blackjack measured 103.6%); the 0 rule was checked in the browser.
 
+- **V3.3: odds well in the players' favor (your request)**
+  - Measured over 1,000,000 rounds each: Slots 115% (pairs pay more) · Crash 110.6% (only 2% instant crashes) · Plinko 108.5% · Mines 108.6% · Blackjack 106.1% · Roulette 104.8% on red.
+  - Roulette and Blackjack: a round you come out ahead on pays a bonus on its profit (Roulette +10%, Blackjack +5%). It counts the whole round, so betting both sides or covering every number never gets it (covering all 37 numbers still loses 2.7%).
+  - Money grows fast now: a typical normal player has about $200K after a week and trillions after a month; only 3% go broke in the first week. Onyx and Emerald need more levels so Emerald stays rare (under 1% in the first month); nobody reaches Radiant (it needs level 10,000).
+  - All tests pass, including the 1,000,000-round checks.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

@@ -221,6 +221,9 @@ export function settle(round) {
     totalPayout += payout;
     return { outcome, payout, bet: h.bet, total: p };
   });
+  // Coming out ahead on the whole round: a bonus on that profit (see CONFIG.BLACKJACK.WIN_BONUS_PCT).
+  const pct = BigInt(C().WIN_BONUS_PCT || 0);
+  if (pct > 0n && totalPayout > totalBet) totalPayout += ((totalPayout - totalBet) * pct) / 100n;
   return { hands, totalBet, totalPayout, dealerTotal: d, dealerBJ };
 }
 
