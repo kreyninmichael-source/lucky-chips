@@ -3,6 +3,7 @@
    Closing the page without cashing out counts as not cashing out. */
 import * as Crash from './logic/crash.js';
 import { createBetPanel } from './betpanel.js';
+import * as Lucky from './logic/allin.js';
 
 {
   const LC = window.LC;
@@ -192,6 +193,7 @@ import { createBetPanel } from './betpanel.js';
     const cinematic = LC.cine.roll('crash', { allIn: allInRound });
     // The crash point is decided now and saved with the bet.
     const next = Crash.startRound(bet);
+    if (allInRound) next.point = Lucky.luckyCrashPoint(); // ALL IN: the best of a few rockets
     const startedAt = Date.now();
     const id = LC.startRound('crash', bet, { bet, point: next.point, startedAt });
     if (!id) { allInRound = false; return; }

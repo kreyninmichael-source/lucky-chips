@@ -58,6 +58,16 @@ export function reveal(round, tile) {
   if (round.phase !== 'playing') return null;
   if (!(tile >= 0 && tile < C().TILES) || round.revealed.includes(tile)) return null;
   round.revealed.push(tile);
+  // ALL IN shield: while the cash-out after this pick stays at or under round.shieldUpTo, a mine under
+  // this tile moves to another hidden tile instead of going off.
+  if (round.minePositions.has(tile) && round.shieldUpTo && multiplier(round.mines, round.revealed.length) <= round.shieldUpTo) {
+    const free = [];
+    for (let i = 0; i < C().TILES; i++) if (!round.minePositions.has(i) && !round.revealed.includes(i)) free.push(i);
+    if (free.length) {
+      round.minePositions.delete(tile);
+      round.minePositions.add(free[sharedRng.int(free.length)]);
+    }
+  }
   if (round.minePositions.has(tile)) {
     round.phase = 'boom';
     return 'boom';

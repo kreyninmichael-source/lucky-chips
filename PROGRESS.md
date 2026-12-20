@@ -246,6 +246,13 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Blackjack on tall screens (phones, upright iPads): the camera looks down more steeply so the table fills the screen instead of the empty wall.
   - Checked at iPhone SE (375x667), iPhone 15 (393x852) and iPad (820x1180) sizes in the browser; needs a final check on a real iPhone/iPad.
 
+- **V4.0: lucky ALL IN (branch v4)**
+  - Lucky Draw (js/logic/allin.js): an ALL IN round draws a few fair results and keeps the first one you win; the animation plays that real result. Slots 12 tries, Roulette 4, Plinko 10, Blackjack 4 (shuffles the rest of the shoe until basic strategy wins), Crash = best of 4 rockets, Mines can't blow up until the cash-out would pass 2x.
+  - ALL IN wins pay +25% of their profit (ALL IN bonus); ALL IN losses give 50% back (ALL IN Shield). Both float up on screen.
+  - Makes money on ALL IN: Slots 92%, Roulette red 93%, Plinko 91%, Crash at 2x 97%, Blackjack 94%, Mines (2x or less) 100%. Roulette single numbers stay long shots (10%).
+  - Can't be abused: covering every roulette number never wins, and 24 mines + 1 pick (29x) is not protected.
+  - ALL IN button shows a LUCKY tag with a slow glint. New tests in the ALL IN group.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.

@@ -11,9 +11,12 @@ import * as Plinko from '../logic/plinko.js';
 import * as Mines from '../logic/mines.js';
 import * as Crash from '../logic/crash.js';
 import * as Player from '../logic/player.js';
+import * as Lucky from '../logic/allin.js';
 // Game win bonuses (Roulette, Blackjack) off, for tests that check the exact base payouts.
 const noBonus = fn => () => { const r = CONFIG.ROULETTE.WIN_BONUS_PCT, b = CONFIG.BLACKJACK.WIN_BONUS_PCT; CONFIG.ROULETTE.WIN_BONUS_PCT = 0; CONFIG.BLACKJACK.WIN_BONUS_PCT = 0; try { return fn(); } finally { CONFIG.ROULETTE.WIN_BONUS_PCT = r; CONFIG.BLACKJACK.WIN_BONUS_PCT = b; } };
 // Rank perks off, for tests that check exact payouts.
+// ALL IN bonus and shield off, for tests that check other ALL IN rules exactly.
+const noAllInExtras = fn => () => { const keep = CONFIG.ALL_IN; CONFIG.ALL_IN = { ...keep, WIN_BONUS_PCT: 0, LOSS_REFUND_PCT: 0 }; try { return fn(); } finally { CONFIG.ALL_IN = keep; } };
 const noPerks = fn => () => { const keep = CONFIG.RANK_PERKS; CONFIG.RANK_PERKS = { CASHBACK: [0], WIN_BONUS: [0] }; try { return fn(); } finally { CONFIG.RANK_PERKS = keep; } };
 import * as Account from '../logic/account.js';
 import * as Shop from '../logic/shop.js';
@@ -628,7 +631,7 @@ export const TESTS = [
   },
   {
     group: 'ALL IN', name: 'A winning ALL IN earns 3x XP and is counted in the stats',
-    run: noPerks(() => {
+    run: noPerks(noAllInExtras(() => {
       const a = newState(1000);
       Player.placeBet(a, 'slots', 1000n);
       const r1 = Player.settleRound(a, 'slots', 1000n, 2000n, { allIn: true });
@@ -636,7 +639,65 @@ export const TESTS = [
       Player.placeBet(b, 'slots', 1000n);
       const r2 = Player.settleRound(b, 'slots', 1000n, 2000n);
       return { pass: Math.abs(r1.xp - r2.xp * 3) < 1e-9 && a.stats.allInWins === 1 && a.stats.biggestAllInWin === 1000n, detail: `ALL IN XP ${r1.xp.toFixed(1)} vs normal ${r2.xp.toFixed(1)}` };
+    })),
+  },
+  {
+    group: 'ALL IN', name: 'ALL IN bonus and Shield: a win pays 25% more of its profit, a loss gives half back',
+    run: noPerks(() => {
+      const a = newState(1000);
+      Player.placeBet(a, 'slots', 1000n);
+      const w = Player.settleRound(a, 'slots', 1000n, 2000n, { allIn: true });
+      const b = newState(1000);
+      Player.placeBet(b, 'slots', 1000n);
+      const l = Player.settleRound(b, 'slots', 1000n, 0n, { allIn: true });
+      const c = newState(1000);
+      Player.placeBet(c, 'slots', 1000n);
+      Player.settleRound(c, 'slots', 1000n, 0n);
+      const winPct = BigInt(CONFIG.ALL_IN.WIN_BONUS_PCT), refPct = BigInt(CONFIG.ALL_IN.LOSS_REFUND_PCT);
+      const ok = a.wallet === 2000n + 1000n * winPct / 100n && b.wallet === 1000n * refPct / 100n && c.wallet === 0n && w.allInBonus > 0n && l.shield > 0n;
+      return { pass: ok, detail: `ALL IN win: $1,000 -> ${fmtFull(a.wallet)} · ALL IN loss: ${fmtFull(b.wallet)} back · normal loss: ${fmtFull(c.wallet)}` };
     }),
+  },
+  {
+    group: 'ALL IN', name: 'Lucky Draw: ALL IN makes money almost every time (20,000 rounds per game)',
+    run: () => {
+      const rng = createRng(4242);
+      const N = 20000, bet = 1000n;
+      const rate = f => { let up = 0; for (let i = 0; i < N; i++) if (f() > bet) up++; return up / N; };
+      const red = new Map([['red', bet]]);
+      let shoe = BJ.newShoe(rng);
+      const r = {
+        Slots: rate(() => Slots.evaluate(Lucky.luckySlots(bet, rng), bet).payout),
+        'Roulette (red)': rate(() => Roulette.payout(red, Lucky.luckyRoulette(red, rng))),
+        Plinko: rate(() => Plinko.payout(bet, Lucky.luckyPlinko(bet, rng).slot)),
+        'Crash (2x)': rate(() => (Lucky.luckyCrashPoint(rng) >= 200 ? bet * 2n : 0n)),
+        Blackjack: rate(() => { if (BJ.needsShuffle(shoe)) shoe = BJ.newShoe(rng); Lucky.luckyShoe(shoe, bet, rng); return BJ.autoPlayRound(shoe, bet, rng).totalPayout; }),
+      };
+      return { pass: Object.values(r).every(x => x >= 0.85), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
+    },
+  },
+  {
+    group: 'ALL IN', name: 'Lucky Draw can\u2019t be abused: covering every number never comes out ahead, and 24 mines + 1 pick still blows up',
+    run: () => {
+      const rng = createRng(77);
+      const all = new Map();
+      for (let n = 0; n <= 36; n++) all.set(`straight:${n}`, 100n);
+      let ahead = 0;
+      for (let i = 0; i < 2000; i++) if (Roulette.payout(all, Lucky.luckyRoulette(all, rng)) > 3700n) ahead++;
+      let booms = 0;
+      for (let i = 0; i < 2000; i++) {
+        const round = Mines.startRound(1000n, 24, rng);
+        round.shieldUpTo = Lucky.minesShield();
+        if (Mines.reveal(round, rng.int(25)) === 'boom') booms++;
+      }
+      let safeSmall = 0;
+      for (let i = 0; i < 2000; i++) {
+        const round = Mines.startRound(1000n, 3, rng);
+        round.shieldUpTo = Lucky.minesShield();
+        if (Mines.reveal(round, rng.int(25)) === 'safe') safeSmall++;
+      }
+      return { pass: ahead === 0 && booms > 1800 && safeSmall === 2000, detail: `Every number covered, came out ahead: ${ahead}/2000 · 24 mines, first pick blew up: ${booms}/2000 · 3 mines, first pick safe: ${safeSmall}/2000` };
+    },
   },
 
   // ---------------- shop, chests, missions

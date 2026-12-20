@@ -506,6 +506,8 @@ function settle(game, bet, payout, opts = {}) {
   }
   // Rank perks: cashback on a loss floats up in blue; the win bonus is already inside the win.
   if (!opts.quiet && result.cashback > 0n) setTimeout(() => LC.fx.floatWin(`+${fmtShort(result.cashback)} cashback`, opts.stage, 'cashback'), 250);
+  if (!opts.quiet && result.shield > 0n) setTimeout(() => LC.fx.floatWin(`+${fmtShort(result.shield)} ALL IN Shield`, opts.stage, 'cashback'), 650);
+  if (!opts.quiet && result.allInBonus > 0n) setTimeout(() => LC.fx.floatWin(`+${fmtShort(result.allInBonus)} ALL IN bonus`, opts.stage, 'cashback'), 900);
   walletRoll(before, state.wallet, result.net > 0n);
   announceLevel(result.level);
   afterChange();

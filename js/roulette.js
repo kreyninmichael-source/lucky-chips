@@ -3,6 +3,7 @@
    guided to the pocket the logic already picked. */
 import * as R from './logic/roulette.js';
 import { createBetPanel } from './betpanel.js';
+import * as Lucky from './logic/allin.js';
 
 {
   const LC = window.LC;
@@ -516,7 +517,7 @@ import { createBetPanel } from './betpanel.js';
     const cinematic = LC.cine.roll('roulette', { allIn: allInRound });
     // The result is decided first. It is saved together with the bets (all paid for right now),
     // then the ball is guided to that pocket.
-    const result = forced !== null ? forced : R.spin();
+    const result = forced !== null ? forced : allInRound ? Lucky.luckyRoulette(bets) : R.spin();
     const spinBets = new Map(bets); // the bets that were paid for
     const payout = R.payout(spinBets, result);
     const winners = R.winningKeys(spinBets, result);

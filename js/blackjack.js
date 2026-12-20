@@ -4,6 +4,7 @@
 import { CONFIG } from '../config.js';
 import * as BJ from './logic/blackjack.js';
 import { createBetPanel } from './betpanel.js';
+import * as Lucky from './logic/allin.js';
 
 {
   const LC = window.LC;
@@ -252,6 +253,7 @@ import { createBetPanel } from './betpanel.js';
     // Cinematic or not is rolled first, on its own, before any card is dealt.
     cineRound = LC.cine.roll('blackjack', { allIn: allInRound });
     // Deal in the logic first, then take the bet and save the round in one step.
+    if (allInRound) Lucky.luckyShoe(shoe, amount); // ALL IN: a deal that basic strategy wins, if one turns up
     const next = BJ.startRound(shoe, amount);
     const events = next.events;
     next.events = [];

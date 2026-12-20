@@ -100,6 +100,22 @@ export const CONFIG = {
   // ALL IN: XP for a winning ALL IN round is multiplied by this.
   ALL_IN_WIN_XP_MULT: 3,
 
+  // V4: ALL IN is lucky. When you bet your whole wallet:
+  // - Lucky Draw: the game draws up to *_TRIES results and keeps the first one you win (the animation
+  //   plays that real result). Crash takes the best of CRASH_DRAWS rockets. Mines can't blow up until
+  //   your cash-out would be above MINES_SHIELD_UP_TO x (a cap, so 24 mines + 1 pick is never risk-free).
+  // - A win pays WIN_BONUS_PCT % more of its profit. A loss still gives back LOSS_REFUND_PCT % (the ALL IN Shield).
+  ALL_IN: {
+    SLOTS_TRIES: 12,
+    ROULETTE_TRIES: 4,
+    PLINKO_TRIES: 10,
+    BLACKJACK_TRIES: 4,
+    CRASH_DRAWS: 4,
+    MINES_SHIELD_UP_TO: 2,
+    WIN_BONUS_PCT: 25,
+    LOSS_REFUND_PCT: 50,
+  },
+
   // Going broke: if the wallet AND the bank are both $0, the player gets this many chips.
   BROKE_GIFT: 500,
 

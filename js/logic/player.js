@@ -145,7 +145,15 @@ export function settleRound(state, game, bet, payout, opts = {}) {
   const gs = st.games[game];
   // Rank perks: a win gets the rank's bonus on its profit; a loss gives back the rank's cashback.
   const perks = rankPerks(state);
-  let winBonus = 0n, cashback = 0n;
+  let winBonus = 0n, cashback = 0n, allInBonus = 0n, shield = 0n;
+  // ALL IN (V4): a win pays CONFIG.ALL_IN.WIN_BONUS_PCT more of its profit; a loss gives back LOSS_REFUND_PCT.
+  const A = CONFIG.ALL_IN || {};
+  if (opts.allIn && payout > bet && A.WIN_BONUS_PCT > 0) {
+    allInBonus = ((payout - bet) * BigInt(A.WIN_BONUS_PCT)) / 100n;
+  } else if (opts.allIn && payout < bet && A.LOSS_REFUND_PCT > 0) {
+    shield = ((bet - payout) * BigInt(A.LOSS_REFUND_PCT)) / 100n;
+    st.allInShield = (st.allInShield || 0n) + shield;
+  }
   if (payout > bet && perks.winBonus > 0) {
     winBonus = ((payout - bet) * BigInt(perks.winBonus)) / 100n;
     payout += winBonus;
@@ -157,7 +165,8 @@ export function settleRound(state, game, bet, payout, opts = {}) {
   state.pending[game] = maxBig(0n, (state.pending[game] || 0n) - bet);
   if (state.pending[game] === 0n) delete state.pending[game];
 
-  state.wallet += payout + cashback;
+  payout += allInBonus;
+  state.wallet += payout + cashback + shield;
   const net = payout - bet; // the cashback is reported on its own
   gs.rounds++;
   if (net > 0n) {
@@ -192,7 +201,7 @@ export function settleRound(state, game, bet, payout, opts = {}) {
   const level = addXP(state, xp);
   const total = totalChips(state);
   if (total > st.peakChips) st.peakChips = total;
-  return { net, xp, level, winBonus, cashback };
+  return { net, xp, level, winBonus, cashback, allInBonus, shield };
 }
 
 // How many times the bet came back, as a plain number (e.g. 2.5).

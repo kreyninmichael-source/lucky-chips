@@ -4,6 +4,7 @@
 import { CONFIG } from '../config.js';
 import * as Plinko from './logic/plinko.js';
 import { createBetPanel } from './betpanel.js';
+import * as Lucky from './logic/allin.js';
 
 {
   const LC = window.LC;
@@ -205,7 +206,7 @@ import { createBetPanel } from './betpanel.js';
     // Cinematic or not is rolled first, on its own, so it never hints at the result.
     const cinematic = LC.cine.roll('plinko', { allIn: allInRound });
     // Decide the path and payout first, save them with the bet, then animate.
-    const d = Plinko.drop();
+    const d = allInRound ? Lucky.luckyPlinko(bet) : Plinko.drop();
     const payout = Plinko.payout(bet, d.slot);
     const id = LC.startRound('plinko', bet, { path: d.path, slot: d.slot, payout });
     if (!id) { allInRound = false; return; }
