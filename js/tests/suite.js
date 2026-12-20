@@ -28,7 +28,7 @@ const LONG = 1000000;
 // Every game pays back more than is bet (your choice: odds well in the players' favor, about 105-115%).
 // Roulette: outside bets break even (0 returns them) and number bets keep real wheel odds,
 // so covering every number can never be free money.
-const RANGE = [1.0, 1.16];
+const RANGE = [1.0, 1.22];
 const SHORT = 10000;
 
 function newState(wallet = 1000) {
@@ -109,8 +109,8 @@ function paybackTests(game, exact, seedBase, mix = '') {
   const tests = [];
   if (exact !== null) {
     tests.push({
-      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'in the player’s favor on outside bets (about 104.9% on red)' : 'in the player’s favor (100–116%)'}${mix ? ' (' + mix + ')' : ''}`,
-      run: () => ({ pass: inRange(exact, ...(game === 'roulette' ? [1.0, 1.1] : RANGE)), detail: `Exact: ${pct(exact)}` }),
+      group: label, name: `Exact payback from the math is ${game === 'roulette' ? 'in the player’s favor on outside bets (about 109.7% on red)' : 'in the player’s favor (100–122%)'}${mix ? ' (' + mix + ')' : ''}`,
+      run: () => ({ pass: inRange(exact, ...(game === 'roulette' ? [1.0, 1.14] : RANGE)), detail: `Exact: ${pct(exact)}` }),
     });
   }
   tests.push({
@@ -122,7 +122,7 @@ function paybackTests(game, exact, seedBase, mix = '') {
   });
   tests.push({
     group: label,
-    name: exact !== null ? '1,000,000 rounds: the real payout matches the exact math (within normal luck)' : '1,000,000 rounds: payout is in the player’s favor (100–116%)',
+    name: exact !== null ? '1,000,000 rounds: the real payout matches the exact math (within normal luck)' : '1,000,000 rounds: payout is in the player’s favor (100–122%)',
     long: true,
     run: async () => {
       const { r, se } = await payback(LONG, seedBase + 1, PLAY[game]);
@@ -273,7 +273,7 @@ export const TESTS = [
       return { pass: s.wallet <= 1000n && s.level === 1, detail: `Started with $1,000, ended with ${fmtFull(s.wallet)} at level ${s.level}` };
     },
   },
-  ...paybackTests('roulette', (18 * 21 + 10) / 370, 100), // $10 on red: a win returns $21 with the 10% win bonus, 0 gives the $10 back
+  ...paybackTests('roulette', (18 * 22 + 10) / 370, 100), // $10 on red: a win returns $22 with the 20% win bonus, 0 gives the $10 back
 
   // ---------------- wallet, XP, levels, big numbers
   {
@@ -798,7 +798,7 @@ export const TESTS = [
     },
   },
   {
-    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 100% to 110%',
+    group: 'Mines', name: 'Exact check: every number of mines and picks pays back 100% to 118%',
     run: () => {
       let worst = 1;
       let best = 0;
@@ -813,7 +813,7 @@ export const TESTS = [
           best = Math.max(best, rtp);
         }
       }
-      return { pass: inRange(worst, 1.0, 1.12) && inRange(best, 1.0, 1.12), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
+      return { pass: inRange(worst, 1.0, 1.18) && inRange(best, 1.0, 1.18), detail: `Every combination pays back between ${pct(worst)} and ${pct(best)}` };
     },
   },
   {
@@ -854,12 +854,12 @@ export const TESTS = [
     },
   },
   {
-    group: 'Crash', name: 'Exact payback: no target wins every time (2% instant crashes); 1.5x and up pay back 108–112%',
+    group: 'Crash', name: 'Exact payback: no target wins every time (2% instant crashes); 1.5x and up pay back 114–118%',
     run: () => {
       const targets = [101, 150, 200, 500, 1000, 10000];
       const r = targets.map(t => Crash.exactReturn(t));
       const noFreeMoney = Crash.survival(1.01) < 1;
-      const ok = noFreeMoney && r.slice(1).every(x => inRange(x, 1.0, 1.14)) && r.every((x, i) => i === 0 || x >= r[i - 1] - 1e-9);
+      const ok = noFreeMoney && r.slice(1).every(x => inRange(x, 1.0, 1.2)) && r.every((x, i) => i === 0 || x >= r[i - 1] - 1e-9);
       return { pass: ok, detail: targets.map((t, i) => `${(t / 100).toFixed(2)}x: ${pct(r[i])}`).join(' · ') };
     },
   },

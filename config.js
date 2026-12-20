@@ -59,8 +59,8 @@ export const CONFIG = {
     { tier: 'Platinum', levels: [264, 306, 348, 400, 459], chips: ['21_200', '34_000', '51_000', '76_500', '119_000'] },
     { tier: 'Diamond', levels: [527, 578, 629, 680, 731], chips: ['210_000', '340_000', '550_000', '850_000', '1_350_000'] },
     { tier: 'Onyx', levels: [1100, 1180, 1260, 1340, 1420], chips: ['3_000_000', '6_000_000', '12_000_000', '25_000_000', '50_000_000'] },
-    { tier: 'Emerald', levels: [1620, 1760, 1900, 2050, 2200], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
-    { tier: 'Ascendant', levels: [2300, 2650, 3000, 3400, 3800], chips: ['10_000_000_000', '30_000_000_000', '80_000_000_000', '200_000_000_000', '500_000_000_000'] },
+    { tier: 'Emerald', levels: [1900, 2050, 2200, 2350, 2500], chips: ['100_000_000', '250_000_000', '600_000_000', '1_500_000_000', '4_000_000_000'] },
+    { tier: 'Ascendant', levels: [2650, 2900, 3150, 3450, 3800], chips: ['10_000_000_000', '30_000_000_000', '80_000_000_000', '200_000_000_000', '500_000_000_000'] },
     { tier: 'Immortal', levels: [4200, 4700, 5200, 5700, 6200], chips: ['1_200_000_000_000', '3_000_000_000_000', '7_000_000_000_000', '15_000_000_000_000', '30_000_000_000_000'] },
     { tier: 'Radiant', levels: [6700, 7000, 7300, 7700, 8100, 8500, 8900, 9300, 9650, 10000], chips: ['60_000_000_000_000', '120_000_000_000_000', '250_000_000_000_000', '450_000_000_000_000', '700_000_000_000_000', '1_000_000_000_000_000', '1_500_000_000_000_000', '2_200_000_000_000_000', '3_300_000_000_000_000', '5_000_000_000_000_000'] },
   ],
@@ -68,7 +68,7 @@ export const CONFIG = {
   // Rank perks (your request: players should always progress, unlike a real casino).
   // One value per tier, Wood first, Radiant last. Higher tiers keep more and win more.
   RANK_PERKS: {
-    CASHBACK: [4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10], // % of every lost bet you get back right away
+    CASHBACK: [5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 11], // % of every lost bet you get back right away
     WIN_BONUS: [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6], // % added to every win's profit
   },
   // Chips paid the FIRST time you reach each rank (dropping and climbing back pays nothing).
@@ -101,7 +101,7 @@ export const CONFIG = {
   ALL_IN_WIN_XP_MULT: 3,
 
   // Going broke: if the wallet AND the bank are both $0, the player gets this many chips.
-  BROKE_GIFT: 300,
+  BROKE_GIFT: 500,
 
   // ------------------------------------------------------------ shop (cosmetics only)
   // Prices by rarity. Every shop item uses the price of its rarity.
@@ -145,9 +145,9 @@ export const CONFIG = {
     // and the rank win bonus puts them in the player's favor. Number bets keep real wheel odds,
     // so covering every number can never make free money.
     ZERO_RETURNS_OUTSIDE: true,
-    // A spin you come out ahead on pays this much more of its profit (red: about 105%, one number: about 107%).
+    // A spin you come out ahead on pays this much more of its profit (red: about 110%, one number: about 113%).
     // It counts only the whole spin's profit, so betting both sides or covering every number never gets it.
-    WIN_BONUS_PCT: 10,
+    WIN_BONUS_PCT: 20,
     PAYOUTS: {
       straight: 35,
       split: 17,
@@ -166,7 +166,7 @@ export const CONFIG = {
   SLOTS: {
     WEIGHTS: [26, 22, 17, 14, 11, 10],
     PAY_3_OF_A_KIND: [6, 9, 15, 27, 50, 210],
-    PAY_FIRST_2: [3, 3, 3, 4, 5, 7], // with this, slots pay back about 114.5% (odds well in the player's favor)
+    PAY_FIRST_2: [3, 3, 4, 5, 6, 8], // with this, slots pay back about 120.6% (odds well in the player's favor)
     JACKPOT_SYMBOL: 5,
     BET_STEPS: [1, 5, 10, 25, 50, 100, 250, 500, 1000],
   },
@@ -179,8 +179,8 @@ export const CONFIG = {
     DEALER_HITS_SOFT_17: false, // the dealer stands on all 17s
     DOUBLE_AFTER_SPLIT: true,
     DOUBLE_ONLY_ON: [], // [] = double on any first two cards. e.g. [10, 11] = only on those totals.
-    // These rules pay back about 108% with perfect play (odds in the player's favor).
-    WIN_BONUS_PCT: 5, // a round you come out ahead on pays 5% more of its profit
+    // These rules pay back about 112% with perfect play (odds in the player's favor).
+    WIN_BONUS_PCT: 12, // a round you come out ahead on pays 12% more of its profit
     MAX_HANDS: 4, // split up to 3 times
     RESPLIT_ACES: false,
   },
@@ -190,33 +190,33 @@ export const CONFIG = {
   // 16 rows: the edge slots (1,000x) are hit about once in 32,768 drops. Pays back about 109.2%.
   PLINKO: {
     ROWS: 16,
-    MULTIPLIERS: [1000, 120, 25, 9, 4.1, 1.7, 0.5, 0.35, 0.3, 0.35, 0.5, 1.7, 4.1, 9, 25, 120, 1000],
+    MULTIPLIERS: [1000, 120, 25, 9, 4.3, 1.8, 0.55, 0.4, 0.35, 0.4, 0.55, 1.8, 4.3, 9, 25, 120, 1000],
   },
 
   // ------------------------------------------------------------ mines
   // Payout after N safe tiles = (1 - house edge) x the fair odds of surviving N picks.
-  // The "house edge" is negative here, so the odds favor the player: from -8% with 1 mine
-  // to -10% with 24 mines (pays back 108% up to 110%; riskier boards pay more).
+  // The "house edge" is negative here, so the odds favor the player: from -14% with 1 mine
+  // to -16% with 24 mines (pays back 114% up to 116%; riskier boards pay more).
   MINES: {
     TILES: 25,
     MIN_MINES: 1,
     MAX_MINES: 24,
     DEFAULT_MINES: 3,
-    HOUSE_EDGE_FEWEST_MINES: -0.08,
-    HOUSE_EDGE_MOST_MINES: -0.1,
+    HOUSE_EDGE_FEWEST_MINES: -0.14,
+    HOUSE_EDGE_MOST_MINES: -0.16,
   },
 
   // ------------------------------------------------------------ crash
   // The rocket crashes at a random multiplier, picked before launch.
   // INSTANT_CRASH of rockets crash at 1.00x, so no cash-out target ever wins every time.
-  // Cashing out at X pays back RETURN at X: 108% up to 1.5x, rising to 112% at 10x and above
+  // Cashing out at X pays back RETURN at X: 114% up to 1.5x, rising to 118% at 10x and above
   // (odds in the player's favor; waiting longer is rewarded). Very small targets pay a little less,
   // because 2% of rockets crash at 1.00x (so no target wins every time).
   CRASH: {
     INSTANT_CRASH: 0.02,
-    RETURN_LOW: 1.08,
+    RETURN_LOW: 1.14,
     LOW_UNTIL: 1.5,
-    RETURN_HIGH: 1.12,
+    RETURN_HIGH: 1.18,
     HIGH_FROM: 10,
     MAX_MULTIPLIER: 10000,
     GROWTH_PER_SECOND: 0.12, // multiplier = e^(GROWTH x seconds): 2x after about 5.8 seconds

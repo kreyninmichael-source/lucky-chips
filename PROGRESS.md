@@ -233,6 +233,11 @@ Work happens on the `big_update` git branch. At the start of every session, read
   - Slots: the camera sits a little further back so the sign and the bottom lights both fit.
   - Tables have a slimmer rim. Bank card and Deposit use bank and piggy-bank icons (the vault icon looked like an X).
 
+- **V3.7: even easier to make money**
+  - Paybacks: Slots 120.6% (was 114.5%), Plinko 115.6% (was 109.2%), Crash 114–118% (was 108–112%), Mines 114–116% (was 108–110%), Blackjack about 110% (win bonus 12%, was 5%), Roulette red 109.7% (win bonus 20%, was 10%).
+  - Cashback on losses is 1 point higher at every tier (Wood 5% ... Radiant 11%). Out-of-chips gift $500 (was $300). Level-up bonus stays 0.5% (0.8% made chips snowball).
+  - So ranks still mean something: Emerald needs level 1,900 to 2,500 and Ascendant 2,650 to 3,800 (higher than before). Simulator, 1,000 normal players: about $9.6M after a week (was about $335K), and 0.3% reach Emerald in the first month.
+
 ## Next
 - **STEP 11: skipped (your choice).**
 - **Done.** Play at https://kreyninmichael-source.github.io/lucky-chips/ . For future changes: work on a branch, test locally, then merge into main and push.
