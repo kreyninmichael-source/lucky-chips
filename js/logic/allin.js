@@ -9,6 +9,8 @@ import * as R from './roulette.js';
 import * as Plinko from './plinko.js';
 import * as Crash from './crash.js';
 import * as BJ from './blackjack.js';
+import * as Dice from './dice.js';
+import * as Wheel from './wheel.js';
 
 const C = () => CONFIG.ALL_IN;
 const tries = k => Math.max(1, Math.floor(C()[k] || 1));
@@ -66,3 +68,25 @@ export function luckyShoe(shoe, bet, rng = sharedRng) {
 
 // Mines: the cap for an ALL IN round (stored on the round, see Mines.reveal).
 export const minesShield = () => C().MINES_SHIELD_UP_TO || 0;
+
+// ---------------------------------------------------------------- World 2
+// Dice: a roll that wins the chosen target.
+export function luckyDice(target, mode, rng = sharedRng) {
+  let r;
+  for (let i = 0; i < tries('DICE_TRIES'); i++) {
+    r = Dice.roll(rng);
+    if (Dice.wins(r, target, mode)) return r;
+  }
+  return r;
+}
+// Prize Wheel: a segment above 1x.
+export function luckyWheel(risk, rng = sharedRng) {
+  let i0;
+  for (let i = 0; i < tries('WHEEL_TRIES'); i++) {
+    i0 = Wheel.spin(risk, rng);
+    if (Wheel.multiplierAt(risk, i0) > 1) return i0;
+  }
+  return i0;
+}
+export const towerShield = () => C().TOWER_SHIELD_UP_TO || 0;
+export const hiloShield = () => C().HILO_SHIELD_UP_TO || 0;

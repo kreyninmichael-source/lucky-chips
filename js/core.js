@@ -9,6 +9,7 @@ import * as Ach from './logic/achievements.js';
 import * as Shop from './logic/shop.js';
 import * as Missions from './logic/missions.js';
 import * as Ranks from './logic/ranks.js';
+import * as Gems from './logic/gems.js';
 import { rankBadge, tierBadge, tierColor } from './rankart.js';
 import * as Sound from './sound.js';
 import { icon } from './icons.js';
@@ -23,7 +24,11 @@ let account = { uid: 'local', displayName: 'Player', username: 'player' };
 let cloudQueue = null; // set by main.js: uploads the save to Firestore (at most every 30 seconds)
 LC.config = CONFIG;
 LC.GAMES = { slots: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette', plinko: 'Plinko', mines: 'Mines', crash: 'Crash' };
-const GAME_SCREENS = Object.keys(LC.GAMES);
+// World 2 (V4): the Space Station, played with Gems.
+LC.GEM_GAMES = { dice: 'Dice', wheel: 'Prize Wheel', tower: 'Tower', hilo: 'Hi-Lo' };
+LC.isGemGame = g => Object.prototype.hasOwnProperty.call(LC.GEM_GAMES, g);
+const GAME_SCREENS = [...Object.keys(LC.GAMES), ...Object.keys(LC.GEM_GAMES)];
+LC.Gems = Gems;
 // Testing helpers only work on this computer (localhost), never on the live site.
 const IS_LOCAL = ['localhost', '127.0.0.1', ''].includes(location.hostname);
 
@@ -43,6 +48,7 @@ function fmtTime(ms) {
 Object.assign(LC, {
   $, $$, num, esc, sleep, fmtTime, big, icon,
   money: fmtShort, moneyFull: fmtFull, chipLabel: fmtShortPlain,
+  gems: n => `◆${fmtShortPlain(big(n))}`, gemsFull: n => `◆${big(n).toLocaleString('en-US')}`,
   rng,
   sound: Sound,
 });
@@ -82,6 +88,14 @@ function defaults() {
     plinko: { bet: 10n },
     mines: { bet: 10n, count: CONFIG.MINES.DEFAULT_MINES },
     crash: { bet: 10n },
+    // World 2
+    gems: BigInt(CONFIG.GEMS.START),
+    gemPending: {},
+    gemStats: Gems.newStats(),
+    dice: { bet: 1n, target: CONFIG.DICE.DEFAULT_TARGET, mode: 'under' },
+    wheel: { bet: 1n, risk: CONFIG.WHEEL.DEFAULT_RISK },
+    tower: { bet: 1n, level: CONFIG.TOWER.DEFAULT_LEVEL },
+    hilo: { bet: 1n },
     pending: {}, // chips on the table per game (BigInt)
     rounds: {}, // the round in progress per game, saved with its already decided result
     achievements: {},
@@ -143,6 +157,7 @@ function load(user, cloud) {
   delete state.daily; delete state.lastRefill;
   if (!state.cosmetics || !state.cosmetics.owned) state.cosmetics = Shop.defaultCosmetics();
   Shop.addFreeItems(state);
+  Gems.ensure(state); // a save from before V4 starts with CONFIG.GEMS.START Gems
   Ranks.ensureRank(state); // a save from before ranks gets its rank quietly
   shownRank = null;
   Sound.setSettings(state.settings);
@@ -409,6 +424,7 @@ function afterChange() {
   checkRank();
   checkAchievements();
   checkRank(); // achievement XP can level up, and a level up can rank up
+  Gems.earnForLevels(state); // V4: every level up gives CONFIG.GEMS.PER_LEVEL Gems
   save();
   renderHeader();
   LC.emit('chips', state.wallet);
@@ -428,7 +444,7 @@ LC.roundData = game => (state.rounds[game] ? state.rounds[game].data : null);
 // Start a round: take the bet and save the round in one step. Returns the round id, or null.
 LC.startRound = function (game, amount, data) {
   if (LC.roundActive(game)) return null; // one round at a time per game (stops double taps)
-  const err = Player.placeBet(state, game, big(amount));
+  const err = LC.isGemGame(game) ? Gems.placeBet(state, game, big(amount)) : Player.placeBet(state, game, big(amount));
   if (err) return null;
   const id = `${Date.now()}-${++roundSeq}`;
   state.rounds[game] = { id, data };
@@ -452,6 +468,7 @@ LC.finishRound = function (game, payout, opts = {}, id = null) {
   const r = state.rounds[game];
   if (!r || (id && r.id !== id)) return null;
   delete state.rounds[game];
+  if (LC.isGemGame(game)) return settleGems(game, state.gemPending[game] || 0n, payout, opts);
   return settle(game, state.pending[game] || 0n, payout, opts);
 };
 
@@ -468,6 +485,12 @@ function recoverRounds() {
       icon: 'clock', title: `Your unfinished ${name} round finished`, ms: 4000,
       text: `${res.text ? res.text + ' · ' : ''}${net > 0n ? 'Won +' + fmtShort(net) : net < 0n ? 'Lost ' + fmtShort(-net) : 'Bet returned'}`,
     });
+  }
+  for (const game of Object.keys(state.gemPending || {})) {
+    if (state.rounds[game]) continue;
+    const amt = state.gemPending[game] || 0n;
+    delete state.gemPending[game];
+    if (amt > 0n) state.gems += amt;
   }
   // Chips on the table without a saved round (only possible from an older version): give them back.
   for (const game of Object.keys(state.pending || {})) {
@@ -486,12 +509,17 @@ function settle(game, bet, payout, opts = {}) {
   const result = Player.settleRound(state, game, bet, payout, { allIn: !!opts.allIn, xpBet: opts.xpBet });
   const ratio = Player.returnRatio(bet, payout);
   if (result.net > 0n && ratio >= CONFIG.BIG_WIN_AT) state.stats.bigWins++;
+  // V4: big wins in World 1 also give Gems
+  const gemWin = result.net > 0n && ratio >= CONFIG.MEGA_WIN_AT ? CONFIG.GEMS.MEGA_WIN : result.net > 0n && ratio >= CONFIG.BIG_WIN_AT ? CONFIG.GEMS.BIG_WIN : 0;
+  if (gemWin && !opts.quiet) { Gems.earn(state, gemWin); setTimeout(() => LC.fx.floatWin(`+${LC.gems(BigInt(gemWin))}`, opts.stage, 'gems'), 1100); }
+  else if (gemWin) Gems.earn(state, gemWin);
   if (opts.allIn || LC.allIn.active()) LC.allIn.end(result.net > 0n);
   // Daily missions
   Missions.ensureToday(state, account.uid);
   const done = Missions.record(state, { game, bet, payout, net: result.net, ratio, extra: opts.extra || {} });
   done.forEach(({ def, level, xp }) => {
-    LC.notice({ icon: 'calendar-check', kicker: 'Mission complete', title: def.text, text: `+${xpNum(xp)} XP`, kind: 'level', ms: 2000, sound: 'rankup_division' });
+    const g = Gems.earn(state, CONFIG.GEMS.MISSION);
+    LC.notice({ icon: 'calendar-check', kicker: 'Mission complete', title: def.text, text: `+${xpNum(xp)} XP · +${LC.gems(g)}`, kind: 'level', ms: 2000, sound: 'rankup_division' });
     announceLevel(level);
   });
   // Celebrate first; the wallet rolls up while it plays. Level ups and achievements wait in the queue.
@@ -512,6 +540,26 @@ function settle(game, bet, payout, opts = {}) {
   announceLevel(result.level);
   afterChange();
   checkBroke();
+  return result.net;
+}
+
+// A World 2 round: the same celebrations, paid in Gems (no missions; Gem games have their own stats).
+function settleGems(game, bet, payout, opts = {}) {
+  bet = big(bet);
+  payout = maxBig(0n, big(payout));
+  const result = Gems.settleRound(state, game, bet, payout, { allIn: !!opts.allIn });
+  const ratio = Player.returnRatio(bet, payout);
+  if (opts.allIn || LC.allIn.active()) LC.allIn.end(result.net > 0n);
+  if (!opts.quiet) {
+    if (result.net > 0n) enqueue(() => LC.fx.celebrate({ net: result.net, ratio, stage: opts.stage, allIn: opts.allIn, currency: 'gems' }));
+    else if (result.net === 0n && payout > 0n) enqueue(() => LC.fx.push());
+    else LC.fx.lossFade(opts.lostEls || []);
+    if (result.cashback > 0n) setTimeout(() => LC.fx.floatWin(`+${LC.gems(result.cashback)} cashback`, opts.stage, 'cashback'), 250);
+    if (result.shield > 0n) setTimeout(() => LC.fx.floatWin(`+${LC.gems(result.shield)} ALL IN Shield`, opts.stage, 'cashback'), 650);
+    if (result.allInBonus > 0n) setTimeout(() => LC.fx.floatWin(`+${LC.gems(result.allInBonus)} ALL IN bonus`, opts.stage, 'cashback'), 900);
+  }
+  announceLevel(result.level);
+  afterChange();
   return result.net;
 }
 
@@ -621,9 +669,21 @@ function animateWallet(target) {
 }
 
 function renderHeader() {
-  animateWallet(state.wallet);
-  $('#tbWallet').title = `Wallet ${fmtFull(state.wallet)} · Bank ${fmtFull(state.bank)}`;
-  $('#tbBank').textContent = `Bank ${fmtShort(state.bank)}`;
+  // World 2: the top bar shows Gems, with chips on the small line under them.
+  if (document.body.dataset.world === '2') {
+    cancelAnimationFrame(rollRaf);
+    shownWallet = null;
+    rollTarget = null;
+    $('#tbAmount').textContent = LC.gems(state.gems);
+    $('#tbBank').textContent = `Chips ${fmtShort(state.wallet)}`;
+    $('#tbWallet').title = `Gems ${LC.gemsFull(state.gems)} · Chips ${fmtFull(state.wallet)} · Bank ${fmtFull(state.bank)}`;
+  } else {
+    animateWallet(state.wallet);
+    $('#tbWallet').title = `Wallet ${fmtFull(state.wallet)} · Bank ${fmtFull(state.bank)}`;
+    $('#tbBank').textContent = `Bank ${fmtShort(state.bank)}`;
+  }
+  if ($('#lhGems')) $('#lhGems').textContent = LC.gems(state.gems);
+  if ($('#w2Gems')) { $('#w2Gems').textContent = LC.gemsFull(state.gems); $('#w2Chips').textContent = `Chips ${fmtShort(state.wallet)}`; }
   $('#tbName').textContent = account.displayName;
   const max = Player.isMaxLevel(state);
   const need = Player.xpToNext(state.level);
@@ -818,6 +878,8 @@ function show(name) {
   $$('.screen').forEach(s => s.classList.toggle('active', s === el));
   document.body.dataset.screen = name;
   document.body.classList.toggle('in-game', isGame(name));
+  const world = name === 'world2' || LC.isGemGame(name) ? '2' : '1';
+  if (document.body.dataset.world !== world) { document.body.dataset.world = world; renderHeader(); }
   const tab = el.dataset.tab || (isGame(name) ? 'play' : name);
   $$('.tab').forEach(t => t.classList.toggle('current', t.dataset.tab === tab));
   if (isGame(name)) {

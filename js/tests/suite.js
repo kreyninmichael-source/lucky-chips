@@ -12,6 +12,11 @@ import * as Mines from '../logic/mines.js';
 import * as Crash from '../logic/crash.js';
 import * as Player from '../logic/player.js';
 import * as Lucky from '../logic/allin.js';
+import * as Gems from '../logic/gems.js';
+import * as Dice from '../logic/dice.js';
+import * as Wheel from '../logic/wheel.js';
+import * as Tower from '../logic/tower.js';
+import * as Hilo from '../logic/hilo.js';
 // Game win bonuses (Roulette, Blackjack) off, for tests that check the exact base payouts.
 const noBonus = fn => () => { const r = CONFIG.ROULETTE.WIN_BONUS_PCT, b = CONFIG.BLACKJACK.WIN_BONUS_PCT; CONFIG.ROULETTE.WIN_BONUS_PCT = 0; CONFIG.BLACKJACK.WIN_BONUS_PCT = 0; try { return fn(); } finally { CONFIG.ROULETTE.WIN_BONUS_PCT = r; CONFIG.BLACKJACK.WIN_BONUS_PCT = b; } };
 // Rank perks off, for tests that check exact payouts.
@@ -697,6 +702,95 @@ export const TESTS = [
         if (Mines.reveal(round, rng.int(25)) === 'safe') safeSmall++;
       }
       return { pass: ahead === 0 && booms > 1800 && safeSmall === 2000, detail: `Every number covered, came out ahead: ${ahead}/2000 · 24 mines, first pick blew up: ${booms}/2000 · 3 mines, first pick safe: ${safeSmall}/2000` };
+    },
+  },
+
+  // ---------------- World 2 (V4): Gems, Dice, Prize Wheel, Tower, Hi-Lo
+  {
+    group: 'Gems', name: 'Gems: start amount, earned per level up, the Bank exchange both ways, bets and payouts',
+    run: noPerks(() => {
+      const s = Gems.ensure(newState(100000));
+      const start = s.gems;
+      s.level = 11;
+      const lvl = Gems.earnForLevels(s);
+      const buyErr = Gems.buy(s, 100n);
+      const afterBuy = [s.wallet, s.gems];
+      const tooMuch = Gems.buy(s, 10n ** 9n);
+      const sellErr = Gems.sell(s, 50n);
+      const bet = Gems.placeBet(s, 'dice', 20n);
+      const r = Gems.settleRound(s, 'dice', 20n, 50n);
+      const rate = BigInt(CONFIG.GEMS.CHIPS_PER_GEM);
+      const ok = start === BigInt(CONFIG.GEMS.START) && lvl === BigInt(10 * CONFIG.GEMS.PER_LEVEL) && !buyErr && afterBuy[0] === 100000n - 100n * rate
+        && tooMuch && !sellErr && !bet && r.net === 30n && s.gemStats.games.dice.wins === 1 && r.xp > 0;
+      return { pass: ok, detail: `Start ◆${start} · 10 level ups +◆${lvl} · ◆100 costs $${100n * rate} · won ◆30 on a ◆20 Dice bet, ${r.xp.toFixed(1)} XP` };
+    }),
+  },
+  {
+    group: 'Gems', name: 'Every World 2 game pays back 112% to 115% (exact math)',
+    run: () => {
+      const r = {
+        'Dice under 50': Dice.exactReturn(50, 'under'), 'Dice under 2': Dice.exactReturn(2, 'under'), 'Dice over 90': Dice.exactReturn(90, 'over'),
+        ...Object.fromEntries(Wheel.RISKS.map(k => [`Wheel ${k}`, Wheel.exactReturn(k)])),
+        ...Object.fromEntries(Tower.LEVELS().map(k => [`Tower ${k} (3 floors)`, Tower.exactReturn(k, 3)])),
+      };
+      return { pass: Object.values(r).every(x => x >= 1.0 && x <= 1.16), detail: Object.entries(r).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' · ') };
+    },
+  },
+  {
+    group: 'Gems', name: 'Hi-Lo pays back about 112% whether you stop after 1, 3 or 5 right guesses (200,000 rounds each)',
+    run: () => {
+      const rng = createRng(909);
+      const res = [1, 3, 5].map(k => {
+        let back = 0n; const N = 200000;
+        for (let i = 0; i < N; i++) {
+          const r = Hilo.startRound(1000n, rng);
+          for (let j = 0; j < k && r.phase === 'playing'; j++) Hilo.guess(r, r.card.r <= 7 ? 'hi' : 'lo', rng);
+          back += r.phase === 'playing' ? Hilo.cashOutValue(r) : 0n;
+        }
+        return Number((back * 10000n) / (1000n * BigInt(N))) / 10000;
+      });
+      return { pass: res.every(x => x > 1.07 && x < 1.17), detail: res.map((x, i) => `stop after ${[1, 3, 5][i]}: ${(x * 100).toFixed(1)}%`).join(' · ') };
+    },
+  },
+  {
+    group: 'Gems', name: 'Tower: traps are placed first; a trap ends the round; the top floor pays the full multiplier',
+    run: () => {
+      const rng = createRng(31);
+      const r = Tower.startRound(100n, 'hard', rng);
+      let boom = null, floors = 0;
+      for (let f = 0; f < CONFIG.TOWER.FLOORS; f++) {
+        const safe = [0, 1].find(d => !r.traps[f].includes(d));
+        if (Tower.pick(r, safe, rng) === 'safe') floors++;
+      }
+      const top = r.phase === 'top' && Tower.cashOutValue(r) === (100n * Tower.multiplierFraction('hard', 8)[0]) / Tower.multiplierFraction('hard', 8)[1];
+      const r2 = Tower.startRound(100n, 'hard', rng);
+      boom = Tower.pick(r2, r2.traps[0][0], rng);
+      return { pass: floors === 8 && top && boom === 'boom' && r2.phase === 'boom', detail: `Climbed ${floors} safe floors (${Tower.multiplier('hard', 8).toFixed(0)}×) · picking the trap: ${boom}` };
+    },
+  },
+  {
+    group: 'Gems', name: 'ALL IN in World 2: Dice and the Wheel win almost always; Tower and Hi-Lo are protected up to 2× only',
+    run: () => {
+      const rng = createRng(5150);
+      const N = 20000;
+      let d = 0, w = 0, t24 = 0, h = 0, hTried = 0;
+      for (let i = 0; i < N; i++) {
+        if (Dice.wins(Lucky.luckyDice(50, 'under', rng), 50, 'under')) d++;
+        if (Wheel.multiplierAt('medium', Lucky.luckyWheel('medium', rng)) > 1) w++;
+      }
+      for (let i = 0; i < 2000; i++) {
+        const r = Tower.startRound(100n, 'expert', rng); // 3.36x on the first floor: above the cap, not protected
+        r.shieldUpTo = Lucky.towerShield();
+        if (Tower.pick(r, rng.int(3), rng) === 'boom') t24++;
+        const hr = Hilo.startRound(100n, rng);
+        hr.shieldUpTo = Lucky.hiloShield();
+        const g = hr.card.r <= 7 ? 'hi' : 'lo';
+        if (Hilo.nextMultiplier(hr, g) > 2) continue; // above the cap: not protected
+        hTried++;
+        if (Hilo.guess(hr, g, rng).right) h++;
+      }
+      return { pass: d / N > 0.9 && w / N > 0.95 && t24 > 1100 && hTried > 500 && h === hTried,
+        detail: `Dice ${(100 * d / N).toFixed(1)}% · Wheel ${(100 * w / N).toFixed(1)}% · Tower expert first floor still traps ${t24}/2000 · Hi-Lo guesses paying 2× or less: right ${h}/${hTried}` };
     },
   },
 

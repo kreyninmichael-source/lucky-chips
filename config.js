@@ -114,7 +114,45 @@ export const CONFIG = {
     MINES_SHIELD_UP_TO: 2,
     WIN_BONUS_PCT: 25,
     LOSS_REFUND_PCT: 50,
+    // World 2 games
+    DICE_TRIES: 4,
+    WHEEL_TRIES: 6,
+    TOWER_SHIELD_UP_TO: 2, // like Mines: no trap while the cash-out stays at or under this
+    HILO_SHIELD_UP_TO: 2, // a wrong guess is forgiven while the cash-out stays at or under this
   },
+
+  // ===================================================================== V4: Gems and World 2
+  // Gems are the second currency. World 2 (the Space Station) is played with Gems.
+  GEMS: {
+    START: 50, // every player starts with this many
+    PER_LEVEL: 3, // earned for every level up
+    MISSION: 25, // earned for every daily mission finished
+    BIG_WIN: 10, // a World 1 win of BIG_WIN_AT x or more
+    MEGA_WIN: 40, // a World 1 win of MEGA_WIN_AT x or more
+    CHIPS_PER_GEM: 100, // the Bank exchange: 1 Gem = $100, both ways
+  },
+  // Dice: roll 0.00 to 99.99. Bet it lands under (or over) a number you pick; the less likely, the more it pays.
+  DICE: { RETURN: 1.12, MIN_TARGET: 2, MAX_TARGET: 98, DEFAULT_TARGET: 50 },
+  // Prize Wheel: 20 segments. Pays back about 112% to 115% at every risk.
+  WHEEL: {
+    RISKS: {
+      low: [1.5, 1.2, 0, 1.2, 1.2, 1.5, 1.2, 1.2, 1.2, 1.2, 1.5, 1.2, 0, 1.2, 1.2, 1.5, 1.2, 1.2, 1.2, 1.2],
+      medium: [0, 1.5, 0, 2, 0, 1.5, 3, 0, 1.5, 0, 2, 0, 1.5, 0, 3.5, 0, 1.5, 2, 0, 3],
+      high: [0, 0, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    },
+    DEFAULT_RISK: 'medium',
+  },
+  // Tower: climb 8 floors by picking a safe door on each one. Cash out any time.
+  // After N floors you get RETURN x the fair odds of surviving N floors (112%, like the World 1 games).
+  TOWER: {
+    FLOORS: 8,
+    RETURN: 1.12,
+    LEVELS: { easy: { doors: 4, traps: 1 }, medium: { doors: 3, traps: 1 }, hard: { doors: 2, traps: 1 }, expert: { doors: 3, traps: 2 } },
+    DEFAULT_LEVEL: 'medium',
+  },
+  // Hi-Lo: guess if the next card is higher-or-same or lower-or-same (Ace low, King high, cards drawn from
+  // an endless deck). Each right guess multiplies the win by the fair odds; the cash-out is RETURN x that.
+  HILO: { RETURN: 1.12 },
 
   // Going broke: if the wallet AND the bank are both $0, the player gets this many chips.
   BROKE_GIFT: 500,

@@ -97,6 +97,11 @@ export const GAME_INFO = {
   plinko: { name: 'Plinko', desc: 'Drop the ball · Up to 1,000×', bg: '#123a73', glow: '#4FA8FF', neon: '#7FC0FF' },
   mines: { name: 'Mines', desc: 'Find gems, dodge mines', bg: '#2a1f6b', glow: '#9B5CFF', neon: '#5FF0D0' },
   crash: { name: 'Crash', desc: 'Cash out before it crashes', bg: '#3d1a24', glow: '#FF8A3D', neon: '#FFA766' },
+  // World 2: the Space Station (Gems)
+  dice: { name: 'Dice', desc: 'Roll under or over · up to 56×', bg: '#0c2444', glow: '#7FE3FF', neon: '#7FE3FF' },
+  wheel: { name: 'Prize Wheel', desc: 'Spin for a multiplier · up to 23×', bg: '#2a1c06', glow: '#FFD36B', neon: '#FFD36B' },
+  tower: { name: 'Tower', desc: 'Climb 8 floors · up to 7,348×', bg: '#1b1240', glow: '#B69CFF', neon: '#B69CFF' },
+  hilo: { name: 'Hi-Lo', desc: 'Higher or lower? Keep guessing', bg: '#3a0d2a', glow: '#FF8FC7', neon: '#FF8FC7' },
 };
 
 /* Neon game icons (V3.5): glowing outlines drawn in the game's neon color (currentColor).
@@ -123,6 +128,17 @@ const NEON = {
     <g transform="translate(34.5 16) rotate(38)"><path d="M0-11c4.5 4 4.5 12 3.4 16h-6.8C-4.5 1-4.5-7 0-11z"/><circle cy="-3" r="2"/>
     <path d="M-3.4 2.5-7 8l3.5-1.5M3.4 2.5 7 8l-3.5-1.5"/><path d="M-1.6 7.5 0 12l1.6-4.5" opacity=".8"/></g>
     <g fill="currentColor" stroke="none"><circle cx="10" cy="10" r="1"/><circle cx="20" cy="6" r=".8"/><circle cx="43" cy="31" r="1"/><circle cx="16" cy="22" r=".8"/></g>`,
+  dice: `<rect x="7" y="15" width="22" height="22" rx="5" transform="rotate(-12 18 26)"/><rect x="21" y="9" width="20" height="20" rx="5" transform="rotate(10 31 19)"/>
+    <g fill="currentColor" stroke="none"><circle cx="13.5" cy="22" r="1.9"/><circle cx="18" cy="26" r="1.9"/><circle cx="22.5" cy="30" r="1.9"/>
+    <circle cx="27.5" cy="15" r="1.8"/><circle cx="34.5" cy="23" r="1.8"/></g>`,
+  wheel: `<circle cx="24" cy="26" r="16"/><circle cx="24" cy="26" r="4"/>
+    <path d="M24 10v12M24 30v12M8 26h12M28 26h12M12.7 14.7l8.5 8.5M26.8 28.8l8.5 8.5M12.7 37.3l8.5-8.5M26.8 23.2l8.5-8.5" opacity=".7"/>
+    <path d="M19.5 3.5h9L24 10z" fill="currentColor"/>`,
+  tower: `<path d="M12 42V12l12-7 12 7v30z"/><path d="M12 22h24M12 32h24" opacity=".6"/>
+    <rect x="16.5" y="14" width="5" height="6" rx="1"/><rect x="26.5" y="14" width="5" height="6" rx="1"/><rect x="16.5" y="24" width="5" height="6" rx="1"/>
+    <rect x="26.5" y="24" width="5" height="6" rx="1" fill="currentColor"/><path d="M21 42v-6a3 3 0 0 1 6 0v6"/>`,
+  hilo: `<rect x="9" y="9" width="20" height="28" rx="3.5" transform="rotate(-8 19 23)"/><path d="M14 15.5l2-4 2 4M14.6 14.3h2.8" transform="rotate(-8 19 23)"/>
+    <path d="M35 10v12M31 14l4-4 4 4" /><path d="M35 38V26M31 34l4 4 4-4"/>`,
 };
 export const GAME_ICON = Object.fromEntries(Object.entries(NEON).map(([g, body]) => [g,
   `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`]));

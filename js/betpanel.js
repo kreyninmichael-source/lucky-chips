@@ -8,14 +8,15 @@ export const CHIP_VALUES = [1, 5, 10, 25, 50, 100, 250, 500, 1000, 5000, 10000];
 const LC = () => window.LC;
 
 // The usual adapter: one bet amount per game, remembered in the save as state[game].bet.
-export function simpleAdapter(game, fallback = 10n) {
+// currency: 'chips' (the wallet) or 'gems' (World 2).
+export function simpleAdapter(game, fallback = 10n, currency = 'chips') {
   const S = () => {
     const st = LC().state;
     if (!st[game]) st[game] = {};
     return st[game];
   };
   const history = [];
-  const wallet = () => LC().state.wallet;
+  const wallet = () => (currency === 'gems' ? LC().state.gems : LC().state.wallet);
   const get = () => {
     const b = LC().big(S().bet ?? fallback);
     return b < 0n ? 0n : b;
@@ -45,19 +46,24 @@ export function simpleAdapter(game, fallback = 10n) {
   };
 }
 
-// opts: { game, mainLabel, onMain, onAllIn, adapter, extraHtml }
+// opts: { game, mainLabel, onMain, onAllIn, adapter, extraHtml, currency: 'chips' | 'gems' }
 export function createBetPanel(root, opts) {
   const L = LC();
-  const adapter = opts.adapter || simpleAdapter(opts.game);
+  const gems = opts.currency === 'gems';
+  const adapter = opts.adapter || simpleAdapter(opts.game, gems ? 1n : 10n, gems ? 'gems' : 'chips');
+  const walletNow = () => (gems ? L.state.gems : L.state.wallet);
+  const fmt = n => (gems ? L.gems(n) : L.money(n));
+  const fmtFull = n => (gems ? L.gemsFull(n) : L.moneyFull(n));
+  if (gems) root.classList.add('bp-gems');
   let locked = false;
   let mainState = { label: opts.mainLabel, disabled: false, cls: 'btn-main' };
 
   root.innerHTML = `
     <div class="bp-head">
       <span class="bp-label">Bet <span class="bp-spot"></span></span>
-      <b class="bp-amount" data-full="">$0</b>
+      <b class="bp-amount" data-full="">${gems ? '◆0' : '$0'}</b>
     </div>
-    <div class="bp-chips">${CHIP_VALUES.map(v => `<button class="chip" data-v="${v}" aria-label="Add $${v.toLocaleString('en-US')}">${L.chipLabel(BigInt(v))}</button>`).join('')}</div>
+    <div class="bp-chips">${CHIP_VALUES.map(v => `<button class="chip" data-v="${v}" aria-label="Add ${gems ? v.toLocaleString('en-US') + ' Gems' : '$' + v.toLocaleString('en-US')}">${L.chipLabel(BigInt(v))}</button>`).join('')}</div>
     <div class="bp-quick">
       <button class="btn btn-secondary" data-q="clear">${icon('x')}Clear</button>
       <button class="btn btn-secondary" data-q="undo">${icon('undo-2')}Undo</button>
@@ -82,10 +88,10 @@ export function createBetPanel(root, opts) {
   const quick = Object.fromEntries([...root.querySelectorAll('[data-q]')].map(b => [b.dataset.q, b]));
 
   function render() {
-    const wallet = L.state.wallet;
+    const wallet = walletNow();
     const bet = adapter.get();
-    amountEl.textContent = L.money(bet);
-    amountEl.dataset.full = L.moneyFull(bet);
+    amountEl.textContent = fmt(bet);
+    amountEl.dataset.full = fmtFull(bet);
     const spot = adapter.spotLabel();
     spotEl.innerHTML = spot ? `· <b>${spot}</b>` : '';
     chips.forEach(c => { c.disabled = locked || BigInt(c.dataset.v) > wallet; });
@@ -153,7 +159,7 @@ export function createBetPanel(root, opts) {
     else if (k === 'p10') ok = adapter.percent(10);
     else if (k === 'p25') ok = adapter.percent(25);
     else if (k === 'p50') ok = adapter.percent(50);
-    else if (k === 'pad') { numberPad(adapter, changed); return; }
+    else if (k === 'pad') { numberPad(adapter, changed, gems); return; }
     if (!ok) L.sound.play('error');
     changed();
   });
@@ -180,15 +186,17 @@ export function createBetPanel(root, opts) {
 }
 
 // The pencil button: type any whole amount up to the wallet.
-function numberPad(adapter, done) {
+function numberPad(adapter, done, gems = false) {
   const L = LC();
   const max = adapter.maxFor ? adapter.maxFor() : L.state.wallet;
+  const unit = gems ? '◆' : '$';
+  const full = n => (gems ? L.gemsFull(n) : L.moneyFull(n));
   let text = '';
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'del'];
   L.modal({
     title: 'Type your bet',
-    html: `<div class="numpad-display" id="npDisplay">$0</div>
-      <p class="numpad-hint">Up to ${L.moneyFull(max)}</p>
+    html: `<div class="numpad-display" id="npDisplay">${unit}0</div>
+      <p class="numpad-hint">Up to ${full(max)}</p>
       <div class="numpad-grid">${keys.map(k => `<button class="btn btn-secondary" data-k="${k}" ${k === 'del' ? 'aria-label="Delete"' : ''}>${k === 'del' ? icon('delete') : k}</button>`).join('')}</div>`,
     buttons: [
       { label: 'Cancel', cls: 'btn-secondary' },
@@ -205,7 +213,7 @@ function numberPad(adapter, done) {
   const display = document.getElementById('npDisplay');
   function show() {
     const v = text ? BigInt(text) : 0n;
-    display.textContent = L.moneyFull(v > max ? max : v);
+    display.textContent = full(v > max ? max : v);
   }
   document.querySelectorAll('.numpad-grid [data-k]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.k;

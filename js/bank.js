@@ -1,6 +1,8 @@
 /* Lucky Chips: the Bank screen. Deposit (wallet -> bank) and Withdraw (bank -> wallet).
    Chips in the bank are safe: they can't be bet or lost. Not allowed during a round. */
 import * as Player from './logic/player.js';
+import * as Gems from './logic/gems.js';
+import { CONFIG } from '../config.js';
 
 {
   const LC = window.LC;
@@ -13,7 +15,7 @@ import * as Player from './logic/player.js';
     const busy = roundGame();
     $('#depositBtn').disabled = !!busy || LC.state.wallet <= 0n;
     $('#withdrawBtn').disabled = !!busy || LC.state.bank <= 0n;
-    $('#bankLock').textContent = busy ? `Finish your ${LC.GAMES[busy]} round first.` : 'Your rank uses wallet + bank together, so moving chips never changes it.';
+    $('#bankLock').textContent = busy ? `Finish your ${LC.GAMES[busy] || LC.GEM_GAMES[busy]} round first.` : 'Your rank uses wallet + bank together, so moving chips never changes it.';
     $('#depositBtn').classList.toggle('active', mode === 'deposit');
     $('#withdrawBtn').classList.toggle('active', mode === 'withdraw');
     const panel = $('#bankMove');
@@ -52,9 +54,51 @@ import * as Player from './logic/player.js';
     render();
   }
 
+  // ---------------------------------------------------------------- Gem exchange (V4)
+  let gx = 'buy';
+  const rate = () => BigInt(CONFIG.GEMS.CHIPS_PER_GEM);
+  const maxGems = () => (gx === 'buy' ? LC.state.wallet / rate() : LC.state.gems);
+  function renderGems() {
+    $('#gxRate').textContent = `1 Gem = ${LC.moneyFull(rate())}`;
+    $('#gxGems').textContent = LC.gemsFull(LC.state.gems);
+    $('#gxChips').textContent = `Wallet ${LC.money(LC.state.wallet)}`;
+    $('#gxMode').querySelectorAll('[data-gx]').forEach(b => b.classList.toggle('on', b.dataset.gx === gx));
+    const busy = roundGame();
+    $('#gxQuick').querySelectorAll('button').forEach(b => { b.disabled = !!busy || maxGems() <= 0n; });
+    $('#gxGo').disabled = !!busy;
+    const n = $('#gxAmount').value ? BigInt($('#gxAmount').value) : 0n;
+    $('#gxHint').textContent = busy ? `Finish your ${LC.GAMES[busy] || LC.GEM_GAMES[busy]} round first.`
+      : n > 0n ? (gx === 'buy' ? `${LC.gemsFull(n)} costs ${LC.moneyFull(Gems.chipsFor(n))}` : `${LC.gemsFull(n)} gives you ${LC.moneyFull(Gems.chipsFor(n))}`)
+      : (gx === 'buy' ? `Your wallet buys up to ${LC.gemsFull(maxGems())}` : `Sell up to ${LC.gemsFull(maxGems())}`);
+  }
+  function swap(n) {
+    const err = gx === 'buy' ? Gems.buy(LC.state, n, !!roundGame()) : Gems.sell(LC.state, n, !!roundGame());
+    if (err) { $('#gxErr').textContent = err; LC.sound.play('error'); return; }
+    $('#gxErr').textContent = '';
+    $('#gxAmount').value = '';
+    LC.sound.play(gx === 'buy' ? 'bank_deposit' : 'bank_withdraw');
+    LC.fx.sparkleBurst && (() => { const r = $('#gxGems').getBoundingClientRect(); LC.fx.sparkleBurst(r.left + r.width / 2, r.top + r.height / 2); })();
+    LC.afterChange();
+    renderGems();
+  }
+
   LC.bankUI = {
     open(m) { mode = null; open(m); },
+    openGems() { const el = $('#gemExchange'); if (el) { el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } },
     init() {
+      $('#gxMode').addEventListener('click', e => { const b = e.target.closest('[data-gx]'); if (!b) return; gx = b.dataset.gx; $('#gxErr').textContent = ''; renderGems(); });
+      $('#gxQuick').addEventListener('click', e => {
+        const b = e.target.closest('[data-gxn]');
+        if (!b || b.disabled) return;
+        const max = maxGems();
+        const n = b.dataset.gxn === 'max' ? max : BigInt(b.dataset.gxn);
+        swap(n > max ? max : n);
+      });
+      const gxAmt = $('#gxAmount');
+      gxAmt.addEventListener('input', () => { gxAmt.value = gxAmt.value.replace(/[^0-9]/g, '').slice(0, 30); renderGems(); });
+      const gxGo = () => { if (!gxAmt.value) { $('#gxErr').textContent = 'Type how many Gems first.'; return; } swap(BigInt(gxAmt.value)); };
+      $('#gxGo').addEventListener('click', gxGo);
+      gxAmt.addEventListener('keydown', e => { if (e.key === 'Enter') gxGo(); });
       $('#depositBtn').addEventListener('click', () => open('deposit'));
       $('#withdrawBtn').addEventListener('click', () => open('withdraw'));
       $('#bankMove').addEventListener('click', e => {
@@ -74,8 +118,8 @@ import * as Player from './logic/player.js';
       };
       $('#bankGo').addEventListener('click', go);
       amountEl.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
-      LC.on('chips', () => { if (LC.currentScreen() === 'bank') render(); });
-      LC.registerScreen('bank', { onShow: render, onHide() { mode = null; } });
+      LC.on('chips', () => { if (LC.currentScreen() === 'bank') { render(); renderGems(); } });
+      LC.registerScreen('bank', { onShow() { render(); renderGems(); }, onHide() { mode = null; } });
     },
   };
 }
